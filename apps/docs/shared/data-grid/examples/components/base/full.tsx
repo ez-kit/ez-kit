@@ -35,8 +35,8 @@ export function BaseFullExample() {
 					setData((prev) => prev.filter((r) => r.id !== row.original.id))
 				},
 				bulk: {
-					onDelete: ({ rows }) => {
-						const ids = new Set(rows.map((row) => row.original.id))
+					onDelete: ({ rowIds }) => {
+						const ids = new Set(rowIds.map(Number))
 						setData((prev) => prev.filter((row) => !ids.has(row.id)))
 					},
 				},

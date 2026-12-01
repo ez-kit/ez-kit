@@ -156,3 +156,5 @@ export {
 	type PendingCount,
 	type QueryDraft,
 } from './deferred-apply'
+
+export { rowSelectionDataFeature } from './selection/row-selection-data'

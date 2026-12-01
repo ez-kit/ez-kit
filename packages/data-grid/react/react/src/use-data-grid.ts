@@ -7,6 +7,7 @@ import {
 	PaginationMode,
 	ReorderMode,
 	resolveMessages,
+	resolveRowSelectionData,
 } from '@ez-kit/data-grid-core'
 import { useTable } from '@tanstack/react-table'
 import { table_publishExternalState } from '@tanstack/table-core/static-functions'
@@ -45,6 +46,7 @@ import type {
 	LoadingState,
 	MultiSortConfig,
 	OrderingConfig,
+	OriginalRows,
 	PaginationConfig,
 	PartialGridMessages,
 	RowActionsConfig,
@@ -53,7 +55,15 @@ import type {
 	TableConfig,
 	VirtualizationConfig,
 } from '@ez-kit/data-grid-core'
-import type { ExternalAtoms, Row, Table, TableFeatures, TableOptions, TableState } from '@tanstack/table-core'
+import type {
+	ExternalAtoms,
+	Row,
+	RowSelectionState,
+	Table,
+	TableFeatures,
+	TableOptions,
+	TableState,
+} from '@tanstack/table-core'
 import type { ComponentType, HTMLAttributes, ReactElement, ReactNode } from 'react'
 
 // Re-exported from the shared defaults module so the public API surface is unchanged.
@@ -841,6 +851,23 @@ const SUBSCRIBE_TO_NOTHING = (): null => null
  */
 const publishControlledState = table_publishExternalState as unknown as (table: unknown, state: unknown) => void
 
+function publishGridState(
+	table: Parameters<typeof resolveRowSelectionData>[0] & { store: { state: object } },
+	state: Record<string, unknown> | undefined,
+): void {
+	const selection = state as { rowSelection?: RowSelectionState; rowSelectionData?: OriginalRows } | undefined
+	const originals = resolveRowSelectionData(table, selection?.rowSelection, selection?.rowSelectionData)
+	const current = table.store.state as { rowSelectionData?: OriginalRows }
+	if (
+		originals !== current.rowSelectionData ||
+		(originals !== undefined && selection?.rowSelectionData !== undefined)
+	) {
+		publishControlledState(table, { ...state, rowSelectionData: originals })
+	} else if (state !== undefined) {
+		publishControlledState(table, state)
+	}
+}
+
 /**
  * Whether a state change was the controlled `state` prop's own value coming back.
  *
@@ -1306,7 +1333,7 @@ export function useDataGrid<TFeatures extends TableFeatures, TRow extends object
 		//
 		// Ordered before the subscription deliberately, so the seed is not reported to the
 		// consumer as a change and the emitter's baseline is the state they already hold.
-		if (nextControlledState !== undefined) publishControlledState(table, nextControlledState)
+		publishGridState(table, nextControlledState)
 
 		// `config.onStateChange` — the consumer's whole-state callback. One subscription, read
 		// through `onStateChangeRef` so a changed prop is picked up without resubscribing.
@@ -1361,8 +1388,7 @@ export function useDataGrid<TFeatures extends TableFeatures, TRow extends object
 	// component". It lands before paint, which is why `useTable` publishes its own controlled
 	// state from a layout effect too.
 	useSafeLayoutEffect(() => {
-		if (nextControlledState === undefined) return
-		publishControlledState(table, nextControlledState)
+		publishGridState(table, nextControlledState)
 	})
 
 	// ── publish the grid context ─────────────────────────────────────────────

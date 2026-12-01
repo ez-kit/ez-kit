@@ -35,6 +35,7 @@ const CUSTOM = [
 	'deletingFeature',
 	'draftFeature',
 	'cellFlashingFeature',
+	'rowSelectionDataFeature',
 ] as const
 
 const ROW_MODEL_FACTORIES = [
@@ -83,6 +84,7 @@ describe('@ez-kit/data-grid-core/features', () => {
 			deletingFeature: features.deletingFeature,
 			draftFeature: features.draftFeature,
 			cellFlashingFeature: features.cellFlashingFeature,
+			rowSelectionDataFeature: features.rowSelectionDataFeature,
 		})
 
 		for (const name of CUSTOM) expect(set[name], name).toBe(features[name])

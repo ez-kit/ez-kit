@@ -223,8 +223,8 @@ export function CrudServerExample() {
 						description: (row) => `"${row.original.name}" will be removed from the server.`,
 					},
 					bulk: {
-						onDelete: async ({ rows: selected, signal }) => {
-							const ids = selected.map((row) => row.original.id)
+						onDelete: async ({ rowIds, signal }) => {
+							const ids = rowIds.map(Number)
 							const removed = new Set(ids)
 							await mutate(
 								`DELETE /employees?ids=${ids.join(',')}`,
@@ -237,7 +237,7 @@ export function CrudServerExample() {
 						},
 						confirmation: {
 							title: 'Delete employees?',
-							description: (selected) => `${String(selected.length)} employees will be removed from the server.`,
+							description: (_rows, rowIds) => `${String(rowIds.length)} employees will be removed from the server.`,
 						},
 					},
 				}}

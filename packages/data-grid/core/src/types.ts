@@ -574,6 +574,8 @@ export type SelectionConfig<
 	 * is nothing for it to select.
 	 */
 	multi?: boolean
+	/** Keep selected rows’ original records across data updates. Default: false. */
+	keepRows?: boolean
 	/**
 	 * Presentation of the auto-injected `__selection__` column — its width, which edge it
 	 * pins to, its alignment. See {@link SystemColumnDef}.

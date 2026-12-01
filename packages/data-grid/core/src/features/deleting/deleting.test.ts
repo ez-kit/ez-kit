@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createColumns } from '../../column/create-columns'
 import { createTable, createTableOptions } from '../../create-table'
+import { rowSelectionDataFeature } from '../selection/row-selection-data'
 
 import { deletingFeature, getBulkDeletingConfig, validateBulkDeletingConfig } from './deleting'
 
@@ -405,7 +406,7 @@ describe('deletingFeature — confirmation flow', () => {
 		// Staging a bulk delete leaves the per-row half alone — one slice, two independent fields.
 		table.setRowSelection({ '1': true })
 		table.deleting.bulk.request()
-		expect(table.deleting.getState()).toEqual({ pendingRowId: rowId, pendingBulk: true })
+		expect(table.deleting.getState()).toEqual({ pendingRowId: rowId, pendingBulk: true, pendingBulkIds: ['1'] })
 	})
 
 	it('initializes deleting.pendingBulk to false', () => {
@@ -477,6 +478,53 @@ describe('deletingFeature — confirmation flow', () => {
 		await table.deleting.bulk.confirm()
 		expect(bulkDelete).toHaveBeenCalledOnce()
 		expect(deletingOf(table).pendingBulk).toBe(false)
+	})
+
+	it('confirms the original IDs across replaced pages and retains available originals', async () => {
+		const onDelete = vi.fn()
+		const table = createTable({
+			features: tableFeatures({ deletingFeature, rowSelectionFeature, rowSelectionDataFeature }),
+			data: DATA.slice(0, 1),
+			columns: COLUMNS,
+			selection: { keepRows: true },
+			deleting: { onDelete: vi.fn(), bulk: { onDelete, confirmation: true } },
+		})
+
+		table.setRowSelection({ '1': true })
+		table.setData(DATA.slice(1))
+		table.setRowSelection({ '1': true, '2': true, missing: true })
+		table.deleting.bulk.request()
+		expect(table.deleting.getState().pendingBulkIds).toEqual(['1', '2', 'missing'])
+
+		table.setRowSelection((selection) => ({ ...selection, later: true }))
+		await table.deleting.bulk.confirm()
+
+		expect(onDelete).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				rowIds: ['1', '2', 'missing'],
+				originalRows: { '1': DATA[0], '2': DATA[1] },
+			}),
+		)
+		expect(table.store.state.rowSelection).toEqual({ later: true })
+		expect(table.store.state.rowSelectionData).toEqual({})
+	})
+
+	it('executes a selection made entirely of unloaded IDs and preserves it on rejection', async () => {
+		const error = new Error('Delete failed')
+		const onDelete = vi.fn().mockRejectedValue(error)
+		const table = createTable({
+			features: DELETING_SEL,
+			data: DATA,
+			columns: COLUMNS,
+			selection: true,
+			deleting: { onDelete: vi.fn(), bulk: { onDelete, confirmation: true } },
+			initialState: { rowSelection: { missing: true } },
+		})
+
+		table.deleting.bulk.request()
+		await expect(table.deleting.bulk.confirm()).rejects.toBe(error)
+		expect(onDelete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ rowIds: ['missing'], rows: [] }))
+		expect(table.store.state.rowSelection).toEqual({ missing: true })
 	})
 
 	it('deselects the deleted rows once the bulk handler resolves', async () => {

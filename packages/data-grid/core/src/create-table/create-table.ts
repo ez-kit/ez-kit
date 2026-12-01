@@ -2,6 +2,7 @@ import { constructTable } from '@tanstack/table-core'
 import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings'
 
 import { createAppliedEmitter, createDraftAtoms } from '../features/deferred-apply'
+import { syncRowSelectionData } from '../features/selection/row-selection-data'
 import { isFeatureEnabled } from '../utils/feature-flag'
 
 import { createTableOptions } from './create-table-options'
@@ -87,6 +88,8 @@ export function createTable<TFeatures extends TableFeatures, TRow extends object
 	// the parameter is inferred, and the annotation restates it rather than supplying it.
 	table.setOptions((prev: TableOptions<TFeatures, TRow>) => ({ ...prev, ...bindStateHandlers(table) }))
 
+	syncRowSelectionData(table)
+
 	// `config.onStateChange` — the consumer's whole-state callback, and the primary contract every
 	// controlled-state consumer is written against. The deleted funnel's last act was to call it;
 	// v9's store is the channel that replaces the funnel, so one subscription is the whole
@@ -127,6 +130,7 @@ export function createTable<TFeatures extends TableFeatures, TRow extends object
 	table.grid = grid
 	table.setData = (data: TRow[]) => {
 		table.setOptions((prev: TableOptions<TFeatures, TRow>) => ({ ...prev, data }))
+		syncRowSelectionData(table)
 	}
 
 	return table

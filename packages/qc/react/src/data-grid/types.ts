@@ -17,7 +17,11 @@ export type GridUpdateContext<TRow extends object> = GridCreateContext<TRow> & {
 	row: TRow | undefined
 }
 export type GridDeleteContext<TRow extends object> = { rowId: string; row: TRow }
-export type GridDeleteManyContext<TRow extends object> = { rowIds: string[]; rows: TRow[] }
+export type GridDeleteManyContext<TRow extends object> = {
+	rowIds: string[]
+	rows: TRow[]
+	originalRows?: Readonly<Partial<Record<string, TRow>>>
+}
 
 export type ReadTransport = { signal: AbortSignal }
 export type GridFetcher<TArgs, TResponse> = (args: TArgs, transport: ReadTransport) => Promise<TResponse>

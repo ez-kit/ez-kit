@@ -150,6 +150,15 @@ callbacks see original errors, while transformError maps only the grid-facing
 error. Bulk deletion requires one explicit executor, with no single-delete
 fallback or inferred partial-success protocol. Rationale: [ADR 0030](openspec/decisions/0030-grid-mutation-sessions-and-bulk.md).
 
+Inline connected grids expose the unchanged collection result to descendants through
+`useGridQuery()`. The connector provides it through React context and the existing
+`useDataGrid` hook returns the table. Rationale: [ADR 0033](openspec/decisions/0033-connected-grid-query-context.md).
+
+Bulk deletion passes all selected IDs to one handler and captures the target IDs when confirmation
+opens. `selection.keepRows` retains original records for selected IDs in `state.rowSelectionData`.
+The bulk handler receives available originals as `originalRows` when retention is enabled.
+Rationale: [ADR 0032](openspec/decisions/0032-bulk-delete-targets-selected-ids.md).
+
 ## Branching & Release Flow
 
 - `develop` is the default integration branch — all feature branches fork from and merge into `develop`.

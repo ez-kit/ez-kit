@@ -3,13 +3,25 @@ import {
 	useCollectionQuery,
 	type CollectionQueryOptions,
 	type CollectionQueryConfig,
+	type CollectionResult,
+	type CollectionShape,
 	type CollectionPageInput,
 	type CollectionInfiniteInput,
 	type CollectionMutation,
 	type ReadProjectionCompatibility,
 } from '@ez-kit/query-react/collection'
 import { hashKey, replaceEqualDeep, useQueryClient } from '@tanstack/react-query'
-import { createElement, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+	createContext,
+	createElement,
+	useContext,
+	useEffect,
+	useInsertionEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from 'react'
 
 import type { GridCollectionParams } from './data-grid-source'
 import type {
@@ -240,6 +252,27 @@ type RuntimeSource<R extends object> = {
 		}
 	}
 }
+type GridQueryMode<S extends CollectionShape> = {
+	[M in 'pages' | 'infinite']: M extends keyof S['read']
+		? [NonNullable<S['read'][M]>] extends [never]
+			? never
+			: M
+		: never
+}['pages' | 'infinite']
+
+export type GridQueryResult<S extends CollectionShape = RuntimeSource<object>> = CollectionResult<S, GridQueryMode<S>>
+
+const GridQueryContext = createContext<GridQueryResult | undefined>(undefined)
+
+/** Read the collection result of the nearest grid connected through its dataSource prop. */
+export function useGridQuery<S extends CollectionShape = RuntimeSource<object>>(): GridQueryResult<S> {
+	const collection = useContext(GridQueryContext)
+	if (collection === undefined) {
+		throw new Error('useGridQuery must be used inside a withQuery DataGrid with a dataSource prop')
+	}
+	return collection as unknown as GridQueryResult<S>
+}
+
 type Projection<R> = {
 	scope?: string | undefined
 	data: R[]
@@ -363,6 +396,7 @@ export function withQuery<
 			return name === 'create' ? createOwner : scope
 		}
 		function canWrite(name: keyof ActionInputs<object>, startedInScope: boolean): boolean {
+			// eslint-disable-next-line react-hooks/immutability -- This event handler runs after the table is constructed.
 			const form = name === 'create' ? table.creating : name === 'update' ? table.editing : undefined
 			if (
 				startedInScope &&
@@ -422,12 +456,14 @@ export function withQuery<
 		const awaitingSelection = useRef(false)
 		let selectionReady = true
 		const rows = projection.scope === scope ? projection.data : EMPTY
+		// eslint-disable-next-line react-hooks/immutability -- The bound hook applies the configuration transform synchronously.
 		const table = useBoundGrid({ ...gridConfig, data: rows }, (merged) => {
 			const {
 				rowCount: _rowCount,
 				pageCount: _pageCount,
 				...pagination
 			} = typeof merged.pagination === 'object' ? merged.pagination : {}
+			// eslint-disable-next-line react-hooks/immutability -- The synchronous transform sets these render-local options.
 			draft = enabled(merged.draft)
 			identity.needsRowId = !merged.getRowId && (enabled(merged.editing) || enabled(merged.deleting))
 			controlledPageIndex = merged.state?.pagination?.pageIndex
@@ -490,8 +526,16 @@ export function withQuery<
 												...bulk,
 												onDelete:
 													guardCustom('deleteMany', bulk.onDelete) ??
-													(({ rowIds, rows, signal }) =>
-														execute('deleteMany', { rowIds, rows: rows.map((row) => row.original) }, signal)),
+													(({ rowIds, rows, originalRows, signal }) =>
+														execute(
+															'deleteMany',
+															{
+																rowIds,
+																rows: rows.map((row) => row.original),
+																...(originalRows === undefined ? {} : { originalRows }),
+															},
+															signal,
+														)),
 											},
 										}
 									: {}),
@@ -537,7 +581,7 @@ export function withQuery<
 				scope,
 				selectionReady,
 				rows: options.deleting || options.editing ? table.getRowModel().rows : EMPTY,
-				rowsById: options.editing ? table.getCoreRowModel().rowsById : {},
+				rowsById: options.editing || options.keepSelectedRows ? table.getCoreRowModel().rowsById : {},
 			})
 			return () => {
 				superseded.abort()
@@ -740,7 +784,10 @@ export function withQuery<
 			params.pagination.pageSize,
 			table,
 		])
-		return table
+		return { table, collection }
+	}
+	function useConnectedTable(config: Parameters<typeof useConnectedGrid>[0]) {
+		return useConnectedGrid(config).table
 	}
 	function ConnectedGrid(
 		props: Omit<UseDataGridConfig<GridFeatures, object>, 'data'> & {
@@ -749,8 +796,8 @@ export function withQuery<
 			queryOptions?: GridQueryOptions
 		} & DataGridSharedProps,
 	) {
-		const table = useConnectedGrid(props)
-		return createElement(BaseGrid, { ...props, table })
+		const { table, collection } = useConnectedGrid(props)
+		return createElement(GridQueryContext.Provider, { value: collection }, createElement(BaseGrid, { ...props, table }))
 	}
 	function QueryGrid(
 		props:
@@ -761,11 +808,13 @@ export function withQuery<
 					queryOptions?: GridQueryOptions
 			  } & DataGridSharedProps),
 	) {
-		return 'table' in props ? createElement(BaseGrid, props) : createElement(ConnectedGrid, props)
+		return 'table' in props
+			? createElement(GridQueryContext.Provider, { value: undefined }, createElement(BaseGrid, props))
+			: createElement(ConnectedGrid, props)
 	}
 	return {
 		...bundle,
 		DataGrid: Object.assign(QueryGrid, bundle.DataGrid),
-		useDataGrid: useConnectedGrid,
+		useDataGrid: useConnectedTable,
 	} as unknown as ConnectionBundle<C, F, X, CC>
 }

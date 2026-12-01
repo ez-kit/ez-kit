@@ -156,7 +156,7 @@ whenever `deleting.bulk` resolves to on.
 ```tsx
 deleting: {
 	onDelete: ({ row }) => remove(row.original.id),
-	bulk: { onDelete: ({ rows }) => removeMany(rows.map(row => row.original.id)) },
+	bulk: { onDelete: ({ rowIds }) => removeMany(rowIds) },
 }
 ```
 

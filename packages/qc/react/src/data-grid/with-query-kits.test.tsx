@@ -4,12 +4,12 @@ import { allComponents as shadcnComponents, cellTypes as shadcnCells } from '@ez
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { version } from 'react'
-import { expect, it, vi } from 'vitest'
+import { expect, expectTypeOf, it, vi } from 'vitest'
 
 import { createGridSourceFactory } from './testing/factory.fixture'
 import { fixtureSource } from './testing/grid-source.fixture'
 
-import { withQuery } from './index'
+import { createDataGridSource, useGridQuery, withQuery } from './index'
 
 type User = { id: string; name: string }
 const sourceFactory = createGridSourceFactory({
@@ -20,6 +20,65 @@ const kits = {
 		createDataGrid({ components: shadcnComponents, cellTypes: shadcnCells, features: allDataGridFeatures }),
 	),
 }
+
+it('exposes the native collection result to retained children and can refetch a disabled read', async () => {
+	const client = new QueryClient()
+	let resolveRead!: (rows: User[]) => void
+	const pendingRead = new Promise<User[]>((resolve) => {
+		resolveRead = resolve
+	})
+	const fetcher = vi.fn(() => pendingRead)
+	const source = createDataGridSource({
+		key: ['manual-refresh'],
+		read: { prepareArgs: () => undefined, fetcher, getItems: (rows) => rows, getTotal: (rows) => rows.length },
+		delete: { prepareArgs: ({ row }) => row.id, fetcher: (id: string) => Promise.resolve(id) },
+	})
+	function RefreshButton() {
+		const collection = useGridQuery<typeof source>()
+		const { query } = collection
+		if (collection.mode === 'pages') expectTypeOf(collection.query.data).toEqualTypeOf<User[] | undefined>()
+		expectTypeOf(collection.delete.data).toEqualTypeOf<string | undefined>()
+		return (
+			<button
+				type='button'
+				disabled={query.isFetching}
+				onClick={() => void query.refetch()}
+			>
+				{collection.mode} {collection.items[0]?.name ?? 'Refresh'} {String(collection.total ?? '-')}
+			</button>
+		)
+	}
+	const retained = <RefreshButton />
+	const view = render(
+		<QueryClientProvider client={client}>
+			<kits.shadcn.DataGrid
+				dataSource={source}
+				columns={[{ accessorKey: 'name' }]}
+				queryOptions={{ enabled: false }}
+			>
+				{retained}
+			</kits.shadcn.DataGrid>
+		</QueryClientProvider>,
+	)
+
+	expect(fetcher).not.toHaveBeenCalled()
+	const button = screen.getByRole('button', { name: 'pages Refresh -' })
+	fireEvent.click(button)
+	await waitFor(() => {
+		expect(button).toBeDisabled()
+	})
+	expect(fetcher).toHaveBeenCalledOnce()
+	resolveRead([{ id: '1', name: 'Ada' }])
+	expect(await screen.findByRole('button', { name: 'pages Ada 1' })).toBeEnabled()
+	expect(
+		client
+			.getQueryCache()
+			.findAll({ queryKey: ['manual-refresh'] })[0]
+			?.getObserversCount(),
+	).toBe(1)
+	view.unmount()
+	client.clear()
+})
 
 for (const name of ['shadcn', 'heroui'] as const) {
 	// HeroUI declares React >=19; shadcn and the connector also support React 18.

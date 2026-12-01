@@ -132,9 +132,13 @@ export function DeletingRollbackExample() {
 				}}
 				deleting={{
 					bulk: {
-						onDelete: async ({ rows }) => {
-							// This application's explicit sequence stops on the first rejected API call.
-							for (const row of rows) await remove(row.original)
+						onDelete: async ({ rowIds }) => {
+							const byId = new Map(data.map((row) => [String(row.id), row]))
+							for (const id of rowIds) {
+								const row = byId.get(id)
+								if (!row) throw new Error(`Product ${id} is no longer available`)
+								await remove(row)
+							}
 						},
 					},
 					onDelete: ({ row }) => remove(row.original),
