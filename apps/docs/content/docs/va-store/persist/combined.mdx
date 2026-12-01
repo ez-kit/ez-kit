@@ -3,6 +3,36 @@ title: Multiple sources
 description: Sync one store to the URL and storage at once. Shared state deep-links; device preferences restore — and a shared link is never clobbered by a stale cache.
 ---
 
+## Configure multiple snapshots
+
+```ts
+const sources = [
+	{
+		source: 'browser',
+		name: 'preferences',
+		storage: createJSONStorage(localStorageAdapter()),
+		partialize: (state: Settings) => ({ density: state.density }),
+	},
+	{
+		source: 'server',
+		storage: settingsApi,
+		partialize: (state: Settings) => ({ layout: state.layout }),
+		restore: { timeoutMs: null },
+		write: { throttleMs: 300 },
+	},
+] as const
+
+// Pass sources as the second argument to persist.
+const results = await persistControls(store).flushAll()
+```
+
+Each source has its own snapshot, status and acknowledgement. Call
+`persistControls(store).sources.server?.restore()` to retry only the server. If sources restore the
+same field, a greater `priority` gives that source precedence. An active router binding
+owns its selected fields even when its query is empty.
+
+The examples below use field-based persistence through `withPersist`.
+
 ## Route each field to its source
 
 ```tsx

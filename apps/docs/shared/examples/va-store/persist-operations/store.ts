@@ -1,15 +1,10 @@
-import { createContextStore, pipe } from '@ez-kit/va-store'
-import { withPersist } from '@ez-kit/va-store/persist'
+import { createContextStore } from '@ez-kit/va-store'
+import { persist } from '@ez-kit/va-store/persist'
 import { proxy } from 'valtio'
 
-export const panel = createContextStore(
-	() =>
-		pipe(
-			proxy({ width: 320 }),
-			withPersist({
-				restore: { timeoutMs: 1500 },
-				fields: (field) => [field((state) => state.width, {})],
-			}),
-		),
-	{ name: 'guide-panel' },
-)
+import type { PersistBinding } from '@ez-kit/va-store/persist'
+
+export function createPanel(storage: PersistBinding<{ width: number }>) {
+	const options = { storage, restore: { timeoutMs: 1500 } }
+	return createContextStore(() => persist(proxy({ width: 320 }), options))
+}

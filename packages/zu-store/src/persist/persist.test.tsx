@@ -10,7 +10,7 @@ import { StoreProvider } from '../store-provider'
 import { createFakePersistAdapter } from './testing'
 import { UrlHistory } from './url'
 
-import { paramNumber, paramString, persist, urlHandle, withPersist } from './index'
+import { paramNumber, paramString, persistFields as persist, urlHandle, withPersist } from './index'
 
 import type { FieldsBuilder } from './index'
 

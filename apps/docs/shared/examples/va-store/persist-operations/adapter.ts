@@ -1,28 +1,28 @@
-import { localStorageAdapter } from '@ez-kit/va-store/persist/storage'
+import { createJSONStorage, localStorageAdapter } from '@ez-kit/va-store/persist'
 
-import type { SourcePort } from '@ez-kit/va-store/persist'
+import type { PersistBinding } from '@ez-kit/va-store/persist'
 
 export function createDemoSource() {
-	const { port: storage } = localStorageAdapter({ storageKey: 'ez-kit-guide-va-store-server' })
+	const storage = createJSONStorage<{ width: number }>(localStorageAdapter()).bind('ez-kit-guide-va-store-snapshot')
 	let delayNextRead = false
 	let failWrites = false
-	const port: SourcePort = {
+	const adapter: PersistBinding<{ width: number }> = {
 		...storage,
-		async get(context) {
-			const snapshot = await storage.get(context)
+		async read() {
+			const snapshot = await storage.read()
 			if (delayNextRead) {
 				delayNextRead = false
 				await new Promise<void>((resolve) => setTimeout(resolve, 2500))
 			}
 			return snapshot
 		},
-		async set(values, context) {
+		async write(value, origin) {
 			if (failWrites) throw new Error('Server rejected the write')
-			await storage.set(values, context)
+			await storage.write(value, origin)
 		},
 	}
 	return {
-		adapter: { port },
+		adapter,
 		delayRead: () => {
 			delayNextRead = true
 		},

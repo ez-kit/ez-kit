@@ -76,7 +76,7 @@
 	"size-limit": [
 		{
 			"path": "dist/index.js",
-			"limit": "13500 B",
+			"limit": "18500 B",
 			"ignore": [
 				"@ez-kit/store-core"
 			]
@@ -97,7 +97,7 @@
 		},
 		{
 			"path": "dist/url/react-router.js",
-			"limit": "2375 B",
+			"limit": "7000 B",
 			"ignore": [
 				"@ez-kit/store-core"
 			]

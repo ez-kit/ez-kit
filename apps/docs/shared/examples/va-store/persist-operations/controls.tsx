@@ -2,20 +2,21 @@
 
 /* eslint-disable react-hooks/immutability -- Valtio stores are mutable proxies. */
 
-import { persistHandle, usePersistStatus } from '@ez-kit/va-store/persist'
+import { persistControls, persistStatus } from '@ez-kit/va-store/persist'
 import { useState } from 'react'
+import { useSnapshot } from 'valtio'
 
 import { Button } from '@/components/ui/button'
 
-import { panel } from './store'
+import type { createPanel } from './store'
 
-type Props = { delayRead: () => void; setFailWrites: (value: boolean) => void }
+type Props = { panel: ReturnType<typeof createPanel>; delayRead: () => void; setFailWrites: (value: boolean) => void }
 
-export function OperationControls({ delayRead, setFailWrites }: Props) {
+export function OperationControls({ panel, delayRead, setFailWrites }: Props) {
 	const store = panel.useStore()
 	const width = panel.useSelector((state) => state.width)
-	const handle = persistHandle(store, 'server')
-	const status = usePersistStatus(store, 'server')
+	const handle = persistControls(store)
+	const status = useSnapshot(persistStatus(store))
 	const [message, setMessage] = useState('')
 	const [busy, setBusy] = useState(false)
 
@@ -80,6 +81,14 @@ export function OperationControls({ delayRead, setFailWrites }: Props) {
 					}}
 				>
 					Run slow restore
+				</Button>
+				<Button
+					type='button'
+					variant='outline'
+					disabled={busy}
+					onClick={() => void run('restore')}
+				>
+					Retry restore
 				</Button>
 			</div>
 			<label className='flex items-center gap-2'>

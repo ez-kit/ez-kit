@@ -316,12 +316,17 @@ turbo/
 
 ### Persistence is one engine behind two ports
 
+Snapshot middleware uses an explicit storage, a single version per snapshot and an opt-in JSON
+wrapper. React route providers activate query bindings independently of cached store lifetime.
+Field-based configurations remain available during migration. The ordinary release rule applies.
+Rationale: [ADR 0033](openspec/decisions/0033-snapshot-persistence.md).
+
 Persistence uses one engine per registered source, with manager-specific StorePort on each binding.
 Records use canonical `(StoreId, field)` addresses, independent schema versions and partial commits.
 Initial restore belongs to the instance lifecycle; off-band status, revision fences and reset barriers
 prevent stale reads or acknowledgements from replacing newer intentions. Source registries are stable
 for the lifetime of their instances. Full scope deletion requires persistent enumeration by the adapter.
-There is one public contract, without a mode switch or a parallel legacy engine.
+This applies to field-based configurations during the snapshot migration.
 Rationale: [ADR 0028](openspec/decisions/0028-scoped-state-persistence.md).
 
 Compatible cold React owners of one cached address share a weak render candidate before descendant

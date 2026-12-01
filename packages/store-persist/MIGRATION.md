@@ -305,3 +305,38 @@ state using generated location keys observed through read-only exported integrat
 routers require an observable navigator location; data-router dispatch must publish its key
 synchronously, including blocker continuation. Unsupported identity observation fails explicitly.
 Delayed publication after dispatch is uncertain and retains retry/correction behavior.
+
+## Move a field-based store to snapshot persistence
+
+The snapshot API takes storage on the store. The former hand-wired `persist({ fields })` plugin
+is now named `persistFields({ fields })`. Existing `withPersist({ fields })` configurations can
+be migrated individually. A snapshot carries one version. Decide how field-level migrations
+and resets map to an application action before moving those fields.
+
+To transfer data, run an explicit import before mounting the persisted store. Give it the old
+container, the exact scoped record address for each field and its decoder. Use a separate target
+key and coordinate the transfer with the application so no other writer is creating that key
+concurrently. The importer keeps the old container and skips an existing target snapshot.
+
+```ts
+const storage = createJSONStorage<Preferences>(localStorageAdapter())
+await importLegacySnapshot({
+	readLegacy: () => JSON.parse(localStorage.getItem('old-layouts') ?? 'null') as unknown,
+	fields: {
+		width: {
+			address: {
+				store: { path: ['devices'], name: 'panel', id: 'workspace' },
+				field: ['width'],
+			},
+			decode: (raw) => paramNumber().parse(raw),
+		},
+	},
+	target: storage.bind('new-layout'),
+	validate: (value) => preferencesSchema.parse(value),
+	version: 1,
+})
+```
+
+For cached stores, pass `snapshotStorageKey(name, id)` to `storage.bind()`. Here `id` is the cache's
+structural address. Snapshot reset deletes the saved snapshot. Resetting only a field can be
+implemented as a store action that restores that field and persists the resulting snapshot.

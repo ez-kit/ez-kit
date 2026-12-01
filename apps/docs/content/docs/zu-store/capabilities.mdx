@@ -62,7 +62,7 @@ The store instance is the only channel: a capability runs because it is attached
 ```tsx
 const filtersStore = createContextStore(() => {
 	const store = createStore<Filters>()(() => ({ q: '', page: 1 }))
-	attachCapability(store, persist({ fields }))
+	attachCapability(store, persistFields({ fields }))
 	return store
 })
 ```

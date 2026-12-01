@@ -13,6 +13,7 @@ export type PluginContext = {
 	services: ServiceRegistry
 	id: StoreId
 	isServer: boolean
+	cached?: boolean
 }
 
 /**

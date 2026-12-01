@@ -3,6 +3,28 @@ title: Custom adapter
 description: Teach the engine a new substrate by writing a SourcePort — get / set / subscribe over Keyed. Two shapes, ambient and render-scoped.
 ---
 
+## Implement a snapshot adapter
+
+A snapshot adapter can store objects directly. The shared contract is exported by
+`@ez-kit/va-store/persist`. All operations can return values immediately or return
+promises. `subscribe` is optional and signals outside changes. The engine re-reads on
+notification, so emit it after the changed value is visible to `read`.
+
+```ts
+const storage: PersistBinding<Preferences> = {
+	read: () => api.readPreferences(),
+	write: (snapshot) => api.savePreferences(snapshot),
+	remove: () => api.deletePreferences(),
+	subscribe: (changed) => api.onPreferencesChanged(changed),
+}
+```
+
+Pass this adapter as `storage` in `persist`. The API methods exchange a
+`{ state, version }` envelope. Use `createJSONStorage` when the API exchanges
+strings and keep the same optional change subscription.
+
+The rest of this page documents the field-based source adapter for `withPersist`.
+
 Every source — URL, localStorage, IndexedDB — is just an adapter over the same `SourcePort`. Writing your own (a cookie, a REST endpoint, a WebSocket, a test double) is the same small contract. Every live demo in these docs runs on a custom in-memory adapter.
 
 ## The interchange: `Keyed`

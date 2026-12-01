@@ -5,6 +5,31 @@ description: Sync a few fields to the URL query string — decorate them, mount 
 
 The shortest path to URL-as-state: declare which fields sync, mount the URL adapter under a `PersistProvider`, and read/write the store as usual.
 
+## Connect a route to a store
+
+Render `ReactRouterPersistProvider` from `@ez-kit/va-store/persist/url/react-router` inside the route. Pass it the store and the fields owned by the URL.
+
+```tsx
+function SalesRoute() {
+	const store = salesFilters.useStore()
+	return (
+		<ReactRouterPersistProvider
+			store={store}
+			params={['status', 'page']}
+		>
+			<SalesDashboard />
+		</ReactRouterPersistProvider>
+	)
+}
+```
+
+When the route mounts, the provider reads the current query into the existing store. Direct
+navigation and Back/Forward update the same instance. Missing query parameters restore the
+initial field values. On exit, the provider detaches the query binding. A cache may retain
+the store for the next visit.
+
+The field-based example below uses the `withPersist` integration.
+
 <LivePreview
 	path='va-store/persist-url'
 	title='URL-synced filters'

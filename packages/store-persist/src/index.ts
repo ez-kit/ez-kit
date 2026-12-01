@@ -105,3 +105,17 @@ export type {
 } from './types'
 export { FutureVersionError, encodeRecord, decodeRecord } from './record'
 export { SourceMutationCancelledError } from './source-errors'
+
+export { createJSONStorage } from './snapshot/json'
+export {
+	attachSnapshotPersistence,
+	snapshotControls,
+	snapshotStorageKey,
+	type PersistConfiguration,
+	type SnapshotControls,
+} from './snapshot/lifecycle'
+export type { SnapshotHandle, SnapshotPersistOptions, SnapshotStatusStore } from './snapshot/controller'
+export type { Awaitable, PersistBinding, SnapshotStorage, StoredSnapshot, StringStorage } from './snapshot/storage'
+export { localStorageAdapter, sessionStorageAdapter } from './snapshot/web-storage'
+export { indexedDbStringAdapter as indexedDbAdapter } from './storage/indexed-db'
+export { importLegacySnapshot } from './snapshot/migration'

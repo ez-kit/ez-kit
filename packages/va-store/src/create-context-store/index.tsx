@@ -1,4 +1,9 @@
-import { getChangedControlledEntries, pickControlledKeys, serializeStoreId } from '@ez-kit/store-core'
+import {
+	createManagedStore,
+	getChangedControlledEntries,
+	pickControlledKeys,
+	serializeStoreId,
+} from '@ez-kit/store-core'
 import { useCapabilities, useServices } from '@ez-kit/store-core/react'
 import { createContext, type PropsWithChildren, type ReactElement, useContext, useLayoutEffect, useRef } from 'react'
 import { snapshot, subscribe as subscribeValtio, useSnapshot as useValtioSnapshot, type Snapshot } from 'valtio'
@@ -160,7 +165,7 @@ export function createContextStore<TState extends object, TDefaultValue = undefi
 		onValueChangeRef.current = onValueChange
 		valueRef.current = value
 
-		storeRef.current ??= factory({ defaultValue })
+		storeRef.current ??= createManagedStore(() => factory({ defaultValue }))
 		const store = storeRef.current
 
 		if (isNewStore) {

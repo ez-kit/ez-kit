@@ -6,20 +6,20 @@ description: Use one store with localStorage, sessionStorage, URL or IndexedDB.
 ## localStorage for preferences
 
 ```ts
-import { localStorageAdapter } from '@ez-kit/zu-store/persist/storage'
+import { createJSONStorage, localStorageAdapter } from '@ez-kit/zu-store/persist'
 
-const sources = { browser: localStorageAdapter({ storageKey: 'my-preferences' }) }
+const storage = createJSONStorage(localStorageAdapter())
 ```
 
-Pass `sources` to `<StoreProvider persist={sources} defaultSource='browser'>` as in the
+Pass `storage` to `persist()` along with the name, as in the
 [first example](./index.mdx). Reload the page to restore the same preferences on this browser.
 
 ## sessionStorage for a tab session
 
 ```ts
-import { sessionStorageAdapter } from '@ez-kit/zu-store/persist/storage'
+import { createJSONStorage, sessionStorageAdapter } from '@ez-kit/zu-store/persist'
 
-const sources = { browser: sessionStorageAdapter({ storageKey: 'my-draft' }) }
+const storage = createJSONStorage(sessionStorageAdapter())
 ```
 
 The store and its field declarations stay the same. Change either setting, then reload this
@@ -38,13 +38,13 @@ shows the router adapter, query keys and a working search example.
 ## IndexedDB for async browser storage
 
 ```ts
-import { indexedDbAdapter } from '@ez-kit/zu-store/persist/storage'
+import { createJSONStorage, indexedDbAdapter } from '@ez-kit/zu-store/persist'
 
-const sources = { browser: indexedDbAdapter({ dbName: 'my-app' }) }
+const storage = createJSONStorage(indexedDbAdapter({ database: 'my-app' }))
 ```
 
 Again, the store uses the same two fields. Change a setting, wait for it to save, then reload.
-Restoration starts automatically after mount. Use `usePersistStatus(store, 'browser')` to show
+Restoration starts automatically after mount. Use `useStore(store.persist.status)` to show
 whether the read is pending, ready, timed out or failed.
 
 <LivePreview

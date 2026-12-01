@@ -129,11 +129,23 @@ Mirror a store into an external substrate — the URL, `localStorage`/`sessionSt
 own — and back, in both directions. The store stays the **synchronous** source of truth; the substrate is
 a throttled, rehydratable projection of it.
 
-One source-agnostic engine drives every substrate. Its only interchange language is
-`Keyed = Map<string, string>`; a **source adapter** teaches the engine how to read and write one
-substrate through a tiny port (`get` / `set` / optional `subscribe`). Codecs, key naming, throttling,
-loop-breaking, and hydration are shared, so a single field can sync to two substrates at once and async
-sources (IndexedDB) never stall the synchronous URL.
+Snapshot persistence takes an explicit storage source. Import the middleware and adapters from
+`@ez-kit/zu-store/persist`.
+
+```ts
+const options = {
+	name: 'preferences',
+	storage: createJSONStorage(localStorageAdapter()),
+}
+
+const store = createStore<{ density: string }>()(persist(() => ({ density: 'comfortable' }), options))
+```
+
+For React Router, connect a store with `ReactRouterPersistProvider` inside its route. Adapters with
+`subscribe` can also refresh an existing store when data changes externally.
+
+Field-based configurations using `withPersist` continue to use a `SourcePort`. The following
+example shows that API for applications migrating existing fields.
 
 ```tsx
 import { createContextStore, pipe, StoreProvider } from '@ez-kit/zu-store'

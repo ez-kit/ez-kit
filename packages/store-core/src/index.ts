@@ -13,7 +13,7 @@ export type { ControlledConfig, ControlledFieldConfig } from './controlled'
 export { serviceKey, createServiceRegistry, extendServiceRegistry } from './service'
 export type { ServiceKey, ServiceRegistry } from './service'
 
-export { attachCapability, capabilitiesOf } from './capability'
+export { attachCapability, capabilitiesOf, createManagedStore, isManagedStoreConstruction } from './capability'
 
 export { findPropertyDescriptor, parentOf, readPath, setPath, writePath } from './path'
 

@@ -3,6 +3,7 @@ import { patchKeyed, removeKeyedScope } from './patch'
 
 import type { MigrationConfig } from './blob'
 import type { AmbientAdapter } from '../provider'
+import type { StringStorage } from '../snapshot/storage'
 import type { Keyed, SourcePort } from '../types'
 
 export const INDEXED_DB_SOURCE = 'indexedDB'
@@ -204,4 +205,42 @@ export function createIndexedDbPort(options: IndexedDbAdapterOptions = {}): Sour
 
 export function indexedDbAdapter(options: IndexedDbAdapterOptions = {}): AmbientAdapter {
 	return { source: INDEXED_DB_SOURCE, port: createIndexedDbPort(options) }
+}
+
+/** Keyed string storage for snapshot persistence, sharing the database/upgrade coordinator. */
+export function indexedDbStringAdapter({
+	database = 'ez-kit',
+	storeName = 'snapshots',
+	factory,
+}: { database?: string; storeName?: string; factory?: IDBFactory } = {}): StringStorage {
+	function manager(): DatabaseManager {
+		const available = factory ?? (typeof indexedDB === 'undefined' ? undefined : indexedDB)
+		if (!available) throw new Error('IndexedDB is unavailable')
+		return databaseManager(available, database)
+	}
+	async function transact<T>(
+		mode: IDBTransactionMode,
+		operation: (store: IDBObjectStore) => IDBRequest<T>,
+	): Promise<T> {
+		return manager().run(storeName, async (db) => {
+			const tx = db.transaction(storeName, mode)
+			const done = complete(tx)
+			const [value] = await Promise.all([request(operation(tx.objectStore(storeName))), done])
+			return value
+		})
+	}
+	return {
+		async getItem(key) {
+			const value: unknown = await transact('readonly', (store) => store.get(key))
+			if (value === undefined) return null
+			if (typeof value !== 'string') throw new TypeError('Invalid IndexedDB snapshot')
+			return value
+		},
+		async setItem(key, value) {
+			await transact('readwrite', (store) => store.put(value, key))
+		},
+		async removeItem(key) {
+			await transact('readwrite', (store) => store.delete(key))
+		},
+	}
 }

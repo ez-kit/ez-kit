@@ -1,17 +1,17 @@
 'use client'
 
-import { usePersistStatus } from '@ez-kit/zu-store/persist'
 import { useId } from 'react'
+import { useStore } from 'zustand'
 
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
-import { prefs } from './store'
+import type { createPreferences } from './store'
 
-export function PreferenceControls() {
+export function PreferenceControls({ prefs }: { prefs: ReturnType<typeof createPreferences> }) {
 	const store = prefs.useStore()
 	const theme = prefs.useSelector((s) => s.theme)
 	const fontScale = prefs.useSelector((s) => s.fontScale)
-	const { restore, write } = usePersistStatus(store)
+	const { restore, write } = useStore(store.persist.status)
 	const restoring = restore === 'idle' || restore === 'pending'
 	const themeId = useId()
 	const fontScaleId = useId()

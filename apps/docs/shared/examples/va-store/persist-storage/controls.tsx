@@ -2,17 +2,18 @@
 
 /* eslint-disable react-hooks/immutability -- Valtio stores are mutable proxies. */
 
-import { usePersistStatus } from '@ez-kit/va-store/persist'
+import { persistStatus } from '@ez-kit/va-store/persist'
 import { useId } from 'react'
+import { useSnapshot } from 'valtio'
 
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
-import { prefs } from './store'
+import type { createPreferences } from './store'
 
-export function PreferenceControls() {
+export function PreferenceControls({ prefs }: { prefs: ReturnType<typeof createPreferences> }) {
 	const store = prefs.useStore()
 	const { theme, fontScale } = prefs.useSnapshot()
-	const { restore, write } = usePersistStatus(store)
+	const { restore, write } = useSnapshot(persistStatus(store))
 	const restoring = restore === 'idle' || restore === 'pending'
 	const themeId = useId()
 	const fontScaleId = useId()

@@ -1,15 +1,10 @@
-import { createContextStore, pipe } from '@ez-kit/zu-store'
-import { withPersist } from '@ez-kit/zu-store/persist'
+import { createContextStore } from '@ez-kit/zu-store'
+import { persist } from '@ez-kit/zu-store/persist'
 import { createStore } from 'zustand/vanilla'
 
-export const panel = createContextStore(
-	() =>
-		pipe(
-			createStore(() => ({ width: 320 })),
-			withPersist({
-				restore: { timeoutMs: 1500 },
-				fields: (field) => [field((state) => state.width, {})],
-			}),
-		),
-	{ name: 'guide-panel' },
-)
+import type { PersistBinding } from '@ez-kit/zu-store/persist'
+
+export function createPanel(storage: PersistBinding<{ width: number }>) {
+	const options = { storage, restore: { timeoutMs: 1500 } }
+	return createContextStore(() => createStore<{ width: number }>()(persist(() => ({ width: 320 }), options)))
+}

@@ -3,6 +3,26 @@ title: Persist nested state
 description: Select multiple fields and evolve a saved layout with validation and migration.
 ---
 
+## Choose a snapshot
+
+```ts
+const options = {
+	name: 'layout',
+	storage: createJSONStorage(localStorageAdapter()),
+	partialize: ({ layout }: Preferences) => ({ layout }),
+	version: 2,
+	migrate: migrateLayout,
+	validate: (value: unknown) => layoutSchema.parse(value),
+}
+```
+
+The snapshot gets one version. `migrateLayout` receives the prior snapshot and version,
+and the validator checks the migrated shape. The default merge applies top-level keys.
+Supply `merge` if a snapshot contains a partial nested object that should preserve other
+nested defaults.
+
+The examples below use the field-based `withPersist` API for independent field versions.
+
 ## Save individual fields
 
 ```ts

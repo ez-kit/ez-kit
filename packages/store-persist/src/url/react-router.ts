@@ -122,3 +122,6 @@ export const reactRouterAdapter: RenderScopedAdapter = {
 		return { port: portRef.current, changeKey: JSON.stringify([location.key, location.search]) }
 	},
 }
+
+export { createReactRouterPersistProvider } from '../snapshot/router'
+export type { RouterPersistProps } from '../snapshot/router'

@@ -10,7 +10,7 @@ import { StoreProvider } from '../store-provider'
 import { createFakePersistAdapter } from './testing'
 import { persistUrl } from './url'
 
-import { paramString, persist, useHydrated, PERSIST_ENGINES, withPersist } from './index'
+import { paramString, persistFields as persist, useHydrated, PERSIST_ENGINES, withPersist } from './index'
 
 import type { StoreId } from '@ez-kit/store-core'
 

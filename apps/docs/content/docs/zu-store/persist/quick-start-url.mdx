@@ -5,6 +5,31 @@ description: Sync a few fields to the URL query string — declare them, mount a
 
 The shortest path to URL-as-state: declare which fields sync, mount the URL adapter under a `StoreProvider`, and read/write the store as usual.
 
+## Connect a route to a store
+
+Render `ReactRouterPersistProvider` from `@ez-kit/zu-store/persist/url/react-router` inside the route. Pass it the store and the fields owned by the URL.
+
+```tsx
+function SalesRoute() {
+	const store = salesFilters.useStore()
+	return (
+		<ReactRouterPersistProvider
+			store={store}
+			params={['status', 'page']}
+		>
+			<SalesDashboard />
+		</ReactRouterPersistProvider>
+	)
+}
+```
+
+When the route mounts, the provider reads the current query into the existing store. Direct
+navigation and Back/Forward update the same instance. Missing query parameters restore the
+initial field values. On exit, the provider detaches the query binding. A cache may retain
+the store for the next visit.
+
+The field-based example below uses the `withPersist` integration.
+
 <LivePreview
 	path='zu-store/persist-url'
 	title='URL-synced filters'
@@ -89,15 +114,15 @@ createStore<Filters & { setQuery: (q: string) => void }>()((set) => ({
 
 ## Attaching the plugin by hand
 
-`withPersist` is the bare `persist` plugin plus the attachment plus the typed handles. When a store is built somewhere the `pipe` chain can't reach, attach it directly — same plugin, same moment:
+`withPersist` is the bare `persistFields` plugin plus the attachment plus the typed handles. When a store is built somewhere the `pipe` chain can't reach, attach it directly — same plugin, same moment:
 
 ```tsx
 import { attachCapability } from '@ez-kit/zu-store'
-import { persist } from '@ez-kit/zu-store/persist'
+import { persistFields } from '@ez-kit/zu-store/persist'
 
 const filtersStore = createContextStore(() => {
 	const store = createStore<Filters>()(() => ({ q: '', page: 1 }))
-	attachCapability(store, persist({ fields }))
+	attachCapability(store, persistFields({ fields }))
 	return store
 })
 ```

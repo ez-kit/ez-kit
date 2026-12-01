@@ -1,4 +1,9 @@
-import { getChangedControlledEntries, pickControlledKeys, serializeStoreId } from '@ez-kit/store-core'
+import {
+	createManagedStore,
+	getChangedControlledEntries,
+	pickControlledKeys,
+	serializeStoreId,
+} from '@ez-kit/store-core'
 import { useCapabilities, useServices } from '@ez-kit/store-core/react'
 import { createContext, type PropsWithChildren, type ReactElement, useContext, useLayoutEffect, useRef } from 'react'
 import { useStore as useZustandStore } from 'zustand'
@@ -167,7 +172,7 @@ export function createContextStore<TStore extends StoreApi<unknown>, TDefaultVal
 		onValueChangeRef.current = onValueChange
 		valueRef.current = value
 
-		storeRef.current ??= createStore({ defaultValue })
+		storeRef.current ??= createManagedStore(() => createStore({ defaultValue }))
 		const store = storeRef.current
 
 		if (isNewStore) {

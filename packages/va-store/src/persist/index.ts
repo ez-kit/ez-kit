@@ -2,7 +2,7 @@
 
 /**
  * Valtio's persist front. Everything here is `@ez-kit/store-persist` with this package's
- * {@link valtioPort} already bound: `withPersist` / `persist` know how to read, write and observe a
+ * {@link valtioPort} already bound: `withPersist` / `persistFields` know how to read, write and observe a
  * Valtio proxy, and the substrate half (provider, adapters, codecs, handles) is re-exported
  * unchanged, so an app imports one name from one place.
  *
@@ -12,12 +12,23 @@
  * a `SourcePort`, and every type for it is on this entry.
  */
 
-import { applyPersist, persist as corePersist } from '@ez-kit/store-persist'
+import {
+	applyPersist,
+	attachSnapshotPersistence,
+	persist as corePersist,
+	snapshotControls,
+} from '@ez-kit/store-persist'
+import { proxy } from 'valtio'
 
 import { valtioPort } from './port'
 
 import type { StoreEnhancer, StorePlugin } from '@ez-kit/store-core'
-import type { PersistHandles, PersistPluginOptions } from '@ez-kit/store-persist'
+import type {
+	PersistConfiguration,
+	PersistHandles,
+	PersistPluginOptions,
+	SnapshotControls,
+} from '@ez-kit/store-persist'
 
 export { valtioPort } from './port'
 
@@ -49,12 +60,51 @@ export function withPersist<T extends object>(
 
 /**
  * The persist capability as a bare plugin, for a proxy that is wired by hand
- * (`attachCapability(proxy, persist({ fields }))`) rather than through {@link withPersist}. Same
+ * (`attachCapability(proxy, persistFields({ fields }))`) rather than through {@link withPersist}. Same
  * options, same behaviour; `withPersist` is this plus the handles and the attachment.
  */
-export function persist<T extends object = object>(options: PersistPluginOptions<T> = {}): StorePlugin<T> {
+export function persistFields<T extends object = object>(options: PersistPluginOptions<T> = {}): StorePlugin<T> {
 	return corePersist<T, T>(valtioPort, options)
 }
+
+export function persist<State extends object, Value extends object = object>(
+	store: State,
+	options: PersistConfiguration<NoInfer<State>, Value>,
+): State {
+	attachSnapshotPersistence(store, valtioPort, store, options)
+	return store
+}
+
+type SnapshotStatus = ReturnType<SnapshotControls['status']['getState']>
+
+const statusByStore = new WeakMap<object, SnapshotStatus>()
+
+export function persistStatus(store: object): Readonly<SnapshotStatus> {
+	const existing = statusByStore.get(store)
+	if (existing) return existing
+	const { status } = snapshotControls(store)
+	const state = proxy({ ...status.getState() })
+	status.subscribe((next) => Object.assign(state, next))
+	statusByStore.set(store, state)
+	return state
+}
+
+export {
+	createJSONStorage,
+	importLegacySnapshot,
+	indexedDbAdapter,
+	localStorageAdapter,
+	sessionStorageAdapter,
+	snapshotStorageKey,
+	snapshotControls as persistControls,
+	type Awaitable,
+	type PersistBinding,
+	type SnapshotControls,
+	type SnapshotPersistOptions,
+	type SnapshotStorage,
+	type StoredSnapshot,
+	type StringStorage,
+} from '@ez-kit/store-persist'
 
 // --- Substrate half: re-exported from the shared core, unchanged ---
 export { PERSIST_ENGINES, type PersistEngines, useHydrated, usePersistStatus } from '@ez-kit/store-persist'

@@ -12,24 +12,19 @@ pnpm add @ez-kit/zu-store zustand
 ```tsx
 'use client'
 
-import { createContextStore, pipe, StoreProvider } from '@ez-kit/zu-store'
-import { withPersist } from '@ez-kit/zu-store/persist'
-import { localStorageAdapter } from '@ez-kit/zu-store/persist/storage'
+import { createContextStore } from '@ez-kit/zu-store'
+import { createJSONStorage, localStorageAdapter, persist } from '@ez-kit/zu-store/persist'
 import { createStore } from 'zustand/vanilla'
 
 type Preferences = { theme: 'light' | 'dark'; fontScale: number }
 
-const sources = { browser: localStorageAdapter({ storageKey: 'my-app-preferences' }) }
+const options = {
+	name: 'my-app-preferences',
+	storage: createJSONStorage(localStorageAdapter()),
+}
 
-const prefs = createContextStore(
-	() =>
-		pipe(
-			createStore<Preferences>()(() => ({ theme: 'light', fontScale: 1 })),
-			withPersist({
-				fields: (field) => [field((state) => state.theme, {}), field((state) => state.fontScale, {})],
-			}),
-		),
-	{ name: 'preferences' },
+const prefs = createContextStore(() =>
+	createStore<Preferences>()(persist((): Preferences => ({ theme: 'light', fontScale: 1 }), options)),
 )
 
 function ThemeButton() {
@@ -49,14 +44,9 @@ function ThemeButton() {
 
 export default function PreferencesPage() {
 	return (
-		<StoreProvider
-			persist={sources}
-			defaultSource='browser'
-		>
-			<prefs.Provider>
-				<ThemeButton />
-			</prefs.Provider>
-		</StoreProvider>
+		<prefs.Provider>
+			<ThemeButton />
+		</prefs.Provider>
 	)
 }
 ```
@@ -69,18 +59,18 @@ from browser storage. Use the example’s file tabs to see the provider, store a
 	title='Save preferences in localStorage'
 />
 
-The provider registers a source named `browser`. The store selects the fields to save.
-An empty field configuration uses `defaultSource`. A stable store name and storage key let
-a new instance find the same saved values after reload.
+The store declares its storage directly. The name is the browser storage key, and the
+JSON wrapper serializes the snapshot. Add `partialize: ({ theme }) => ({ theme })` to save just
+the theme. Initial restore starts automatically after the store Provider mounts.
 
 ## Continue the guide
 
 1. [Choose a source](./quick-start-storage.mdx) for the same store using sessionStorage, URL or IndexedDB.
-2. [Persist nested state](./working-with-fields.mdx) with a codec, validation and migration.
+2. [Persist nested state](./working-with-fields.mdx) and configure snapshot validation and migration.
 3. [Save, reset and retry](./operations.mdx) with a simulated slow source.
 4. [Use multiple sources](./combined.mdx) on one store, then [add multiple stores and scope](./cache.mdx).
 
-For reference, see [fields](./fields.mdx), [parsers](./parsers.mdx), [storage policies](./deep-dive-storage.mdx),
+For field-based configurations using `withPersist`, see [fields](./fields.mdx), [parsers](./parsers.mdx), [storage policies](./deep-dive-storage.mdx),
 [router integration](./deep-dive-url.mdx) and [custom adapters](./custom-adapter.mdx).
 
 If you are upgrading from the previous persistence API, check the

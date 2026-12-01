@@ -2,7 +2,7 @@
 
 /**
  * Zustand's persist front. Everything here is `@ez-kit/store-persist` with this package's
- * {@link zustandPort} already bound: `withPersist` / `persist` know how to read, write and observe a
+ * {@link zustandPort} already bound: `withPersist` / `persistFields` know how to read, write and observe a
  * Zustand store, and the substrate half (provider, adapters, codecs, handles) is re-exported
  * unchanged, so an app imports one name from one place.
  *
@@ -11,13 +11,18 @@
  * handles (`$url` / `$persist`) are attached to — and read off — the handle itself.
  */
 
-import { applyPersist, persist as corePersist } from '@ez-kit/store-persist'
+import { applyPersist, attachSnapshotPersistence, persist as corePersist } from '@ez-kit/store-persist'
 
 import { zustandPort } from './port'
 
 import type { StoreEnhancer, StorePlugin } from '@ez-kit/store-core'
-import type { PersistHandles, PersistPluginOptions } from '@ez-kit/store-persist'
-import type { ExtractState, StoreApi } from 'zustand/vanilla'
+import type {
+	PersistConfiguration,
+	PersistHandles,
+	PersistPluginOptions,
+	SnapshotControls,
+} from '@ez-kit/store-persist'
+import type { ExtractState, StateCreator, StoreApi, StoreMutatorIdentifier } from 'zustand/vanilla'
 
 export { zustandPort } from './port'
 
@@ -43,14 +48,56 @@ export function withPersist<TStore extends StoreApi<object>>(
 
 /**
  * The persist capability as a bare plugin, for a store that is wired by hand —
- * `attachCapability(store, persist({ fields }))`. Same options, same behaviour; {@link withPersist}
+ * `attachCapability(store, persistFields({ fields }))`. Same options, same behaviour; {@link withPersist}
  * is this plus the `$url` / `$persist` handles and the attachment.
  */
-export function persist<TStore extends StoreApi<object>>(
+export function persistFields<TStore extends StoreApi<object>>(
 	options: PersistPluginOptions<ExtractState<TStore>> = {},
 ): StorePlugin<TStore> {
 	return corePersist<TStore, ExtractState<TStore>>(zustandPort, options)
 }
+
+declare module 'zustand/vanilla' {
+	/* eslint-disable @typescript-eslint/consistent-type-definitions -- declaration merging requires interface */
+	interface StoreMutators<S, A> {
+		'ez-kit/persist': S & { persist: A }
+	}
+	/* eslint-enable @typescript-eslint/consistent-type-definitions */
+}
+
+export function persist<
+	State extends object,
+	Value extends object = object,
+	Before extends [StoreMutatorIdentifier, unknown][] = [],
+	After extends [StoreMutatorIdentifier, unknown][] = [],
+>(
+	init: StateCreator<State, [...Before, ['ez-kit/persist', SnapshotControls]], After>,
+	options: PersistConfiguration<NoInfer<State>, Value>,
+): StateCreator<State, Before, [['ez-kit/persist', SnapshotControls], ...After]> {
+	const creator: StateCreator<State> = (set, get, api) => {
+		const initial = (init as unknown as StateCreator<State>)(set, get, api)
+		const persist = attachSnapshotPersistence(api, zustandPort, initial, options)
+		Object.defineProperty(api, 'persist', { value: persist })
+		return initial
+	}
+	return creator as unknown as StateCreator<State, Before, [['ez-kit/persist', SnapshotControls], ...After]>
+}
+
+export {
+	createJSONStorage,
+	importLegacySnapshot,
+	indexedDbAdapter,
+	localStorageAdapter,
+	sessionStorageAdapter,
+	snapshotStorageKey,
+	type Awaitable,
+	type PersistBinding,
+	type SnapshotControls,
+	type SnapshotPersistOptions,
+	type SnapshotStorage,
+	type StoredSnapshot,
+	type StringStorage,
+} from '@ez-kit/store-persist'
 
 // --- Substrate half: re-exported from the shared core, unchanged ---
 export { PERSIST_ENGINES, type PersistEngines, useHydrated, usePersistStatus } from '@ez-kit/store-persist'

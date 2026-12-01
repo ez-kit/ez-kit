@@ -52,3 +52,20 @@ export function capabilitiesOf<T extends object>(target: T): readonly StorePlugi
 	if (!Object.prototype.hasOwnProperty.call(target, CAPABILITIES)) return []
 	return (target as T & CapabilityHost)[CAPABILITIES] as readonly StorePlugin<T>[]
 }
+
+let managedConstruction = false
+
+/** Factories called by a lifecycle owner attach capabilities without starting standalone I/O. */
+export function createManagedStore<T>(factory: () => T): T {
+	const previous = managedConstruction
+	managedConstruction = true
+	try {
+		return factory()
+	} finally {
+		managedConstruction = previous
+	}
+}
+
+export function isManagedStoreConstruction(): boolean {
+	return managedConstruction
+}

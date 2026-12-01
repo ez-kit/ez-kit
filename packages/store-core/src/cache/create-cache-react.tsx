@@ -12,7 +12,7 @@ import {
 	type ReactNode,
 } from 'react'
 
-import { capabilitiesOf } from '../capability'
+import { capabilitiesOf, createManagedStore } from '../capability'
 import { PACKAGE_TAG } from '../package-tag'
 import { useServices } from '../react'
 import { serializeStoreId } from '../store-id'
@@ -298,9 +298,9 @@ export function createCacheReact<TInstance extends object>(
 			const key = serializeStoreId(storeId)
 			const [candidate] = useState<RenderCandidate>(() => {
 				if (typeof window === 'undefined') {
-					const ephemeral = factory({ defaultValue })
+					const ephemeral = createManagedStore(() => factory({ defaultValue }))
 					for (const plugin of capabilitiesOf(ephemeral))
-						plugin.seedRender?.(ephemeral, { services, id: storeId, isServer: true })
+						plugin.seedRender?.(ephemeral, { services, id: storeId, cached: true, isServer: true })
 					return { instance: ephemeral, defaultValue, services }
 				}
 				let candidates = candidatesByCache.get(cache)
@@ -319,12 +319,16 @@ export function createCacheReact<TInstance extends object>(
 					if (!value) references.delete(reference)
 					else if (value.defaultValue === defaultValue && value.services === services) shared = value
 				}
-				const context: PluginContext = { services, id: storeId, isServer: false }
-				const instance = cache.getOrCreate(storeId, () => shared?.instance ?? factory({ defaultValue }), {
-					gcTime,
-					context,
-					deferSetup: true,
-				})
+				const context: PluginContext = { services, id: storeId, cached: true, isServer: false }
+				const instance = cache.getOrCreate(
+					storeId,
+					() => shared?.instance ?? createManagedStore(() => factory({ defaultValue })),
+					{
+						gcTime,
+						context,
+						deferSetup: true,
+					},
+				)
 				for (const plugin of capabilitiesOf(instance)) plugin.seedRender?.(instance, context)
 				const candidate = shared?.instance === instance ? shared : { instance, defaultValue, services }
 				if (shared?.instance !== instance) {
@@ -341,7 +345,7 @@ export function createCacheReact<TInstance extends object>(
 				() => (cache.getInstance(storeId) as TInstance | undefined) ?? candidate.instance,
 				() => candidate.instance,
 			)
-			const context: PluginContext = { services, id: storeId, isServer: typeof window === 'undefined' }
+			const context: PluginContext = { services, id: storeId, cached: true, isServer: typeof window === 'undefined' }
 			for (const plugin of capabilitiesOf(instance)) plugin.validateContext?.(instance, context)
 
 			// Compatible cold owners already share their render candidate. This commit-only check

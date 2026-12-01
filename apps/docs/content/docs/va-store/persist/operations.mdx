@@ -4,12 +4,12 @@ description: Wait for writes and handle restore timeouts and failures in a singl
 ---
 
 ```ts
-import { persistHandle } from '@ez-kit/va-store/persist'
+import { persistControls } from '@ez-kit/va-store/persist'
 
-const handle = persistHandle(store, 'server')
+const handle = persistControls(store)
 
 await handle.flush() // wait for pending writes
-await handle.reset({ fields: [['width']] }) // restore the default and delete the override
+await handle.reset() // restore the default and delete the override
 const result = await handle.restore({ timeoutMs: 1500 })
 ```
 
@@ -29,10 +29,10 @@ The example simulates a server and uses browser storage so you can reload and ch
 - Enable **Reject writes**, increase the width and click **Save**. The in-memory width stays visible.
   Turn rejection off and save again to retry.
 - After a reload, click **Run slow restore**, then increase the width while the read is pending.
-  The read times out and its late response cannot overwrite the edit.
+  The read times out and its late response cannot overwrite the edit. Click **Retry restore** to read again and allow writes.
 - Click **Reset** to return the width to its initial value and delete the saved override.
 
-For a full reset of the selected source, call `handle.reset()` without a field list. Undoing an
+Snapshot reset deletes the selected source's saved snapshot. Undoing an
 app action belongs to the [history API](../history). To discard unsaved edits and reload the last
 saved value, define that behavior in the application. A persistence reset deletes the override.
 

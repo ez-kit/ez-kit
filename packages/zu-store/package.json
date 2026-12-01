@@ -94,7 +94,7 @@
 		},
 		{
 			"path": "dist/persist/index.js",
-			"limit": "575 B",
+			"limit": "835 B",
 			"ignore": [
 				"@ez-kit/store-core",
 				"@ez-kit/store-persist"
