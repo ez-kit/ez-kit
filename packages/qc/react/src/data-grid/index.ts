@@ -11,5 +11,5 @@ export type {
 	ReadTransport,
 } from './types'
 
-export { withQuery } from './with-query'
-export type { GridDataSource, GridQueryOptions, QueryGridConfig } from './with-query'
+export { useGridQuery, withQuery } from './with-query'
+export type { GridDataSource, GridQueryOptions, GridQueryResult, QueryGridConfig } from './with-query'

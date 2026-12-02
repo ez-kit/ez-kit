@@ -5,11 +5,12 @@ description: Connected grid source options, native reads and observer policy.
 
 ## Exports
 
-| Export                 | Purpose                                                                         |
-| ---------------------- | ------------------------------------------------------------------------------- |
-| `withQuery`            | Connect a DataGrid bundle and expose its component and hook.                    |
-| `createDataGridSource` | Build a collection source with typed grid criteria and actions.                 |
-| `GridCollectionParams` | The applied sorting, column filters and global filter passed as `input.params`. |
+| Export                 | Purpose                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `withQuery`            | Connect a DataGrid bundle and expose its component and hook.                     |
+| `useGridQuery`         | Read the collection result inside a connected DataGrid with a `dataSource` prop. |
+| `createDataGridSource` | Build a collection source with typed grid criteria and actions.                  |
+| `GridCollectionParams` | The applied sorting, column filters and global filter passed as `input.params`.  |
 
 ## Applied parameters
 
@@ -65,6 +66,38 @@ Use a stable record ID through `getRowId` when records lack a string or numeric 
 ## Per-grid query options
 
 Connected `DataGrid` and `useDataGrid` accept `queryOptions` for the active observer. For example, pass `{ enabled: Boolean(teamId), staleTime: 30_000 }`. The source controls query identity, fetch, projection and cursor settings. Applied filters and sorting use reference equality for objects and arrays. Keep their references stable until criteria change.
+
+## Refresh from a custom toolbar
+
+`useGridQuery()` returns the collection result as-is inside a `withQuery` grid rendered with
+a `dataSource` prop. Read `collection.query` for the native result of the active query.
+`mode`, `items`, `total` and configured mutation results are also available. Pass
+`useGridQuery<typeof source>()` to recover the source's exact result types in a child component.
+
+```tsx
+import { useGridQuery } from '@ez-kit/qc-react/data-grid'
+
+function RefreshButton() {
+	const { query } = useGridQuery()
+
+	return (
+		<button
+			type='button'
+			disabled={query.isFetching}
+			onClick={() => void query.refetch()}
+		>
+			Refresh
+		</button>
+	)
+}
+```
+
+With numbered pagination, `refetch()` reloads the current page with its applied criteria. In
+infinite mode it refreshes the accumulated pages using TanStack Query's native behavior.
+A manual call also works with `queryOptions.enabled: false`.
+
+Use this hook in the inline `<ConnectedDataGrid dataSource={source} />` form. The explicit
+`useDataGrid(config)` and `<DataGrid table={table} />` form continues to return and render a table.
 
 ## Migrate a source to the collection API
 

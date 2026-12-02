@@ -80,12 +80,12 @@ export function CrudClientExample() {
 					description: (row) => `Are you sure you want to delete "${row.original.name}"? This action cannot be undone.`,
 				},
 				bulk: {
-					onDelete: ({ rows }) => {
-						removeMany(rows.map((r) => r.original.id))
+					onDelete: ({ rowIds }) => {
+						removeMany(rowIds.map(Number))
 					},
 					confirmation: {
 						title: 'Delete employees?',
-						description: (rows) => `${String(rows.length)} employees will be permanently removed.`,
+						description: (_rows, rowIds) => `${String(rowIds.length)} employees will be permanently removed.`,
 					},
 				},
 			}}

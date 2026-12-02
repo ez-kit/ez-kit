@@ -47,7 +47,7 @@ export function ProductionOneHandlerExample() {
 					description: (row) => `Order ${row.original.reference} will be permanently removed.`,
 				},
 				bulk: {
-					onDelete: ({ rows }) => orders.remove(rows.map((row) => row.original.id)),
+					onDelete: ({ rowIds }) => orders.remove(rowIds.map(Number)),
 					confirmation: { title: 'Delete orders?' },
 				},
 			}}

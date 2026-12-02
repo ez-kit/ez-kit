@@ -98,7 +98,7 @@ describe('displayed model selectors', () => {
 		expect(screen.getByTestId('visible-columns')).toHaveTextContent(/^name$/)
 	})
 
-	it('keeps a bulk confirmation aligned with the live deletion targets', async () => {
+	it('keeps a bulk confirmation aligned with its staged deletion targets', async () => {
 		const onDelete = vi.fn()
 		const { table } = renderGrid({
 			...config,
@@ -107,7 +107,7 @@ describe('displayed model selectors', () => {
 				onDelete: () => {},
 				bulk: {
 					onDelete,
-					confirmation: { description: (rows) => `Selected ${String(rows.length)}` },
+					confirmation: { description: (_rows, rowIds) => `Selected ${String(rowIds.length)}` },
 				},
 			},
 		})
@@ -121,22 +121,19 @@ describe('displayed model selectors', () => {
 		act(() => {
 			table.setRowSelection({ '1': true, '2': true })
 		})
-		expect(screen.getByText('Selected 2')).toBeInTheDocument()
+		expect(screen.getByText('Selected 1')).toBeInTheDocument()
 		await act(async () => {
 			await table.deleting.bulk.confirm()
 		})
 		expect(onDelete).toHaveBeenCalledExactlyOnceWith(
 			expect.objectContaining({
-				rowIds: ['1', '2'],
-				rows: [
-					expect.objectContaining({ id: '1', original: DATA[0] }),
-					expect.objectContaining({ id: '2', original: DATA[1] }),
-				],
+				rowIds: ['1'],
+				rows: [expect.objectContaining({ id: '1', original: DATA[0] })],
 			}),
 		)
 	})
 
-	it('keeps bulk confirmation executable targets current across a page transition', async () => {
+	it('keeps bulk targets fixed while matching row instances follow page changes', async () => {
 		const onDelete = vi.fn()
 		const { table } = renderGrid({
 			...config,
@@ -144,7 +141,12 @@ describe('displayed model selectors', () => {
 			pagination: { pageSize: 1 },
 			deleting: {
 				onDelete: () => {},
-				bulk: { onDelete, confirmation: { description: (rows) => `Targets ${rows.map((row) => row.id).join(',')}` } },
+				bulk: {
+					onDelete,
+					confirmation: {
+						description: (rows, rowIds) => `Targets ${rowIds.join(',')}. Loaded ${rows.map((row) => row.id).join(',')}`,
+					},
+				},
 			},
 		})
 		act(() => {
@@ -153,16 +155,16 @@ describe('displayed model selectors', () => {
 		act(() => {
 			table.deleting.bulk.request()
 		})
-		expect(screen.getByText('Targets 1')).toBeInTheDocument()
+		expect(screen.getByText('Targets 1,2. Loaded 1')).toBeInTheDocument()
 		act(() => {
 			table.setPageIndex(1)
 		})
-		expect(screen.getByText('Targets 2')).toBeInTheDocument()
+		expect(screen.getByText('Targets 1,2. Loaded 2')).toBeInTheDocument()
 		await act(async () => {
 			await table.deleting.bulk.confirm()
 		})
 		expect(onDelete).toHaveBeenCalledExactlyOnceWith(
-			expect.objectContaining({ rowIds: ['2'], rows: [expect.objectContaining({ id: '2', original: DATA[1] })] }),
+			expect.objectContaining({ rowIds: ['1', '2'], rows: [expect.objectContaining({ id: '2', original: DATA[1] })] }),
 		)
 	})
 

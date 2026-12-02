@@ -24,7 +24,7 @@ function OrdersGrid() {
 			editing={{ onSave: ({ rowId, values }) => orders.update(Number(rowId), values) }}
 			deleting={{
 				onDelete: ({ row }) => orders.remove([row.original.id]),
-				bulk: { onDelete: ({ rows }) => orders.remove(rows.map((row) => row.original.id)) },
+				bulk: { onDelete: ({ rowIds }) => orders.remove(rowIds.map(Number)) },
 			}}
 			selection
 			state={{ ...orders.tableState, loading: orders.loading }}

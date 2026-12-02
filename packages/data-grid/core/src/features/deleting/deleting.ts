@@ -7,9 +7,11 @@ import {
 } from '../../feature-state'
 import { featureConfig, isFeatureEnabled } from '../../utils/feature-flag'
 import { gridActionRows, gridWriteContext } from '../../write-context'
+import { keepsSelectedRows, originalRowsForIds, selectedIds } from '../selection/row-selection-data'
 
 import type { AnyTable } from '../../feature-state'
 import type { FeatureToggle } from '../../utils/feature-flag'
+import type { OriginalRows } from '../selection/row-selection-data'
 import type { Row, RowData, RowSelectionState, TableFeature, TableFeatures } from '@tanstack/table-core'
 
 /**
@@ -52,13 +54,12 @@ export type ConfirmationConfig<TData = unknown> = FeatureToggle & {
 }
 
 /**
- * Confirmation copy for a bulk delete. Separate from {@link ConfirmationConfig} for one
- * reason: `description` is handed the whole selection, not a row. A prompt that cannot say
- * "Delete 3 orders?" is not a prompt for deleting three orders.
+ * Confirmation copy for a bulk delete. The description receives matching row instances
+ * and every staged ID, including IDs whose rows are unavailable.
  */
 export type BulkConfirmationConfig<TData = unknown> = FeatureToggle & {
 	title?: string
-	description?: string | ((rows: PublicRow<TData>[]) => string)
+	description?: string | ((rows: PublicRow<TData>[], rowIds: readonly string[]) => string)
 }
 
 /**
@@ -83,8 +84,10 @@ export type DeletingContext<TData> = {
 export type BulkDeletingContext<TData> = {
 	/** IDs of every selected row, in selection order. */
 	rowIds: string[]
-	/** The selected rows themselves — `row.original`, `row.getValue()`, … */
+	/** Matching row instances in the current row model. Some target IDs can lack a row. */
 	rows: PublicRow<TData>[]
+	/** Available originals keyed by target ID, when selection.keepRows is enabled. */
+	originalRows?: OriginalRows<TData>
 	/** Aborted when the user cancels the staged bulk delete, or the table unmounts. */
 	signal: AbortSignal
 }
@@ -161,6 +164,8 @@ export type DeletingState = {
 	pendingRowId: string | null
 	/** True while a bulk (selection-bar) delete is staged awaiting confirmation. */
 	pendingBulk: boolean
+	/** Exact targets staged for bulk confirmation. */
+	pendingBulkIds?: readonly string[] | undefined
 	/** Rows with a delete request in flight. */
 	pendingIds?: readonly string[] | undefined
 	/** The latest delete failure, cleared on the next attempt or cancellation. */
@@ -175,7 +180,7 @@ export type DeletingState = {
  * / `cancel` spelled the same on both.
  */
 export type BulkDeletingApi = {
-	/** Delete the loaded rows in one call to the bulk handler. */
+	/** Delete the specified IDs in one call to the bulk handler. */
 	delete: (rowIds: string[]) => Promise<void>
 	/** Delete the current selection, staging a confirmation first when one is configured. */
 	request: () => void
@@ -220,7 +225,7 @@ type DeleteWork = {
 	controller: AbortController
 	completion: Promise<void>
 }
-export type DeletingAbortBox = { active: Set<DeleteWork> }
+export type DeletingAbortBox = { active: Set<DeleteWork>; bulkScope?: string | undefined }
 
 declare module '@tanstack/table-core' {
 	// Declaration merging needs interfaces; these are the shapes upstream declares as such.
@@ -364,22 +369,7 @@ function cancelDeletes(table: AnyTable, kind?: DeleteKind): void {
 
 /** Ids of the currently selected rows, in the order TanStack holds them. */
 function selectedRowIds(table: AnyTable): string[] {
-	// `readForeignSlice`: `rowSelection` belongs to `rowSelectionFeature`, which is legitimately
-	// optional — a grid may configure `deleting` and no selection at all — so an absent slice is
-	// an empty selection, not an error.
-	return (
-		Object.entries(readForeignSlice(table, 'rowSelection') ?? {})
-			// v9 narrowed `RowSelectionState` from v8's `Record<string, boolean>` to
-			// `Record<string, true>` — stock code removes a deselected id rather than writing
-			// `false` — so the type says this filter is dead and the linter agrees. It is kept
-			// because the atom may be **consumer-owned** (that is the premise of `deselect` below),
-			// and nothing stops an app's own writer from putting a literal `false` in it at
-			// runtime. Dropping it would turn such an entry into a selected row, which is the v8
-			// behaviour this port must not change.
-			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-			.filter(([, isSelected]) => isSelected)
-			.map(([id]) => id)
-	)
+	return selectedIds(readForeignSlice(table, 'rowSelection'))
 }
 
 /**
@@ -437,10 +427,10 @@ function runDelete(
 	async function run() {
 		try {
 			if (!signal.aborted) await execute(signal)
-			if (!signal.aborted) onSuccess?.()
+			if (!signal.aborted && gridWriteContext(table)?.scope === scope) onSuccess?.()
 			resolve()
 		} catch (error) {
-			if (!signal.aborted) writeDeleting(table, { failure: { error } })
+			if (!signal.aborted && gridWriteContext(table)?.scope === scope) writeDeleting(table, { failure: { error } })
 			reject(error)
 		} finally {
 			if (active.delete(work)) publishPending(table)
@@ -458,22 +448,33 @@ async function deleteRow(table: DeletingTable, rowId: string): Promise<void> {
 	await runDelete(table, 'single', [rowId], (signal) => config.onDelete({ rowId, row, signal }))
 }
 
-async function deleteRows(table: DeletingTable, rowIds: string[]): Promise<void> {
+async function deleteRows(table: DeletingTable, rowIds: readonly string[]): Promise<void> {
+	if (rowIds.length === 0 || gridWriteContext(table)?.selectionReady === false) return
 	const config = deletingOption(table)
 	if (!config) return
 	const bulk = getBulkDeletingConfig(config)
 	if (!bulk) return
-	const visibleRows = gridActionRows(table)
-	const rows = rowIds
-		.map((id) => visibleRows.find((r) => r.id === id))
-		.filter((r): r is Row<TableFeatures, RowData> => r !== undefined)
-	if (rows.length === 0) return
-	const ids = rows.map((r) => r.id)
+	const ids = [...new Set(rowIds)]
+	const byId = new Map(gridActionRows(table).map((row) => [row.id, row]))
+	const rows = ids.flatMap((id) => {
+		const row = byId.get(id)
+		return row === undefined ? [] : [row]
+	})
+	const retain = keepsSelectedRows(gridWriteContext(table)?.options ?? table.options)
+	const originals = retain ? readForeignSlice(table, 'rowSelectionData') : undefined
+	const originalRows =
+		originals === undefined ? undefined : (originalRowsForIds(originals, ids) as OriginalRows<RowData>)
 	await runDelete(
 		table,
 		'bulk',
 		ids,
-		(signal) => bulk.onDelete({ rowIds: ids, rows, signal }),
+		(signal) =>
+			bulk.onDelete({
+				rowIds: [...ids],
+				rows,
+				signal,
+				...(originalRows === undefined ? {} : { originalRows }),
+			}),
 		() => {
 			deselect(table, ids)
 		},
@@ -522,29 +523,42 @@ function createDeletingApi(table: DeletingTable): DeletingApi {
 				const bulk = getBulkDeletingConfig(config)
 				if (!bulk) return
 				const ids = selectedRowIds(table)
-				if (readDeleting(table).pendingIds?.some((id) => ids.includes(id))) return
+				if (
+					ids.length === 0 ||
+					readDeleting(table).pendingBulk ||
+					readDeleting(table).pendingIds?.some((id) => ids.includes(id))
+				)
+					return
 				if (isFeatureEnabled(bulk.confirmation)) {
-					writeDeleting(table, { pendingBulk: true })
+					abortBox(table).bulkScope = gridWriteContext(table)?.scope
+					writeDeleting(table, { pendingBulk: true, pendingBulkIds: ids })
 					return
 				}
 				void deleteRows(table, ids).catch(() => undefined)
 			},
 
 			confirm: async () => {
-				if (!readDeleting(table).pendingBulk || gridWriteContext(table)?.selectionReady === false) return
-				const ids = selectedRowIds(table)
-				writeDeleting(table, { pendingBulk: false })
-				await deleteRows(table, ids)
+				const { pendingBulkIds } = readDeleting(table)
+				const scope = abortBox(table).bulkScope
+				if (pendingBulkIds === undefined) return
+				writeDeleting(table, { pendingBulk: false, pendingBulkIds: undefined })
+				const context = gridWriteContext(table)
+				if (context?.selectionReady === false || scope !== context?.scope) return
+				await deleteRows(table, pendingBulkIds)
 			},
 
 			dismiss: () => {
-				writeDeleting(table, { pendingBulk: false })
+				writeDeleting(table, { pendingBulk: false, pendingBulkIds: undefined })
 			},
 
 			cancel: () => {
 				cancelDeletes(table, 'bulk')
 				publishPending(table)
-				writeDeleting(table, { pendingBulk: false, ...(readDeleting(table).failure ? { failure: undefined } : {}) })
+				writeDeleting(table, {
+					pendingBulk: false,
+					pendingBulkIds: undefined,
+					...(readDeleting(table).failure ? { failure: undefined } : {}),
+				})
 			},
 		},
 

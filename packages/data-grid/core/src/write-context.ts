@@ -31,7 +31,7 @@ export function gridWriteContext(table: object): WriteContext | undefined {
 	return contexts.get(instanceKey(table))
 }
 
-const rowOptionKeys = ['data', 'columns', 'editing', 'deleting'] as const
+const rowOptionKeys = ['data', 'columns', 'editing', 'deleting', 'keepSelectedRows'] as const
 
 export function hasPendingGridOptions(current: object, context: WriteContext): boolean {
 	const next = current as Record<string, unknown>

@@ -108,7 +108,7 @@ it('rejects selection-based deletion until the new scope acknowledges the contro
 				columns: [],
 				state: { rowSelection: selected ? { '1': true } : {} },
 				selection: { onChange },
-				deleting: { bulk: true },
+				deleting: { bulk: { confirmation: true } },
 			}),
 		{ wrapper, initialProps: { tenant: 'A', selected: true } },
 	)
@@ -116,19 +116,27 @@ it('rejects selection-based deletion until the new scope acknowledges the contro
 	await waitFor(() => {
 		expect(table.getRowModel().rows[0]?.original.name).toBe('A')
 	})
+	act(() => {
+		table.deleting.bulk.request()
+	})
+	expect(table.deleting.getState().pendingBulkIds).toEqual(['1'])
 	h.rerender({ tenant: 'B', selected: true })
 	await waitFor(() => {
 		expect(table.getRowModel().rows[0]?.original.name).toBe('B')
 	})
 	expect(onChange).toHaveBeenCalled()
-	act(() => {
+	expect(table.deleting.getState().pendingBulk).toBe(false)
+	await act(async () => {
+		await table.deleting.bulk.confirm()
 		table.deleting.bulk.request()
+		await table.deleting.bulk.confirm()
 	})
 	expect(remove).not.toHaveBeenCalled()
 	h.rerender({ tenant: 'B', selected: false })
 	h.rerender({ tenant: 'B', selected: true })
-	act(() => {
+	await act(async () => {
 		table.deleting.bulk.request()
+		await table.deleting.bulk.confirm()
 	})
 	await waitFor(() => {
 		expect(remove.mock.calls.map(([input]) => input)).toEqual([{ tenant: 'B', ids: ['1'] }])

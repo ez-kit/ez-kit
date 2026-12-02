@@ -80,7 +80,7 @@ function createDemoSource() {
 			},
 		},
 		deleteMany: {
-			prepareArgs: ({ rows }) => rows.map((row) => row.id),
+			prepareArgs: ({ rowIds }) => rowIds,
 			fetcher: async (ids: string[]) => {
 				await delay()
 				users = users.filter((row) => !ids.includes(row.id))

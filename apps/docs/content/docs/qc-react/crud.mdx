@@ -42,7 +42,7 @@ const dataSource = createDataGridSource({
 		fetcher: deleteUser,
 	},
 	deleteMany: {
-		prepareArgs: ({ rows }) => rows.map((row) => row.id),
+		prepareArgs: ({ rowIds }) => rowIds,
 		fetcher: deleteUsers,
 	},
 })

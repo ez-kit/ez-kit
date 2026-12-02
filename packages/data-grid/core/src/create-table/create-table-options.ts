@@ -8,6 +8,7 @@ import { validateBulkDeletingConfig } from '../features/deleting/deleting'
 import { EditingMode } from '../features/editing'
 import { MANUAL_GROUPED_ROW_MODEL } from '../features/grouping/create-manual-grouped-row-model'
 import { RowActionsPlacement } from '../features/row-actions'
+import { syncRowSelectionData } from '../features/selection/row-selection-data'
 import { buildColumnList, extractPinningState } from '../system-columns'
 import { ColumnResizeMode, ExpandingMode, GridDirection, GroupingMode, MultiSortEvent, PaginationMode } from '../types'
 import { featureConfig, isFeatureEnabled } from '../utils/feature-flag'
@@ -213,6 +214,7 @@ const CONDITIONAL_REQUIRED_FEATURES = {
 	paginationInfinite: { option: "pagination.mode: 'infinite'", feature: 'infiniteFeature' },
 	initialLoading: { option: 'initialState.loading', feature: 'loadingFeature' },
 	loadingAtom: { option: 'atoms.loading', feature: 'loadingFeature' },
+	selectionKeepRows: { option: 'selection.keepRows', feature: 'rowSelectionDataFeature' },
 	columnFlashing: { option: "a column's `flashing`", feature: 'cellFlashingFeature' },
 } as const satisfies Record<string, { option: string; feature: string }>
 
@@ -502,6 +504,8 @@ type FeatureOnChangeHandlers = {
  */
 export type StateHandlerTable = {
 	readonly options: { readonly atoms?: object | undefined }
+	readonly _reactivity: { batch: (fn: () => void) => void }
+	readonly getCoreRowModel: () => { rowsById: Record<string, { original: object }> }
 	readonly baseAtoms: Record<string, unknown>
 	readonly atoms: Record<string, { get: () => unknown } | undefined>
 }
@@ -533,8 +537,9 @@ function buildSliceHandler<TSlice>(
 	key: string,
 	notify: ((next: TSlice) => void) | undefined,
 	constrain?: (next: TSlice) => TSlice,
+	afterWrite?: () => void,
 ): StateChangeHandler | undefined {
-	if (notify === undefined && constrain === undefined) return undefined
+	if (notify === undefined && constrain === undefined && afterWrite === undefined) return undefined
 	// A slice exists only when its feature is registered. Without the base atom there is
 	// nothing to write, and `makeStateUpdater` would throw on the first change.
 	if (table.baseAtoms[key] === undefined) return undefined
@@ -553,7 +558,12 @@ function buildSliceHandler<TSlice>(
 		const prev = table.atoms[key]?.get() as TSlice
 		const requested = functionalUpdate(updater, prev)
 		const next = constrain === undefined ? requested : constrain(requested)
-		write(next)
+		if (afterWrite === undefined) write(next)
+		else
+			table._reactivity.batch(() => {
+				write(next)
+				afterWrite()
+			})
 		// Reference comparison, as the state funnel did: `setStateSlice` hands us an updater
 		// that returns the *current* reference for a structural no-op, so an unchanged slice
 		// compares equal here and the consumer is not told about a change that did not happen.
@@ -852,6 +862,7 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 			paginationInfinite: paginationCfg?.mode === PaginationMode.Infinite,
 			initialLoading: initialStateBag?.loading !== undefined,
 			loadingAtom: externalAtomsBag?.loading !== undefined,
+			selectionKeepRows: selectionCfg?.keepRows === true,
 			// Only when the grid is off: a grid that is on already named the feature above.
 			columnFlashing: !gridFlashing && columnAsksForFlashing(config.columns),
 		} satisfies Record<ConditionalFeatureKey, boolean>
@@ -1402,6 +1413,7 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 		manualGrouping: !hasGrouping,
 		// Row selection
 		enableRowSelection: hasSelection,
+		keepSelectedRows: hasSelection && selectionCfg?.keepRows === true,
 		// Single-row selection. TanStack defaults `enableMultiRowSelection` to true, so the gate
 		// has to be spelled out — the same shape as the `enableHiding` / `enableColumnResizing`
 		// gates above.
@@ -1550,7 +1562,20 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 			buildSliceHandler<unknown>(table, 'globalFilter', deferred ? undefined : onChange.globalFiltering),
 		),
 		...named('onPaginationChange', buildSliceHandler<PaginationState>(table, 'pagination', onChange.pagination)),
-		...named('onRowSelectionChange', buildSliceHandler<RowSelectionState>(table, 'rowSelection', notifySelection)),
+		...named(
+			'onRowSelectionChange',
+			buildSliceHandler<RowSelectionState>(
+				table,
+				'rowSelection',
+				notifySelection,
+				undefined,
+				hasSelection && selectionCfg?.keepRows === true && 'rowSelectionDataFeature' in registeredFeatures
+					? () => {
+							syncRowSelectionData(table)
+						}
+					: undefined,
+			),
+		),
 		// Constrained like the two slices below: a column order written without the forced columns
 		// would otherwise move them to its end, which the rendered pin region would hide and every
 		// move index would not.

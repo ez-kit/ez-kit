@@ -46,5 +46,5 @@ export const usersSource = createDataGridSource({
 		fetcher: ({ id, body }: { id: string; body: UserValues }) => updateUser(id, body),
 	},
 	delete: { prepareArgs: ({ row }) => row.id, fetcher: deleteUser },
-	deleteMany: { prepareArgs: ({ rows }) => ({ ids: rows.map((row) => row.id) }), fetcher: deleteUsers },
+	deleteMany: { prepareArgs: ({ rowIds }) => ({ ids: rowIds }), fetcher: deleteUsers },
 })

@@ -180,13 +180,21 @@ it('keeps the new selection when an already dispatched bulk delete finishes for 
 	const pending = new Promise<void>((done) => {
 		resolve = done
 	})
-	const removeMany = vi.fn((_ids: string[]) => pending)
+	const removeMany = vi.fn(
+		(_input: { rowIds: string[]; originalRows?: Readonly<Partial<Record<string, Row>>> }) => pending,
+	)
 	const make = (owner: string) =>
 		factory({
 			key: ['bulk-scope', owner],
 			getAll: () => Promise.resolve([{ id: '1', name: owner }]),
 			delete: { prepareArgs: ({ rowId }) => rowId, fetcher: (_id: string) => Promise.resolve() },
-			deleteMany: { prepareArgs: ({ rowIds }) => rowIds, fetcher: removeMany },
+			deleteMany: {
+				prepareArgs: ({ rowIds, originalRows }) => ({
+					rowIds,
+					...(originalRows === undefined ? {} : { originalRows }),
+				}),
+				fetcher: removeMany,
+			},
 		})
 	const A = make('A')
 	const B = make('B')
@@ -196,7 +204,7 @@ it('keeps the new selection when an already dispatched bulk delete finishes for 
 				dataSource: fixtureSource(source),
 				columns: [{ accessorKey: 'name' }],
 				getRowId: (row) => row.id,
-				selection: true,
+				selection: { keepRows: true },
 				deleting: { bulk: true },
 			}),
 		{ wrapper, initialProps: { source: A } },
@@ -207,11 +215,13 @@ it('keeps the new selection when an already dispatched bulk delete finishes for 
 	})
 	let completion!: Promise<void>
 	act(() => {
-		table.setRowSelection({ '1': true })
-		completion = table.deleting.bulk.delete(['1'])
+		table.setRowSelection({ '1': true, missing: true })
+		completion = table.deleting.bulk.delete(['1', 'missing'])
 	})
 	await waitFor(() => {
-		expect(removeMany).toHaveBeenCalledTimes(1)
+		expect(removeMany.mock.calls.map(([input]) => input)).toEqual([
+			{ rowIds: ['1', 'missing'], originalRows: { '1': { id: '1', name: 'A' } } },
+		])
 	})
 	h.rerender({ source: B })
 	await waitFor(() => {
@@ -226,6 +236,7 @@ it('keeps the new selection when an already dispatched bulk delete finishes for 
 		await completion
 	})
 	expect(table.store.state.rowSelection).toEqual({ '1': true })
+	expect(table.store.state.rowSelectionData).toEqual({ '1': { id: '1', name: 'B' } })
 	h.unmount()
 	client.clear()
 })

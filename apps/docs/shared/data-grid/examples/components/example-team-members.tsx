@@ -123,12 +123,13 @@ export function ExampleTeamMembersExample() {
 					description: (row) => `${row.original.name} loses access to the workspace immediately.`,
 				},
 				bulk: {
-					onDelete: ({ rows }) => {
-						remove(rows.map((row) => row.original.id))
+					onDelete: ({ rowIds }) => {
+						remove(rowIds.map(Number))
 					},
 					confirmation: {
 						title: 'Remove members?',
-						description: (rows) => `${String(rows.length)} members lose access to the workspace immediately.`,
+						description: (_rows, rowIds) =>
+							`${String(rowIds.length)} members lose access to the workspace immediately.`,
 					},
 				},
 			}}

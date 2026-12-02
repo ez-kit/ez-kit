@@ -358,3 +358,10 @@ export type {
 } from './types'
 
 export { publishGridWriteContext } from './write-context'
+
+export {
+	resolveRowSelectionData,
+	syncRowSelectionData,
+	selectedIds,
+	type OriginalRows,
+} from './features/selection/row-selection-data'

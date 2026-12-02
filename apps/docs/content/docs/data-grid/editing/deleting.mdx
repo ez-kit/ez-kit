@@ -29,7 +29,7 @@ Select some rows to see the bulk prompt, or use a row's Delete action for the pe
 			onDelete: ({ rowIds }) => api.removeMany(rowIds),
 			confirmation: {
 				title: 'Delete products?',
-				description: (rows) => `${rows.length} products will be permanently removed.`,
+				description: (_rows, rowIds) => `${rowIds.length} products will be permanently removed.`,
 			},
 		},
 	}}
@@ -53,15 +53,20 @@ handler resolves, so the bar never counts rows that no longer exist.
 
 ## Migrating an intentional per-row loop
 
+The handler receives every selected grid ID in `rowIds`, including IDs from other pages. Use stable row IDs
+with server pagination. The existing `rows` field contains matching row instances from the current row model.
+With `selection.keepRows`, `originalRows` supplies known original records keyed by ID. An unloaded ID can
+be present in `rowIds` with no record in `originalRows`.
+
 Move the loop into the bulk handler if the API has no batch endpoint:
 
 ```tsx
 deleting: {
   onDelete,
   bulk: {
-    onDelete: async ({ rows, signal }) => {
-      for (const row of rows) {
-        await onDelete({ rowId: row.id, row, signal })
+    onDelete: async ({ rowIds, signal }) => {
+      for (const id of rowIds) {
+        await api.remove(id, signal)
       }
     },
   },
@@ -80,7 +85,8 @@ deserve a prompt where deleting one does not.
 
 - `true` — default copy. Per row: "Delete this row?"; bulk: count-aware, "Delete 3 rows?".
 - an object — `{ title?, description? }`. `description` may be a function: per row it receives
-  that `row`, in bulk it receives the whole selection, which is what lets it say "3 products".
+  that `row`. For bulk deletion it receives `(rows, rowIds)`. Use `rowIds.length` for the count. The grid
+  captures these IDs when the confirmation opens.
 
 Without a prompt, the delete runs immediately.
 
@@ -146,11 +152,11 @@ If you need to show pending or error feedback, render it separately beside the g
 
 ### `deleting.bulk`
 
-| `deleting.bulk` key | Type                                                  | Description                                                       |
-| ------------------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
-| `onDelete`          | `({ rowIds, rows, signal }) => void \| Promise<void>` | Required. One call for the whole set; no single-delete fallback.  |
-| `confirmation`      | `boolean \| { title?, description? }`                 | Prompt before deleting. `description` receives the selected rows. |
-| `enabled`           | `boolean`                                             | Explicit off-switch.                                              |
+| `deleting.bulk` key | Type                                                                | Description                                                                      |
+| ------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `onDelete`          | `({ rowIds, rows, originalRows, signal }) => void \| Promise<void>` | Required. One call for the whole set; no single-delete fallback.                 |
+| `confirmation`      | `boolean \| { title?, description? }`                               | Prompt before deleting. `description` receives matching rows and all staged IDs. |
+| `enabled`           | `boolean`                                                           | Explicit off-switch.                                                             |
 
 ## Notes
 

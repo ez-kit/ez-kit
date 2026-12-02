@@ -121,7 +121,20 @@ function fakeTable(initial: Record<string, unknown>): {
 		atoms[key] = { get: () => values[key] }
 	}
 
-	return { table: { options: {}, baseAtoms, atoms }, read: () => values }
+	return {
+		table: {
+			options: {},
+			baseAtoms,
+			atoms,
+			_reactivity: {
+				batch: (fn) => {
+					fn()
+				},
+			},
+			getCoreRowModel: () => ({ rowsById: {} }),
+		},
+		read: () => values,
+	}
 }
 
 describe('createTableOptions', () => {
