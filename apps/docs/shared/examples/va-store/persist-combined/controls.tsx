@@ -2,28 +2,27 @@
 
 /* eslint-disable react-hooks/immutability -- Valtio stores are mutable proxies. */
 
-import { flushPersist } from '@ez-kit/va-store/persist'
+import { persistControls } from '@ez-kit/va-store/persist'
 import { useId, useState } from 'react'
+import { useLocation } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
-import { UrlReadout } from '../_memory-adapter'
-
-import { listStore, url } from './store'
+import { listStore } from './store'
 
 export function ListControls() {
 	const queryId = useId()
 	const densityId = useId()
 	const snap = listStore.useSnapshot()
 	const store = listStore.useStore()
-	const search = url.useSearch()
+	const { search } = useLocation()
 	const [result, setResult] = useState('')
 
 	async function save() {
-		const outcomes = await flushPersist(store)
+		const outcomes = await persistControls(store).flushAll()
 		setResult(
 			Object.entries(outcomes)
 				.map(([source, outcome]) => `${source}: ${outcome.status === 'fulfilled' ? 'saved' : 'failed'}`)
@@ -61,7 +60,9 @@ export function ListControls() {
 					</NativeSelect>
 				</div>
 			</div>
-			<UrlReadout search={search} />
+			<p>
+				Query: <code>{search || '(empty)'}</code>
+			</p>
 			<div className='mt-3 flex flex-wrap items-center gap-3'>
 				<Button
 					type='button'

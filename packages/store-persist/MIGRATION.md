@@ -308,6 +308,10 @@ Delayed publication after dispatch is uncertain and retains retry/correction beh
 
 ## Move a field-based store to snapshot persistence
 
+Built-in IndexedDB support is deferred in the snapshot release, including the field helpers.
+Existing browser databases remain available to their prior consumers. See
+[IndexedDB design and validation](https://github.com/ez-kit/ez-kit/issues/304) for the follow-up.
+
 The snapshot API takes storage on the store. The former hand-wired `persist({ fields })` plugin
 is now named `persistFields({ fields })`. Existing `withPersist({ fields })` configurations can
 be migrated individually. A snapshot carries one version. Decide how field-level migrations

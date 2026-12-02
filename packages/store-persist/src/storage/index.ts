@@ -15,21 +15,12 @@ export {
 	type StorageMeta,
 } from './adapter'
 export {
-	indexedDbField,
 	localStorageField,
-	persistIndexedDb,
 	persistLocalStorage,
 	persistSessionStorage,
 	type PersistStorageOptions,
 	sessionStorageField,
 } from './decorator'
-export {
-	createIndexedDbPort,
-	DEFAULT_IDB_KEY,
-	INDEXED_DB_SOURCE,
-	indexedDbAdapter,
-	type IndexedDbAdapterOptions,
-} from './indexed-db'
 export { createWriteQueue, type WriteQueue } from './write-queue'
 
 export { patchKeyed, removeKeyedScope } from './patch'

@@ -11,7 +11,7 @@
 /**
  * The interchange between the engine and an adapter: a map of logical key → already-stringified
  * value. Parsers run inside the engine, so an adapter only ever sees strings it can pack however
- * its substrate requires (URL params, a JSON blob, IndexedDB records, …).
+ * its substrate requires (URL params, a JSON blob, …).
  */
 import type { PersistAddress } from '@ez-kit/store-core'
 
@@ -151,10 +151,10 @@ export type CommitCtx = {
 /**
  * The capability the engine needs from a substrate, deliberately shaped like
  * `useSyncExternalStore` (`get` + `subscribe`) plus a setter. Both synchronous (URL, localStorage)
- * and asynchronous (IndexedDB) substrates are supported via the optional `Promise` return types.
+ * and asynchronous backend substrates are supported via the optional `Promise` return types.
  */
 export type SourcePort = {
-	/** Read the substrate as a {@link Keyed}. Synchronous for URL/storage, async for IndexedDB. */
+	/** Read the substrate as a {@link Keyed}. Synchronous for URL/storage, asynchronous for remote sources. */
 	get: (context?: ReadCtx) => Keyed | Promise<Keyed>
 	/** Pure synchronous render seeding; separate from the committed operational snapshot. No ambient I/O. */
 	getRenderSnapshot?: (context?: ReadCtx) => Keyed

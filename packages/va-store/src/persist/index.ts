@@ -92,7 +92,6 @@ export function persistStatus(store: object): Readonly<SnapshotStatus> {
 export {
 	createJSONStorage,
 	importLegacySnapshot,
-	indexedDbAdapter,
 	localStorageAdapter,
 	sessionStorageAdapter,
 	snapshotStorageKey,

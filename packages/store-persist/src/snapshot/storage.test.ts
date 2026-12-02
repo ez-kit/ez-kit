@@ -1,23 +1,10 @@
 import { serializePersistAddress } from '@ez-kit/store-core'
-import { IDBFactory } from 'fake-indexeddb'
 import { expect, it } from 'vitest'
 
 import { encodeRecord } from '../record'
-import { indexedDbStringAdapter } from '../storage/indexed-db'
 
 import { createJSONStorage } from './json'
 import { importLegacySnapshot } from './migration'
-
-it('commits and clears an IndexedDB snapshot by key', async () => {
-	const storage = createJSONStorage<{ width: number }>(indexedDbStringAdapter({ factory: new IDBFactory() }))
-	const first = storage.bind('first')
-	const second = storage.bind('second')
-	await first.write({ state: { width: 400 }, version: 1 })
-	await second.write({ state: { width: 500 }, version: 1 })
-	await first.remove()
-	expect(await first.read()).toBeNull()
-	expect(await second.read()).toEqual({ state: { width: 500 }, version: 1 })
-})
 
 it('validates an explicitly addressed legacy snapshot before importing it', async () => {
 	const data = new Map<string, string>()

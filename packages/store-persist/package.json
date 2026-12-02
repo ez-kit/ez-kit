@@ -1,14 +1,13 @@
 {
 	"name": "@ez-kit/store-persist",
 	"version": "1.0.0",
-	"description": "Source-agnostic persist engine for the @ez-kit store packages: URL / storage / IndexedDB as state, bound to any store manager through a StorePort.",
+	"description": "Source-agnostic persist engine for the @ez-kit store packages: URL / storage as state, bound to any store manager through a StorePort.",
 	"keywords": [
 		"react",
 		"persist",
 		"url-state",
 		"localstorage",
 		"sessionstorage",
-		"indexeddb",
 		"state-management",
 		"store",
 		"typescript"
@@ -127,7 +126,6 @@
 	"devDependencies": {
 		"@types/react": "^19.3.0",
 		"@types/react-dom": "^19.3.0",
-		"fake-indexeddb": "^6.2.7",
 		"next": "16.4.4",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",

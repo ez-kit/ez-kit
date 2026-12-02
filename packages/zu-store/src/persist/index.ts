@@ -86,7 +86,6 @@ export function persist<
 export {
 	createJSONStorage,
 	importLegacySnapshot,
-	indexedDbAdapter,
 	localStorageAdapter,
 	sessionStorageAdapter,
 	snapshotStorageKey,

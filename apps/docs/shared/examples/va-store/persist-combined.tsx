@@ -1,19 +1,28 @@
 'use client'
 
-import { StoreProvider } from '@ez-kit/va-store'
-import { localStorageAdapter } from '@ez-kit/va-store/persist/storage'
+import { ReactRouterPersistProvider } from '@ez-kit/va-store/persist/url/react-router'
+import { MemoryRouter } from 'react-router'
 
 import { ListControls } from './persist-combined/controls'
-import { listStore, url } from './persist-combined/store'
+import { listStore } from './persist-combined/store'
 
-const sources = [url.adapter, localStorageAdapter({ storageKey: 'ez-kit-guide-va-store-combined' })]
+function ListRoute() {
+	return (
+		<ReactRouterPersistProvider
+			store={listStore.useStore()}
+			params={['q']}
+		>
+			<ListControls />
+		</ReactRouterPersistProvider>
+	)
+}
 
 export default function PersistCombinedExample() {
 	return (
-		<StoreProvider persist={sources}>
+		<MemoryRouter initialEntries={['/products?q=boots']}>
 			<listStore.Provider>
-				<ListControls />
+				<ListRoute />
 			</listStore.Provider>
-		</StoreProvider>
+		</MemoryRouter>
 	)
 }

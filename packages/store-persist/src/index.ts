@@ -117,5 +117,4 @@ export {
 export type { SnapshotHandle, SnapshotPersistOptions, SnapshotStatusStore } from './snapshot/controller'
 export type { Awaitable, PersistBinding, SnapshotStorage, StoredSnapshot, StringStorage } from './snapshot/storage'
 export { localStorageAdapter, sessionStorageAdapter } from './snapshot/web-storage'
-export { indexedDbStringAdapter as indexedDbAdapter } from './storage/indexed-db'
 export { importLegacySnapshot } from './snapshot/migration'

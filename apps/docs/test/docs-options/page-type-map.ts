@@ -1580,13 +1580,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 			{ heading: 'Environment support', reason: 'Lists peer/runtime version ranges — not config keys.' },
 		],
 	},
-	{
-		page: DocPage.ZuCapabilities,
-		optionTables: [],
-		nonOptionTables: [
-			{ heading: 'What ships', reason: 'Names the two shipped capability wrappers — exports, not keys.' },
-		],
-	},
+	{ page: DocPage.ZuCapabilities, optionTables: [], nonOptionTables: [] },
 	{
 		page: DocPage.ZuCreateContextStoreApi,
 		optionTables: [
@@ -1641,31 +1635,14 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	},
 	{ page: DocPage.ZuPersistCache, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.ZuPersistCombined, optionTables: [], nonOptionTables: [] },
-	{
-		page: DocPage.ZuPersistCustomAdapter,
-		optionTables: [],
-		nonOptionTables: [
-			{ heading: 'Two shapes', reason: 'Compares the two adapter shapes in prose; the first column names no key.' },
-		],
-	},
+	{ page: DocPage.ZuPersistCustomAdapter, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.ZuPersistDeepDiveStorage, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.ZuPersistDeepDiveUrl, optionTables: [], nonOptionTables: [] },
-	{
-		page: DocPage.ZuPersistFields,
-		optionTables: [{ heading: 'Key placement', roots: [STORE_TYPE.ZuAccessorFieldOptions], expectedCount: 3 }],
-		nonOptionTables: [],
-	},
+	{ page: DocPage.ZuPersistFields, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.ZuPersistIndex, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.ZuPersistOperations, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.ZuPersistWorkingWithFields, optionTables: [], nonOptionTables: [] },
-	{
-		page: DocPage.ZuPersistParsers,
-		optionTables: [],
-		nonOptionTables: [
-			{ heading: NO_HEADING, reason: 'Names the exported parser factories, called rather than passed as keys.' },
-			{ heading: 'Auto-resolution', reason: 'Maps runtime types to parsers; the first column names TypeScript types.' },
-		],
-	},
+	{ page: DocPage.ZuPersistParsers, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.ZuPersistQuickStartStorage, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.ZuPersistQuickStartUrl, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.ZuPersistTypescript, optionTables: [], nonOptionTables: [] },
@@ -1712,13 +1689,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 			{ heading: 'Environment support', reason: 'Lists peer/runtime version ranges — not config keys.' },
 		],
 	},
-	{
-		page: DocPage.VaCapabilities,
-		optionTables: [],
-		nonOptionTables: [
-			{ heading: 'What ships', reason: 'Names the two shipped capability wrappers — exports, not keys.' },
-		],
-	},
+	{ page: DocPage.VaCapabilities, optionTables: [], nonOptionTables: [] },
 	{
 		page: DocPage.VaCreateContextStoreApi,
 		optionTables: [
@@ -1782,49 +1753,18 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	},
 	{ page: DocPage.VaPersistCache, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistCombined, optionTables: [], nonOptionTables: [] },
-	{
-		page: DocPage.VaPersistCustomAdapter,
-		optionTables: [],
-		nonOptionTables: [
-			{ heading: 'Two shapes', reason: 'Compares the two adapter shapes in prose; the first column names no key.' },
-		],
-	},
-	{
-		page: DocPage.VaPersistDecorators,
-		optionTables: [{ heading: 'Key placement', roots: [STORE_TYPE.VaPersistFieldOptions], expectedCount: 3 }],
-		nonOptionTables: [],
-	},
+	{ page: DocPage.VaPersistCustomAdapter, optionTables: [], nonOptionTables: [] },
+	{ page: DocPage.VaPersistDecorators, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistDeepDiveStorage, optionTables: [], nonOptionTables: [] },
-	{
-		page: DocPage.VaPersistDeepDiveUrl,
-		optionTables: [
-			{
-				heading: 'Key naming',
-				roots: [STORE_TYPE.VaAccessorFieldOptions, STORE_TYPE.VaPersistFieldOptions],
-				expectedCount: 3,
-			},
-		],
-		nonOptionTables: [],
-	},
+	{ page: DocPage.VaPersistDeepDiveUrl, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistFields, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistIndex, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistOperations, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistWorkingWithFields, optionTables: [], nonOptionTables: [] },
-	{
-		page: DocPage.VaPersistParsers,
-		optionTables: [],
-		nonOptionTables: [
-			{ heading: NO_HEADING, reason: 'Names the exported parser factories, called rather than passed as keys.' },
-			{ heading: 'Auto-resolution', reason: 'Maps runtime types to parsers; the first column names TypeScript types.' },
-		],
-	},
+	{ page: DocPage.VaPersistParsers, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistQuickStartStorage, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistQuickStartUrl, optionTables: [], nonOptionTables: [] },
-	{
-		page: DocPage.VaPersistTypescript,
-		optionTables: [],
-		nonOptionTables: [{ heading: 'Toolchain notes', reason: 'Lists toolchains and their decorator support.' }],
-	},
+	{ page: DocPage.VaPersistTypescript, optionTables: [], nonOptionTables: [] },
 	// --- @ez-kit/query-react ------------------------------------------------
 	{
 		page: DocPage.QueryAi,

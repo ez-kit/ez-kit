@@ -1,6 +1,6 @@
 ---
 title: Choose a source
-description: Use one store with localStorage, sessionStorage, URL or IndexedDB.
+description: Use one store with localStorage, sessionStorage or URL.
 ---
 
 ## localStorage for preferences
@@ -35,21 +35,7 @@ tab. Session storage is scoped to the tab session, so it is a good fit for a sho
 Use URL for searchable filters, sort order and pagination. The [URL quick start](./quick-start-url)
 shows the router adapter, query keys and a working search example.
 
-## IndexedDB for async browser storage
+## Asynchronous storage
 
-```ts
-import { createJSONStorage, indexedDbAdapter } from '@ez-kit/va-store/persist'
-
-const storage = createJSONStorage(indexedDbAdapter({ database: 'my-app' }))
-```
-
-Again, the store uses the same two fields. Change a setting, wait for it to save, then reload.
-Restoration starts automatically after mount. Use `useSnapshot(persistStatus(store))` to show
-whether the read is pending, ready, timed out or failed.
-
-<LivePreview
-	path='va-store/persist-indexed-db'
-	title='Restore preferences asynchronously from IndexedDB'
-/>
-
-For a server endpoint, see [save, reset and retry](./operations) and the [custom adapter contract](./custom-adapter).
+For an asynchronous backend, see [save, reset and retry](./operations.mdx) and the
+[custom storage adapter](./custom-adapter.mdx).

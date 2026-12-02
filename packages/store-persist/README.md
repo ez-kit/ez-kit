@@ -1,7 +1,7 @@
 # @ez-kit/store-persist
 
 The persist engine behind [`@ez-kit/va-store`](../va-store) and [`@ez-kit/zu-store`](../zu-store):
-URL, `localStorage` / `sessionStorage` and IndexedDB as state, with scoped records, automatic
+URL, `localStorage` / `sessionStorage` as state, with scoped records, automatic
 restoration, acknowledged mutation ordering and guards against write → read → write loops.
 
 **You normally do not install this package directly.** Each binding package re-exports the whole
@@ -31,7 +31,7 @@ without a mode switch. See [MIGRATION.md](./MIGRATION.md) for upgrade, pinning a
 It exists so persistence is written once and works for every store manager. Two layers make that
 possible:
 
-- **`SourcePort`** — how a substrate is read and written. URL, storage and IndexedDB adapters live
+- **`SourcePort`** — how a substrate is read and written. URL and storage adapters live
   behind it; the engine speaks only `Map<string, string>` and never touches `URLSearchParams` or a
   storage API.
 - **`StorePort`** (from [`@ez-kit/store-core`](../store-core)) — how a _store_ is read, written and
@@ -68,14 +68,14 @@ resolution — are on the `@ez-kit/store-persist/internals` subpath.
 
 ## Subpaths
 
-| Subpath                            | What's in it                                                            |
-| ---------------------------------- | ----------------------------------------------------------------------- |
-| `.`                                | plugin + provider, handles, codecs, field fronts, core types            |
-| `./internals`                      | engine, bindings, spec resolution — for adapter authors                 |
-| `./storage`                        | `localStorage` / `sessionStorage` / IndexedDB adapters and field fronts |
-| `./url`                            | the URL source: driver contract, `persistUrl` / `urlField`              |
-| `./url/react-router`, `./url/next` | router adapters (peer-gated)                                            |
-| `./testing`                        | `createFakePersistAdapter` — an in-memory substrate for tests           |
+| Subpath                            | What's in it                                                  |
+| ---------------------------------- | ------------------------------------------------------------- |
+| `.`                                | plugin + provider, handles, codecs, field fronts, core types  |
+| `./internals`                      | engine, bindings, spec resolution — for adapter authors       |
+| `./storage`                        | `localStorage` / `sessionStorage` adapters and field fronts   |
+| `./url`                            | the URL source: driver contract, `persistUrl` / `urlField`    |
+| `./url/react-router`, `./url/next` | router adapters (peer-gated)                                  |
+| `./testing`                        | `createFakePersistAdapter` — an in-memory substrate for tests |
 
 ## License
 
@@ -102,8 +102,7 @@ Bindings keep independent throttle windows. Flush acknowledges applicable record
 operations, including staged container rewrites; source errors retain independent scope boundaries.
 
 Custom adapters that stage container migration implement optional `rewriteContainer(values)`;
-public mutation metadata never authorizes whole-container replacement. Built-in IndexedDB adapters
-provision multiple object stores within one database and cooperate with versionchange upgrades.
+public mutation metadata never authorizes whole-container replacement.
 
 Existing throttleMs/clearOnDefault are shared write defaults. Override individual sources with
 `write: { sources: { draftsApi: { throttleMs: 500, clearOnDefault: false } } }`; missing members
@@ -112,8 +111,7 @@ null for unlimited waiting despite a finite shared timeout. `handle.restore` use
 RestoreCallOptions; externalChanges remains in the lifecycle RestoreOptions.
 
 All bindings capture defaults before any source restores. Retained handles cannot acknowledge
-unsaved detached work; disposed reset operations reject promptly. The IndexedDB adapter has no
-automatic cross-tab notifications: use explicit restore to read a foreign write.
+unsaved detached work; disposed reset operations reject promptly.
 
 Render-scoped ports may implement pure getRenderSnapshot independently of committed get/set;
 SyncReadSourcePort supports synchronous reads with asynchronous write acknowledgement, while
@@ -148,8 +146,7 @@ Concurrent restores cannot use stale full container snapshots to undo record upd
 When another source supplies a shared field's visible value, a migration still writes the current
 source's own migrated value. An omitted invalid Date default permits restoration of a valid Date.
 
-Direct IndexedDB reads apply any container migration atomically with writes to the same storage
-area. Partial reset retains edits to separate fields made by synchronous application subscribers.
+Partial reset retains edits to separate fields made by synchronous application subscribers.
 The JSON codec omits undefined values and keeps explicit JSON null. Next.js query saves after Back
 follow the restored browser route, including its base path. A write can succeed while an older
 restore failure remains visible in status.

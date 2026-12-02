@@ -4,15 +4,7 @@ import { paramNumber } from '../codecs'
 import { discoverPersistFields } from '../decorators'
 
 import { LOCAL_STORAGE_SOURCE, SESSION_STORAGE_SOURCE } from './adapter'
-import {
-	indexedDbField,
-	localStorageField,
-	persistIndexedDb,
-	persistLocalStorage,
-	persistSessionStorage,
-	sessionStorageField,
-} from './decorator'
-import { INDEXED_DB_SOURCE } from './indexed-db'
+import { localStorageField, persistLocalStorage, persistSessionStorage, sessionStorageField } from './decorator'
 
 describe('@ez-kit/store-persist storage decorators', () => {
 	it('marks a field for localStorage with the property name as its key', () => {
@@ -30,17 +22,15 @@ describe('@ez-kit/store-persist storage decorators', () => {
 		expect(specs[0]?.descriptor.meta).toEqual({})
 	})
 
-	it('routes sessionStorage and IndexedDB to their own sources', () => {
+	it('routes sessionStorage to its own source', () => {
 		class Store {
 			@persistSessionStorage() draft = ''
-			@persistIndexedDb() blob = ''
 		}
 
 		const specs = discoverPersistFields(new Store())
 		const bySource = new Map(specs.map((spec) => [spec.source, spec]))
 
 		expect(bySource.get(SESSION_STORAGE_SOURCE)?.descriptor.path).toEqual(['draft'])
-		expect(bySource.get(INDEXED_DB_SOURCE)?.descriptor.path).toEqual(['blob'])
 	})
 
 	it('packs storageKey into meta and keeps key/absolute on the descriptor', () => {
@@ -83,15 +73,6 @@ describe('@ez-kit/store-persist storage decorators', () => {
 		expect(sessionStorageField({ storageKey: 'cart' })).toEqual({
 			source: SESSION_STORAGE_SOURCE,
 			meta: { storageKey: 'cart' },
-		})
-
-		const parser = paramNumber()
-		expect(indexedDbField({ key: 'p', absolute: true, parser })).toEqual({
-			source: INDEXED_DB_SOURCE,
-			meta: {},
-			key: 'p',
-			absolute: true,
-			parser,
 		})
 	})
 })

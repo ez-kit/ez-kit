@@ -1,47 +1,19 @@
 ---
-title: TypeScript & build setup
-description: The exact TypeScript and bundler configuration the persist decorators need — Stage 3 decorators, Symbol.metadata, and the one-line polyfill for runtimes that lack it.
+title: TypeScript
+description: Type a store and its persisted projection.
 ---
 
-This page covers the toolchain configuration the [decorator API](./decorators) needs. **Only the decorators (`@persistUrl`, `@persistLocalStorage`, …) need this** — the [accessor API](./fields) and plain `createContextStore` need no special setup.
-
-The decorators use **Stage 3 (standard) decorators** with `Symbol.metadata`. No `reflect-metadata`, no `emitDecoratorMetadata`.
-
-```jsonc
-// tsconfig.json — TypeScript ≥ 5.2
-{
-	"compilerOptions": {
-		"target": "ES2022",
-		// Do NOT set experimentalDecorators — Stage 3 is the default and what this package needs.
-	},
-}
-```
-
-## Requirements
-
-- **`experimentalDecorators` must be off** (or absent). The legacy decorator mode is incompatible.
-- **`Symbol.metadata`** is read at bind time. Modern bundlers (esbuild/Vite, swc, Babel `@babel/plugin-proposal-decorators` v2023-05, tsc) emit it. On runtimes without it, add a one-line polyfill at your entry:
-
 ```ts
-;(Symbol as { metadata?: symbol }).metadata ??= Symbol.for('Symbol.metadata')
+type Preferences = { theme: 'light' | 'dark'; drawerOpen: boolean }
+
+const options = {
+	name: 'preferences',
+	storage: createJSONStorage(localStorageAdapter()),
+	partialize: (state: Preferences) => ({ theme: state.theme }),
+}
+
+const preferences = persist(proxy<Preferences>({ theme: 'light', drawerOpen: false }), options)
 ```
 
-- **Decorators are applied in your code**, so your bundler must transpile them. If you can't enable Stage 3 decorators, use the [accessor API](./fields) instead — it needs **no transpilation** and is fully equivalent.
-
-## Toolchain notes
-
-| Toolchain                | Status                                                          |
-| ------------------------ | --------------------------------------------------------------- |
-| TypeScript ≥ 5.2 (`tsc`) | Emits Stage 3 decorators + `Symbol.metadata`.                   |
-| esbuild / Vite           | Supported (esbuild ≥ 0.21).                                     |
-| SWC (Next.js, etc.)      | Supported with `target` ES2022 and no `experimentalDecorators`. |
-| Babel                    | `@babel/plugin-proposal-decorators` version `2023-05`.          |
-
-<Callout type='warn'>
-	If you set `experimentalDecorators: true` anywhere in your config chain, the decorators will not bind correctly.
-	Remove it, or switch that store to the accessor API.
-</Callout>
-
-## Prefer no build step?
-
-The [accessor API](./fields) declares the same fields with `field()` selectors and needs no decorator transpilation — it's the drop-in alternative when Stage 3 decorators aren't available in your toolchain.
+A custom adapter can specify its snapshot type through `PersistBinding<T>`. Saved data is
+external input. Use `validate` when restoring a schema with constraints.

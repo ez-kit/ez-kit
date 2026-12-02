@@ -1,120 +1,34 @@
 ---
-title: Deep dive — URL
-description: History push vs replace, key naming and prefixes, the router adapters (react-router, Next.js), imperative control via $url, and SSR.
+title: URL and browser history
+description: Control React Router query persistence and its history behavior.
 ---
-
-The URL source builds a `SourcePort` over a tiny router driver (`read()` / `commit()`). Key naming lives on the descriptor, so the engine's keys _are_ the URL keys — params it doesn't own are preserved untouched.
-
-<LivePreview
-	path='va-store/persist-composition'
-	title='Nested paths → dotted keys'
-/>
 
 ## History: push vs replace
 
-By default a commit **replaces** the current history entry, so typing in a search box doesn't stack dozens of Back steps. Opt a field into `push` so each change is a distinct, back-button-able entry:
-
 ```tsx
-import { persistUrl } from '@ez-kit/va-store/persist/url'
-import { UrlHistory } from '@ez-kit/va-store/persist/url'
-
-class Wizard {
-	@persistUrl({ history: UrlHistory.Push }) step = 'account'
-}
+<ReactRouterPersistProvider
+	store={store}
+	params={['page']}
+	history='push'
+>
+	<ProductList />
+</ReactRouterPersistProvider>
 ```
 
-When several field changes coalesce into one navigation, any `push` in the batch makes the whole navigation a push.
+The default is `replace`, which is suitable for live search. Use `push` when each update
+should add a Back step. Keep the provider inside the route so its query connection closes
+when you leave.
 
-## Key naming
+## Key naming and missing values
 
-Three source-agnostic options shape a field's substrate key (they apply to storage too):
+The parameter names are the selected store keys. Values use codecs inferred from their
+defaults. Unknown parameters stay in the query. A missing or invalid selected value falls
+back to the field's initial value. Default values are omitted from URLs written by persist.
 
-| Option     | Effect                                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------------ |
-| `key`      | Override the leaf segment (defaults to the property name). `@persistUrl({ key: 'query' })` → `?query=` |
-| `prefix`   | Prepend a namespace, e.g. a per-widget scope. `@persistUrl({ prefix: 'a.' })` → `?a.q=`                |
-| `absolute` | Pin to an exact top-level key, ignoring ancestor path segments (granular URL packing only).            |
+## Navigation acknowledgement
 
-Nested state maps to **dotted** keys by path: `price.min` → `?price.min=`. A URL pull assigns only the leaf, so the `price` object keeps its identity.
+The React Router integration preserves the pathname, hash and location state when changing
+the query. Direct navigations, links and Back/Forward refresh the store. A navigation opened
+by persist receives its own acknowledgement and does not echo as another write.
 
-## Router adapters
-
-A render-scoped adapter turns router hooks into a port. Two ship in the box; both are optional peers.
-
-```tsx
-// react-router v6/v7 (BrowserRouter / data routers)
-import { reactRouterAdapter } from '@ez-kit/va-store/persist/url/react-router'
-;<PersistProvider adapters={[reactRouterAdapter]}>…</PersistProvider>
-```
-
-```tsx
-// Next.js App Router
-import { nextAdapter } from '@ez-kit/va-store/persist/url/next'
-;<PersistProvider adapters={[nextAdapter]}>…</PersistProvider>
-```
-
-Render-scoped adapters call hooks, so the `adapters` array must be stable in length and order. To target a different router, [write your own adapter](./custom-adapter#render-scoped-url-adapters).
-
-## Imperative control via `$url`
-
-`withPersist` attaches both control handles — `$url` and `$persist` — right on the returned proxy, typed on its return value: `store.$url` type-checks straight off `useStore()`, no accessor needed. Run a mutation whose resulting commit carries explicit `meta`, e.g. forcing a one-off `push` regardless of the field's default:
-
-```tsx
-import { UrlHistory } from '@ez-kit/va-store/persist/url'
-
-function next() {
-	const store = wizardStore.useStore()
-	// `store.$url` is typed on the proxy's own return type — no accessor, no cast.
-	store.$url.runWithMeta({ history: UrlHistory.Push }, () => {
-		store.step = 'profile'
-	})
-}
-```
-
-Before the provider connects (server render, first paint) the handle is inert — the mutation still runs, just without engine meta. A store with no URL-bound field still carries `$url`, with `source: null`; it stays permanently inert.
-
-If the proxy's type has been widened away — passed through a function typed as a plain `T`, say — resolve the handle with the typed `urlHandle()` accessor instead; it throws only when the proxy never went through `withPersist` at all:
-
-```tsx
-import { urlHandle } from '@ez-kit/va-store/persist'
-
-urlHandle(store).runWithMeta({ history: UrlHistory.Push }, () => {
-	store.step = 'profile'
-})
-```
-
-## SSR
-
-A `createContextStore` store wrapped in `withPersist` is request-scoped: each `Provider` mount creates its own proxy, so concurrent requests never share state. The URL source seeds **synchronously** in render, so server HTML reflects the incoming query string and the first client render matches it — no flash, no hydration mismatch. (Storage sources defer to mount; see the [storage deep dive](./deep-dive-storage).)
-
-## Navigation acknowledgement boundaries
-
-Query-only writes preserve the existing URL fragment as well as unrelated query parameters.
-React Router distinguishes its own commits from application PUSH/REPLACE and POP navigation using
-generated location keys. Application `location.state` is preserved without adding metadata, including
-strings, arrays, null and object values.
-
-Next's documented router hooks expose pathname/search snapshots but no navigation ownership token.
-POP and pathname changes explicitly invalidate pending intent. An external same-path navigation
-whose query exactly matches an outstanding own target can be indistinguishable from its acknowledgement;
-the adapter does not patch router internals or the global history API to infer a missing signal.
-
-Pure render-seed snapshots and committed operational locations are separate. A transition that
-suspends can seed a new render without changing the active port's read/commit destination. Data-router
-navigation commits also track cancellation: resetting a blocker must not leave cancelled optimistic
-query values behind. The React Router integration observes its exported data-router context read-only
-for completion/blocker state, with runtime feature checks; ordinary BrowserRouter operation remains
-available without a data router. It does not patch router or global history methods.
-
-Data-router observation reads the explicitly exported `UNSAFE_DataRouterContext` and
-`UNSAFE_DataRouterStateContext` integration points. Their names indicate upstream instability;
-capability checks reject unsupported data-router state instead of silently confirming a write.
-Basic routers use the read-only, feature-detected `UNSAFE_NavigationContext` navigator location.
-The optional lookup preserves basic operation on older peers where data-router exports are absent.
-A data-router dispatch must publish its generated key synchronously, including blocker continuation.
-Unsupported identity observation fails explicitly rather than guessing from query equality; a delayed
-publication has an uncertain outcome and is not reported as proven cancellation.
-
-When Back/Forward proves an in-flight own navigation was cancelled, persistence discards its
-obsolete external correction without issuing an extra navigation or loader run. A newer user edit
-remains pending. An uncertain write failure still retains the corrective write.
+See the [complete React Router example](./quick-start-url.mdx).

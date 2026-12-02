@@ -1,7 +1,6 @@
 import { persistField, type PersistFieldDecorator } from '../decorators'
 
 import { LOCAL_STORAGE_SOURCE, SESSION_STORAGE_SOURCE, type StorageMeta } from './adapter'
-import { INDEXED_DB_SOURCE } from './indexed-db'
 
 import type {
 	AccessorFieldOptions,
@@ -41,13 +40,6 @@ export function persistSessionStorage<V>(options: PersistStorageOptions<V> = {})
 	return persistField<V, StorageMeta>(storageAccessor<V>(SESSION_STORAGE_SOURCE, options))
 }
 
-/** IndexedDB decorator; `source` may select a mapped registration alias. */
-export function persistIndexedDb<V>(options: StorageOptions & ValidatedValueOptions<V>): PersistFieldDecorator<V>
-export function persistIndexedDb<V>(options?: PersistStorageOptions<V>): PersistFieldDecorator<V>
-export function persistIndexedDb<V>(options: PersistStorageOptions<V> = {}): PersistFieldDecorator<V> {
-	return persistField<V, StorageMeta>(storageAccessor<V>(INDEXED_DB_SOURCE, options))
-}
-
 export function localStorageField<V>(
 	options: StorageOptions & ValidatedValueOptions<V>,
 ): ValidatedAccessorFieldOptions<V, StorageMeta>
@@ -62,12 +54,4 @@ export function sessionStorageField<V>(
 export function sessionStorageField<V = never>(options?: PersistStorageOptions<V>): AccessorFieldOptions<V, StorageMeta>
 export function sessionStorageField<V>(options: PersistStorageOptions<V> = {}): AccessorFieldOptions<V, StorageMeta> {
 	return storageAccessor<V>(SESSION_STORAGE_SOURCE, options)
-}
-
-export function indexedDbField<V>(
-	options: StorageOptions & ValidatedValueOptions<V>,
-): ValidatedAccessorFieldOptions<V, StorageMeta>
-export function indexedDbField<V = never>(options?: PersistStorageOptions<V>): AccessorFieldOptions<V, StorageMeta>
-export function indexedDbField<V>(options: PersistStorageOptions<V> = {}): AccessorFieldOptions<V, StorageMeta> {
-	return storageAccessor<V>(INDEXED_DB_SOURCE, options)
 }
