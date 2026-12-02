@@ -3,13 +3,14 @@ import { cloneDefault, systemWrites } from '../binding'
 import { FutureVersionError, validateSchema } from '../record'
 
 import { applySnapshot, copyState, dataEntries, equalValue } from './state'
+import { isRouteSnapshotStorage } from './storage'
 
-import type { PersistBinding, SnapshotStorage, StoredSnapshot } from './storage'
+import type { PersistBinding, RouteSnapshotStorage, SnapshotStorage, StoredSnapshot } from './storage'
 import type { PersistStatus, RestoreCallOptions, RestoreResult } from '../types'
 import type { StorePort } from '@ez-kit/store-core'
 
 type StorageOptions<T extends object> =
-	{ name: string; storage: SnapshotStorage<T> } | { name?: string; storage: PersistBinding<T> }
+	{ name: string; storage: SnapshotStorage<T> } | { name?: string; storage: PersistBinding<T> | RouteSnapshotStorage }
 
 export type SnapshotPersistOptions<State extends object, Value extends object = object> = StorageOptions<Value> & {
 	partialize?: (state: State) => Value
@@ -57,17 +58,22 @@ export function createSnapshotController<Store extends object, State extends obj
 	options: SnapshotPersistOptions<State, Value>,
 	input: State,
 	owners: Set<Owner>,
-	authoritative = false,
 ) {
+	const authoritative = isRouteSnapshotStorage(options.storage)
 	const version = options.version ?? 0
+	if (authoritative && version !== 0) throw new Error('URL persistence does not store a schema version')
 	validateSchema({ version })
-	const source = options.source ?? options.name ?? 'default'
+	const source = options.source ?? options.name ?? (authoritative ? 'url' : 'default')
 	const origin = Symbol(source)
-	const owner = { priority: options.priority ?? 0, keys: new Set<string>() }
+	const owner = {
+		priority: authoritative ? Number.POSITIVE_INFINITY : (options.priority ?? 0),
+		keys: new Set<string>(),
+	}
 	const listeners = new Set<(status: Readonly<PersistStatus>, previous: Readonly<PersistStatus>) => void>()
 	const defaults = copyState(input)
 	let lastProjection = copyState(options.partialize?.(input) ?? input)
-	const selectedDefaults = new Set(Object.keys(lastProjection))
+	const initialSlice = lastProjection
+	const selectedDefaults = new Set(Object.keys(initialSlice))
 	let stored: Record<string, unknown> = {}
 	const dirty = new Map<string, number>()
 	let revision = 0
@@ -86,7 +92,16 @@ export function createSnapshotController<Store extends object, State extends obj
 	let writeAllowed = false
 
 	const state = () => port.getState(store) as State
-	const select = () => copyState(options.partialize?.(state()) ?? state()) as Value
+	const select = () => {
+		const selected = copyState(options.partialize?.(state()) ?? state())
+		if (
+			authoritative &&
+			(Object.keys(selected).length !== selectedDefaults.size ||
+				Object.keys(selected).some((key) => !selectedDefaults.has(key)))
+		)
+			throw new Error('URL persistence requires a stable set of selected keys')
+		return selected as Value
+	}
 	const available = (key: string) =>
 		![...owners].some((entry) => entry !== owner && entry.priority >= owner.priority && entry.keys.has(key))
 
@@ -352,6 +367,7 @@ export function createSnapshotController<Store extends object, State extends obj
 		},
 		restore,
 		async flush() {
+			if (authoritative && !binding) return
 			while (status.restore === 'pending' && read) {
 				const pending = read
 				await pending
@@ -361,6 +377,7 @@ export function createSnapshotController<Store extends object, State extends obj
 			await enqueue(false)
 		},
 		reset() {
+			if (!binding) return Promise.reject(new Error('Persistence is disconnected'))
 			++readId
 			abort?.abort()
 			cancelTimer()
@@ -376,15 +393,17 @@ export function createSnapshotController<Store extends object, State extends obj
 
 	return {
 		handle,
+		initialSlice,
 		failConnection: (error: unknown) => {
 			update({ restore: 'error', error })
 		},
-		prepare(key: string) {
+		prepare(key: string, routeBinding?: PersistBinding<object>) {
 			if (binding) throw new Error('Persistence is already connected')
 			const storage = options.storage
-			const target = 'bind' in storage ? storage.bind(key) : storage
-			binding = target
-			owners.add(owner)
+			const target =
+				(routeBinding as PersistBinding<Value> | undefined) ??
+				('bind' in storage ? storage.bind(key) : isRouteSnapshotStorage(storage) ? undefined : storage)
+			if (!target) throw new Error('URL persistence requires a React Router connection')
 			if (authoritative) {
 				last = copyState(state())
 				lastProjection = select() as Record<string, unknown>
@@ -392,6 +411,8 @@ export function createSnapshotController<Store extends object, State extends obj
 			const unsubscribe = port.subscribe(store, () => {
 				track()
 			})
+			binding = target
+			owners.add(owner)
 			track(true)
 			let unsubscribeSource: (() => void) | undefined
 			return {
@@ -414,11 +435,16 @@ export function createSnapshotController<Store extends object, State extends obj
 					writeAllowed = false
 					cancelTimer()
 					scheduledRevision = 0
+					if (authoritative) {
+						dirty.clear()
+						resetFence = undefined
+						resetOperation = undefined
+					}
 					owner.keys.clear()
 					owners.delete(owner)
 					unsubscribe()
 					unsubscribeSource?.()
-					update({ restore: 'idle', write: 'idle' })
+					update({ restore: 'idle', write: 'idle', ...(authoritative ? { error: null, writeBlocked: null } : {}) })
 				},
 			}
 		},

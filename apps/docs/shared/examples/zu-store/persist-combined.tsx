@@ -6,23 +6,14 @@ import { MemoryRouter } from 'react-router'
 import { ListControls } from './persist-combined/controls'
 import { listStore } from './persist-combined/store'
 
-function ListRoute() {
-	return (
-		<ReactRouterPersistProvider
-			store={listStore.useStore()}
-			params={['q']}
-		>
-			<ListControls />
-		</ReactRouterPersistProvider>
-	)
-}
-
-export default function PersistCombinedExample() {
+export default function Example() {
 	return (
 		<MemoryRouter initialEntries={['/products?q=boots']}>
-			<listStore.Provider>
-				<ListRoute />
-			</listStore.Provider>
+			<ReactRouterPersistProvider>
+				<listStore.Provider>
+					<ListControls />
+				</listStore.Provider>
+			</ReactRouterPersistProvider>
 		</MemoryRouter>
 	)
 }

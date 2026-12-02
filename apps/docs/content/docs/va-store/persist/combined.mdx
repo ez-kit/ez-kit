@@ -33,16 +33,18 @@ owns its selected fields even when its query is empty.
 
 ## Use URL and storage in the same store
 
-Use `partialize` in the storage options to select `density`. Wrap the store's route with the
-router provider to select `q` for the URL.
+Give `persist` one source for the URL and one for browser preferences. Each source selects its own fields.
+Mount the shared [router provider](./quick-start-url.mdx) above the routes.
 
-```tsx
-<ReactRouterPersistProvider
-	store={store}
-	params={['q']}
->
-	<ProductList />
-</ReactRouterPersistProvider>
+```ts
+const sources = [
+	{ storage: createSearchParamsStorage(), partialize: (state: Settings) => ({ q: state.q }) },
+	{
+		name: 'preferences',
+		storage: createJSONStorage(localStorageAdapter()),
+		partialize: (state: Settings) => ({ density: state.density }),
+	},
+] as const
 ```
 
 <LivePreview

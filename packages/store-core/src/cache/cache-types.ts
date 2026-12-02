@@ -1,4 +1,4 @@
-import type { PluginCleanup } from '../plugin'
+import type { PluginCleanup, PluginContext } from '../plugin'
 import type { StoreId } from '../store-id'
 
 /**
@@ -15,6 +15,8 @@ export type InstanceMeta = {
 	instance: AnyInstance
 	storeId: StoreId
 	observerCount: number
+	context: PluginContext
+	observerCleanups: readonly PluginCleanup[]
 	gcTime: number
 	/** Explicit removal waits for the last committed observer, then ignores the GC delay. */
 	evictOnIdle: boolean

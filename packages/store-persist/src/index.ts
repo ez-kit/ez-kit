@@ -115,6 +115,13 @@ export {
 	type SnapshotControls,
 } from './snapshot/lifecycle'
 export type { SnapshotHandle, SnapshotPersistOptions, SnapshotStatusStore } from './snapshot/controller'
-export type { Awaitable, PersistBinding, SnapshotStorage, StoredSnapshot, StringStorage } from './snapshot/storage'
+export type {
+	Awaitable,
+	PersistBinding,
+	RouteSnapshotStorage,
+	SnapshotStorage,
+	StoredSnapshot,
+	StringStorage,
+} from './snapshot/storage'
 export { localStorageAdapter, sessionStorageAdapter } from './snapshot/web-storage'
 export { importLegacySnapshot } from './snapshot/migration'

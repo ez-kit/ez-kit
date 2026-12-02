@@ -1,3 +1,5 @@
+import type { ServiceRegistry } from '@ez-kit/store-core'
+
 export type Awaitable<T> = T | PromiseLike<T>
 
 export type StorageChange = (origin?: symbol) => void
@@ -20,4 +22,18 @@ export type PersistBinding<T extends object> = {
 
 export type SnapshotStorage<T extends object> = {
 	bind(key: string): PersistBinding<T>
+}
+
+/** Storage whose connection follows the owning React view. */
+export type RouteSnapshotStorage = {
+	readonly kind: 'route-query'
+	connect(
+		services: ServiceRegistry,
+		initial: Record<string, unknown>,
+		activate: (binding: PersistBinding<object>) => () => void,
+	): () => void
+}
+
+export function isRouteSnapshotStorage(value: object): value is RouteSnapshotStorage {
+	return 'kind' in value && value.kind === 'route-query'
 }

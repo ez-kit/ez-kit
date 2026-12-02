@@ -22,10 +22,11 @@ export function setupCapabilities<T extends object>(
 	instance: T,
 	plugins: readonly StorePlugin<T>[],
 	context: PluginContext,
+	phase: 'setup' | 'observe' = 'setup',
 ): PluginCleanup[] {
 	const cleanups: PluginCleanup[] = []
 	try {
-		for (const plugin of plugins) cleanups.push(plugin.setup(instance, context))
+		for (const plugin of plugins) cleanups.push(plugin[phase]?.(instance, context))
 	} catch (error) {
 		const cleanupErrors = collectCapabilityCleanupErrors(cleanups)
 		if (cleanupErrors.length > 0)

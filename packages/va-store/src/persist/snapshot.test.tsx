@@ -1,8 +1,11 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { proxy, useSnapshot } from 'valtio'
 import { expect, it, vi } from 'vitest'
 
 import { createContextStore } from '../create-context-store'
+
+import { createSearchParamsStorage, ReactRouterPersistProvider } from './url/react-router'
 
 import { persist, persistControls, persistStatus } from './index'
 
@@ -68,4 +71,61 @@ it('preserves proxy identity and applies a reactive object source without a writ
 	expect(write).toHaveBeenCalledOnce()
 	view.unmount()
 	expect(notify).toBeUndefined()
+})
+
+it('connects a Valtio proxy to the global router service', async () => {
+	const filters = createContextStore(() =>
+		persist(proxy({ q: '', page: 1 }), {
+			storage: createSearchParamsStorage({ history: 'push' }),
+			partialize: ({ q, page }) => ({ q, page }),
+		}),
+	)
+	function View() {
+		const { q, page } = filters.useSnapshot()
+		const store = filters.useStore()
+		const { search } = useLocation()
+		const navigate = useNavigate()
+		return (
+			<>
+				<p>
+					{q} · {page} · {search}
+				</p>
+				<button
+					type='button'
+					onClick={() => {
+						store.page = 3
+						void persistControls(store).flush()
+					}}
+				>
+					Third page
+				</button>
+				<button
+					type='button'
+					onClick={() => void navigate(-1)}
+				>
+					Back
+				</button>
+			</>
+		)
+	}
+	render(
+		<MemoryRouter initialEntries={['/products?q=boots&page=2']}>
+			<ReactRouterPersistProvider>
+				<filters.Provider>
+					<View />
+				</filters.Provider>
+			</ReactRouterPersistProvider>
+		</MemoryRouter>,
+	)
+	await waitFor(() => expect(screen.getByText('boots · 2 · ?q=boots&page=2')).toBeInTheDocument())
+	await act(async () => {
+		screen.getByRole('button', { name: 'Third page' }).click()
+		await Promise.resolve()
+	})
+	expect(screen.getByText('boots · 3 · ?q=boots&page=3')).toBeInTheDocument()
+	await act(async () => {
+		screen.getByRole('button', { name: 'Back' }).click()
+		await Promise.resolve()
+	})
+	expect(screen.getByText('boots · 2 · ?q=boots&page=2')).toBeInTheDocument()
 })

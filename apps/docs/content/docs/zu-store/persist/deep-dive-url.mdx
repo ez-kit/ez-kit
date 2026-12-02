@@ -5,25 +5,30 @@ description: Control React Router query persistence and its history behavior.
 
 ## History: push vs replace
 
-```tsx
-<ReactRouterPersistProvider
-	store={store}
-	params={['page']}
-	history='push'
->
-	<ProductList />
-</ReactRouterPersistProvider>
+```ts
+const options = {
+	storage: createSearchParamsStorage({ history: 'push' }),
+	partialize: (state: Filters) => ({ page: state.page }),
+}
 ```
 
 The default is `replace`, which is suitable for live search. Use `push` when each update
-should add a Back step. Keep the provider inside the route so its query connection closes
-when you leave.
+should add a Back step. Mount the store's Provider inside its route to connect the store
+while that route is visible. A Provider mounted above several routes can use
+`createSearchParamsStorage({ activeWhen: '/products/*' })`.
+
+Each query key belongs to one active store. Two stores on the same route can sync
+different keys independently.
 
 ## Key naming and missing values
 
-The parameter names are the selected store keys. Values use codecs inferred from their
-defaults. Unknown parameters stay in the query. A missing or invalid selected value falls
-back to the field's initial value. Default values are omitted from URLs written by persist.
+The parameter names are the keys returned by `partialize`. With no `partialize`, the
+adapter selects all data fields. Keep these keys stable. The adapter infers codecs from
+initial strings, numbers, booleans, bigints, dates and non-empty arrays of supported
+values. Use `partialize` to leave out fields with values the adapter cannot infer.
+
+Unknown parameters stay in the query. A missing or invalid selected value falls back to
+the field's initial value. Default values are omitted from URLs written by persist.
 
 ## Navigation acknowledgement
 

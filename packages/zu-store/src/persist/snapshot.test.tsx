@@ -6,7 +6,7 @@ import { createStore } from 'zustand/vanilla'
 import { createContextStore } from '../create-context-store'
 import { createStoreCache } from '../store-cache'
 
-import { ReactRouterPersistProvider } from './url/react-router'
+import { createSearchParamsStorage, ReactRouterPersistProvider } from './url/react-router'
 
 import { createJSONStorage, localStorageAdapter, persist, snapshotStorageKey } from './index'
 
@@ -135,24 +135,23 @@ it('runs context persistence at commit and observes same-tab adapter writes with
 })
 
 it('rehydrates the same cached route store on direct navigation, Back and a revisit', async () => {
+	type SalesState = { status: string; pinned: boolean }
 	const cache = createStoreCache()
-	const sales = cache.createCachedStore(() => createStore(() => ({ status: 'open', pinned: false })), { name: 'sales' })
+	const sales = cache.createCachedStore(
+		() =>
+			createStore<SalesState>()(
+				persist((): SalesState => ({ status: 'open', pinned: false }), {
+					storage: createSearchParamsStorage(),
+					partialize: ({ status }) => ({ status }),
+				}),
+			),
+		{ name: 'sales' },
+	)
 	const instances = new Set<object>()
 	let navigate: ReturnType<typeof useNavigate> | undefined
-	function Sales() {
-		const store = sales.useStore()
-		instances.add(store)
-		return (
-			<ReactRouterPersistProvider
-				store={store}
-				params={['status']}
-			>
-				<View />
-			</ReactRouterPersistProvider>
-		)
-	}
 	function View() {
 		const store = sales.useStore()
+		instances.add(store)
 		const status = sales.useSelector((state) => state.status)
 		const { search, hash } = useLocation()
 		return (
@@ -181,7 +180,7 @@ it('rehydrates the same cached route store on direct navigation, Back and a revi
 							id='dash'
 							gcTime={Infinity}
 						>
-							<Sales />
+							<View />
 						</sales.Provider>
 					}
 				/>
@@ -194,9 +193,11 @@ it('rehydrates the same cached route store on direct navigation, Back and a revi
 	}
 	render(
 		<MemoryRouter initialEntries={['/sales?status=overdue']}>
-			<cache.Provider>
-				<RoutesWithNavigation />
-			</cache.Provider>
+			<ReactRouterPersistProvider>
+				<cache.Provider>
+					<RoutesWithNavigation />
+				</cache.Provider>
+			</ReactRouterPersistProvider>
 		</MemoryRouter>,
 	)
 	expect(screen.getByText('overdue')).toBeInTheDocument()
@@ -290,4 +291,110 @@ it('separates snapshot keys for cached scopes, including a singleton id', () => 
 	)
 	expect(screen.getByText('480')).toBeInTheDocument()
 	expect(screen.getByText('960')).toBeInTheDocument()
+})
+
+it('merges writes from two stores and drops a queued write when leaving their route', async () => {
+	const shared = createContextStore(() =>
+		createStore<{ q: string }>()(
+			persist(() => ({ q: '' }), {
+				storage: createSearchParamsStorage({ activeWhen: '/products' }),
+				write: { throttleMs: 25 },
+			}),
+		),
+	)
+	const paging = createContextStore(() =>
+		createStore<{ page: number }>()(
+			persist(() => ({ page: 1 }), {
+				storage: createSearchParamsStorage({ activeWhen: '/products' }),
+			}),
+		),
+	)
+
+	const finance = createContextStore(() =>
+		createStore<{ q: string }>()(persist(() => ({ q: '' }), { storage: createSearchParamsStorage() })),
+	)
+
+	function Finance() {
+		return <span>Finance: {finance.useSelector((s) => s.q)}</span>
+	}
+
+	function Page() {
+		const navigate = useNavigate()
+		const location = useLocation()
+		const search = shared.useStore()
+		const paginator = paging.useStore()
+		return (
+			<>
+				<output>{location.pathname + location.search}</output>
+				<span>Search: {shared.useSelector((s) => s.q)}</span>
+				<Routes>
+					<Route
+						path='/products'
+						element={null}
+					/>
+					<Route
+						path='/finance'
+						element={
+							<finance.Provider>
+								<Finance />
+							</finance.Provider>
+						}
+					/>
+				</Routes>
+				<button
+					type='button'
+					onClick={() => {
+						search.setState({ q: 'coats' })
+						paginator.setState({ page: 2 })
+						void Promise.all([paginator.persist.flush(), search.persist.flush()])
+					}}
+				>
+					Save both
+				</button>
+				<button
+					type='button'
+					onClick={() => {
+						search.setState({ q: 'queued' })
+						void navigate('/finance?currency=usd&q=tax')
+					}}
+				>
+					Leave products
+				</button>
+				<button
+					type='button'
+					onClick={() => void navigate('/products?q=boots')}
+				>
+					Return to products
+				</button>
+			</>
+		)
+	}
+
+	render(
+		<MemoryRouter initialEntries={['/products?lang=en']}>
+			<ReactRouterPersistProvider>
+				<shared.Provider>
+					<paging.Provider>
+						<Page />
+					</paging.Provider>
+				</shared.Provider>
+			</ReactRouterPersistProvider>
+		</MemoryRouter>,
+	)
+	await act(async () => {
+		screen.getByRole('button', { name: 'Save both' }).click()
+		await Promise.resolve()
+	})
+	expect(screen.getByText('/products?lang=en&page=2&q=coats')).toBeInTheDocument()
+	await act(async () => {
+		screen.getByRole('button', { name: 'Leave products' }).click()
+		await new Promise((resolve) => setTimeout(resolve, 40))
+	})
+	expect(screen.getByText('/finance?currency=usd&q=tax')).toBeInTheDocument()
+	expect(screen.getByText('Finance: tax')).toBeInTheDocument()
+	await act(async () => {
+		screen.getByRole('button', { name: 'Return to products' }).click()
+		await Promise.resolve()
+	})
+	expect(screen.getByText('Search: boots')).toBeInTheDocument()
 })

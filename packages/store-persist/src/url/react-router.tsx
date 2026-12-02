@@ -1,7 +1,11 @@
 'use client'
 
-import { useContext, useEffect, useInsertionEffect, useLayoutEffect, useRef } from 'react'
+import { extendServiceRegistry } from '@ez-kit/store-core'
+import { ServicesProvider, useServices } from '@ez-kit/store-core/react'
+import { useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router'
+
+import { createRouterQueryBridge, routerQueryService } from '../snapshot/router'
 
 import { createUrlPort, URL_SOURCE, UrlHistory, urlMetaMerge } from './adapter'
 import {
@@ -15,10 +19,11 @@ import {
 
 import type { RenderScopedAdapter } from '../provider'
 import type { SyncReadSourcePort } from '../types'
+import type { PropsWithChildren } from 'react'
 
 const useNavigationEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 /** Render-scoped URL adapter for react-router v6/v7 (BrowserRouter / data routers). */
-export const reactRouterAdapter: RenderScopedAdapter = {
+export const reactRouterAdapter = {
 	source: URL_SOURCE,
 	mergeMeta: urlMetaMerge,
 	defaultMeta: { history: UrlHistory.Replace },
@@ -31,6 +36,7 @@ export const reactRouterAdapter: RenderScopedAdapter = {
 		const navigator = historyNavigator(useContext(NavigationContext))
 		const ownNavigations = useRef<string[]>([])
 		const listeners = useRef(new Set<() => void>())
+		const ownListeners = useRef(new Set<() => void>())
 		const previousLocation = useRef(location.key)
 		useNavigationEffect(() => {
 			if (previousLocation.current === location.key) return
@@ -38,6 +44,7 @@ export const reactRouterAdapter: RenderScopedAdapter = {
 			const acknowledged = ownNavigations.current.indexOf(location.key)
 			if (navigationType !== NavigationType.Pop && acknowledged >= 0) {
 				ownNavigations.current.splice(0, acknowledged + 1)
+				for (const listener of [...ownListeners.current]) listener()
 				return
 			}
 			ownNavigations.current.length = 0
@@ -119,9 +126,43 @@ export const reactRouterAdapter: RenderScopedAdapter = {
 			},
 		})
 
-		return { port: portRef.current, changeKey: JSON.stringify([location.key, location.search]) }
+		const getPathname = useCallback(() => committed.current.location.pathname, [])
+		const readQuery = useCallback(() => new Map(new URLSearchParams(committed.current.location.search)), [])
+		const canWrite = useCallback(() => {
+			const current = committed.current
+			const latest = current.dataRouter
+				? (current.dataRouter.state.navigation.location ?? current.dataRouter.state.location)
+				: current.navigator?.location
+			return !latest || latest.key === current.location.key || ownNavigations.current.includes(latest.key)
+		}, [])
+		const subscribeOwn = useCallback((listener: () => void) => {
+			const listeners = ownListeners.current
+			listeners.add(listener)
+			return () => {
+				listeners.delete(listener)
+			}
+		}, [])
+		return {
+			port: portRef.current,
+			getPathname,
+			readQuery,
+			canWrite,
+			subscribeOwn,
+			changeKey: JSON.stringify([location.key, location.search]),
+		}
 	},
+} satisfies RenderScopedAdapter
+
+export function ReactRouterPersistProvider({ children }: PropsWithChildren) {
+	const parent = useServices()
+	const { port, getPathname, readQuery, canWrite, subscribeOwn } = reactRouterAdapter.usePort()
+	const bridge = useMemo(
+		() => createRouterQueryBridge(port, getPathname, readQuery, canWrite, subscribeOwn),
+		[port, getPathname, readQuery, canWrite, subscribeOwn],
+	)
+	const registry = useMemo(() => extendServiceRegistry(parent, [[routerQueryService, bridge]]), [parent, bridge])
+	useNavigationEffect(() => bridge.subscribe(), [bridge])
+	return <ServicesProvider registry={registry}>{children}</ServicesProvider>
 }
 
-export { createReactRouterPersistProvider } from '../snapshot/router'
-export type { RouterPersistProps } from '../snapshot/router'
+export { createSearchParamsStorage, type SearchParamsStorageOptions } from '../snapshot/router'

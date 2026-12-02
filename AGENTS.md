@@ -317,7 +317,7 @@ turbo/
 ### Persistence is one engine behind two ports
 
 Snapshot middleware uses an explicit storage, a single version per snapshot and an opt-in JSON
-wrapper. React route providers activate query bindings independently of cached store lifetime.
+wrapper. React Router publishes a shared service. Store observers activate query bindings independently of cached store lifetime.
 Field-based configurations remain available during migration. The ordinary release rule applies.
 Rationale: [ADR 0033](openspec/decisions/0033-snapshot-persistence.md).
 

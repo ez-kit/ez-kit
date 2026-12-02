@@ -33,5 +33,7 @@ A cached store's persistence address includes its scope, group and instance ID. 
 values stable across reloads. A cache hit keeps the same instance and its storage connection.
 Eviction releases the cache entry. To reset a saved snapshot, use [the persist controls](./operations.mdx).
 
-For URL filters, mount the [React Router provider](./quick-start-url.mdx) inside the route.
-It reads the current URL on every visit, including when the cache already has the store.
+For URL filters, declare `createSearchParamsStorage()` in the cached store’s `persist` options.
+Place the store's Provider on its route under the global [React Router provider](./quick-start-url.mdx).
+The query connection follows mounted store observers. Returning to the route reads its current
+query into the same cached instance.

@@ -6,7 +6,7 @@ export default defineConfig({
 		internals: 'src/internals.ts',
 		'storage/index': 'src/storage/index.ts',
 		'url/index': 'src/url/index.ts',
-		'url/react-router': 'src/url/react-router.ts',
+		'url/react-router': 'src/url/react-router.tsx',
 		'url/next': 'src/url/next.tsx',
 		'testing/index': 'src/testing/index.ts',
 	},

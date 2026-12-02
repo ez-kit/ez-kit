@@ -141,7 +141,7 @@ const options = {
 const store = createStore<{ density: string }>()(persist(() => ({ density: 'comfortable' }), options))
 ```
 
-For React Router, connect a store with `ReactRouterPersistProvider` inside its route. Adapters with
+For React Router, mount one `ReactRouterPersistProvider` inside the router and set `storage: createSearchParamsStorage()` on each URL-persisted store. Adapters with
 `subscribe` can also refresh an existing store when data changes externally.
 
 See the [persist guide](https://ez-kit-docs.vercel.app/docs/zu-store/persist) for sources, route integration, restore and reset.

@@ -10,6 +10,7 @@ import { createMembershipView, startsWithPrefix, toRecords, updateMembership } f
 
 import type { InstanceMeta, MembershipView } from './cache-types'
 import type { CacheRecord, CreateOptions, ObserveOptions } from './types'
+import type { PluginCleanup } from '../plugin'
 import type { StoreId } from '../store-id'
 
 export const DEFAULT_GC_TIME = 5 * 60 * 1000
@@ -72,7 +73,13 @@ export function createInstanceCache(options: CacheConfig = {}): InstanceCache {
 	function runCleanups(meta: InstanceMeta): unknown[] {
 		if (meta.cleared) return []
 		meta.cleared = true
-		return collectCapabilityCleanupErrors(meta.cleanups)
+		return [...collectCapabilityCleanupErrors(takeObservers(meta)), ...collectCapabilityCleanupErrors(meta.cleanups)]
+	}
+
+	function takeObservers(meta: InstanceMeta): readonly PluginCleanup[] {
+		const cleanups = meta.observerCleanups
+		meta.observerCleanups = []
+		return cleanups
 	}
 
 	function dropEntry(key: string, meta: InstanceMeta): unknown[] {
@@ -110,7 +117,7 @@ export function createInstanceCache(options: CacheConfig = {}): InstanceCache {
 	function scheduleEviction(storeId: StoreId): void {
 		const key = serializeStoreId(storeId)
 		const meta = metaByKey.get(key)
-		if (!meta) return
+		if (!meta || meta.observerCount > 0) return
 		if (meta.evictionTimer) {
 			clearTimeout(meta.evictionTimer)
 			meta.evictionTimer = undefined
@@ -156,6 +163,8 @@ export function createInstanceCache(options: CacheConfig = {}): InstanceCache {
 				instance,
 				storeId: id,
 				observerCount: 0,
+				context: opts.context,
+				observerCleanups: [],
 				gcTime: opts.gcTime,
 				evictOnIdle: false,
 				evictionTimer: undefined,
@@ -182,6 +191,24 @@ export function createInstanceCache(options: CacheConfig = {}): InstanceCache {
 		const meta = metaByKey.get(serializeStoreId(id))
 		if (!meta) return
 		meta.observerCount += 1
+		if (meta.observerCount === 1) {
+			try {
+				meta.observerCleanups = setupCapabilities(
+					meta.instance,
+					capabilitiesOf(meta.instance),
+					options?.context ?? meta.context,
+					'observe',
+				)
+			} catch (error) {
+				meta.observerCount -= 1
+				scheduleEviction(id)
+				throw error
+			}
+			if (meta.cleared) {
+				throwCapabilityCleanupErrors(collectCapabilityCleanupErrors(takeObservers(meta)))
+				return
+			}
+		}
 		if (meta.evictionTimer) {
 			clearTimeout(meta.evictionTimer)
 			meta.evictionTimer = undefined
@@ -195,7 +222,9 @@ export function createInstanceCache(options: CacheConfig = {}): InstanceCache {
 		if (!meta || (instance !== undefined && meta.instance !== instance)) return
 		meta.observerCount = Math.max(0, meta.observerCount - 1)
 		if (meta.observerCount === 0) {
-			scheduleEviction(id)
+			const errors = collectCapabilityCleanupErrors(takeObservers(meta))
+			if (metaByKey.get(serializeStoreId(id)) === meta) scheduleEviction(id)
+			throwCapabilityCleanupErrors(errors)
 		}
 	}
 

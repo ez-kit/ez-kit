@@ -8,8 +8,8 @@
 
 Snapshot middleware takes an explicit storage and one version per snapshot. Custom sources can
 subscribe to external changes. String storage uses an opt-in JSON wrapper. Valtio and Zustand share
-the contract and reconciliation through StorePort. A route-mounted React Router provider owns
-query binding lifetime independently of the cached store.
+the contract and reconciliation through StorePort. One React Router provider publishes navigation to the application. Stores declare a query adapter
+in their persistence options. Query bindings follow view observers independently of the cached store.
 
 ## Context
 
