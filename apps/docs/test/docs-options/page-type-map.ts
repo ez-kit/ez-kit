@@ -96,6 +96,7 @@ export const DocPage = {
 	Ai: 'content/docs/data-grid/ai.mdx',
 	Architecture: 'content/docs/data-grid/architecture.mdx',
 	ClientVsServer: 'content/docs/data-grid/client-vs-server.mdx',
+	Devtools: 'content/docs/data-grid/devtools.mdx',
 	ColumnsAsyncItems: 'content/docs/data-grid/columns/async-items.mdx',
 	ColumnsCellTypes: 'content/docs/data-grid/columns/cell-types.mdx',
 	ColumnsCustomCellTypes: 'content/docs/data-grid/columns/custom-cell-types.mdx',
@@ -575,6 +576,11 @@ const CELL_CONFIG_PREFIX = 'config.'
 const FORM_RECEIVER_PREFIX = 'form.'
 
 export const PAGE_ENTRIES: readonly PageEntry[] = [
+	{
+		page: DocPage.Devtools,
+		optionTables: [],
+		nonOptionTables: [],
+	},
 	{
 		page: DocPage.Architecture,
 		optionTables: [],

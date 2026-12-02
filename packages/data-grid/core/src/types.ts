@@ -16,6 +16,7 @@ import type {
 	ColumnPinningState,
 	ColumnSizingState,
 	ColumnVisibilityState,
+	DebugOptions,
 	ExpandedState,
 	FilterFn,
 	PaginationState,
@@ -1061,6 +1062,10 @@ export type TableConfig<TFeatures extends TableFeatures, TRow extends object> = 
 	 * It is deliberately a separate piece of work, sized against that docs test.
 	 */
 	features: TFeatures
+	/** TanStack Table debug flags. Set them at creation time to log in development. */
+	debug?: DebugOptions<TFeatures>
+	/** Unique table key used when the application registers this instance with TanStack Devtools. */
+	devtoolsKey?: string
 	/**
 	 * The filter operators the grid offers, by cell type — see {@link OperatorsConfig}.
 	 *

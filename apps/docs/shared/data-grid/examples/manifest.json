@@ -1026,6 +1026,14 @@
 		"exportName": "StickyFooterExample"
 	},
 	{
+		"id": "data-grid-devtools",
+		"label": "Devtools",
+		"group": "examples",
+		"groupLabel": "Examples",
+		"sourceFile": "components/devtools.tsx",
+		"exportName": "DataGridDevtoolsExample"
+	},
+	{
 		"id": "example-task-board",
 		"label": "Task board",
 		"group": "examples",

@@ -57,6 +57,7 @@ export const exampleModules: Record<string, () => Promise<Record<string, Compone
 	'components/custom-filter-panel.tsx': () => import('./components/custom-filter-panel'),
 	'components/date-cell.tsx': () => import('./components/date-cell'),
 	'components/default-options.tsx': () => import('./components/default-options'),
+	'components/devtools.tsx': () => import('./components/devtools'),
 	'components/delete-confirmation.tsx': () => import('./components/delete-confirmation'),
 	'components/deleting/rollback.tsx': () => import('./components/deleting/rollback'),
 	'components/editing/modes.tsx': () => import('./components/editing/modes'),

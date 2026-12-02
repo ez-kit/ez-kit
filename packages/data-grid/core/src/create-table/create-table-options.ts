@@ -1346,6 +1346,8 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 	// Build options without an explicit type annotation to avoid exactOptionalPropertyTypes
 	// conflicts — let TypeScript infer, then cast at the call site.
 	const options = {
+		...config.debug,
+		...(config.devtoolsKey === undefined ? {} : { key: config.devtoolsKey }),
 		// The consumer composes the set; this function only resolves what is configured on it.
 		// Row models are slots in that set too (`sortedRowModel`, `filteredRowModel`, …) and
 		// each falls back to the previous stage when absent, so there is no `getXRowModel`
