@@ -225,25 +225,36 @@ it('rehydrates the same cached route store on direct navigation, Back and a revi
 	expect(instances.size).toBe(1)
 })
 
-it('selects higher-priority values and returns a settled result for each source', async () => {
-	const writeFast = vi.fn()
-	const writeSlow = vi.fn(() => {
+it('rejects overlapping fields before connecting any storage', () => {
+	const read = vi.fn(() => ({ state: { width: 720 } }))
+	const storage = { read, write: vi.fn(), remove: vi.fn() }
+	expect(() =>
+		createStore<{ width: number }>()(
+			persist(() => ({ width: 320 }), [{ storage }, { storage: createSearchParamsStorage() }]),
+		),
+	).toThrow('Persistence field "width" is selected by both "storage 1" and "URL"')
+	expect(read).not.toHaveBeenCalled()
+})
+
+it('restores disjoint fields and returns a settled result for each source', async () => {
+	type State = { width: number; height: number }
+	const writeBrowser = vi.fn()
+	const writeServer = vi.fn(() => {
 		throw new Error('offline')
 	})
-	const store = createStore<{ width: number }>()(
-		persist(
-			() => ({ width: 320 }),
+	const store = createStore<State>()(
+		persist<State>(
+			() => ({ width: 320, height: 240 }),
 			[
 				{
-					source: 'browser',
-					priority: 2,
-					storage: { read: () => ({ state: { width: 720 } }), write: writeFast, remove: () => undefined },
+					partialize: ({ width }) => ({ width }),
+					storage: { read: () => ({ state: { width: 720 } }), write: writeBrowser, remove: () => undefined },
 				},
 				{
-					source: 'server',
+					partialize: ({ height }) => ({ height }),
 					storage: {
-						read: () => Promise.resolve({ state: { width: 500 } }),
-						write: writeSlow,
+						read: () => Promise.resolve({ state: { width: 500, height: 400 } }),
+						write: writeServer,
 						remove: () => undefined,
 					},
 					restore: { timeoutMs: null },
@@ -253,13 +264,22 @@ it('selects higher-priority values and returns a settled result for each source'
 	)
 	await Promise.resolve()
 	await store.persist.flushAll()
-	expect(store.getState().width).toBe(720)
+	expect(store.getState()).toEqual({ width: 720, height: 400 })
+	expect(writeBrowser).not.toHaveBeenCalled()
+	expect(writeServer).not.toHaveBeenCalled()
 	store.setState({ width: 800 })
+	expect(await store.persist.flushAll()).toEqual([
+		{ status: 'fulfilled', value: undefined },
+		{ status: 'fulfilled', value: undefined },
+	])
+	expect(writeBrowser).toHaveBeenCalledWith({ version: 0, state: { width: 800 } }, expect.any(Symbol))
+	expect(writeServer).not.toHaveBeenCalled()
+	store.setState({ height: 500 })
 	const outcomes = await store.persist.flushAll()
-	expect(outcomes.browser?.status).toBe('fulfilled')
-	expect(outcomes.server?.status).toBe('rejected')
-	expect(writeFast).toHaveBeenCalledOnce()
-	expect(writeSlow).toHaveBeenCalledOnce()
+	expect(outcomes[0]?.status).toBe('fulfilled')
+	expect(outcomes[1]?.status).toBe('rejected')
+	expect(writeBrowser).toHaveBeenCalledOnce()
+	expect(writeServer).toHaveBeenCalledWith({ version: 0, state: { height: 500 } }, expect.any(Symbol))
 	store.persist.dispose()
 })
 

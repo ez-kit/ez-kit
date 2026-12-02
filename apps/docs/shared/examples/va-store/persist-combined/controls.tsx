@@ -9,24 +9,27 @@ import { useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
 import { listStore } from './store'
 
+const columns = { product: 'Product', category: 'Category' }
+const products = [
+	{ product: 'Hiking boots', category: 'Outdoor' },
+	{ product: 'Work boots', category: 'Workwear' },
+	{ product: 'Running shoes', category: 'Sport' },
+]
+
 export function ListControls() {
 	const queryId = useId()
-	const densityId = useId()
-	const snap = listStore.useSnapshot()
+	const { q, columnOrder } = listStore.useSnapshot()
 	const store = listStore.useStore()
 	const { search } = useLocation()
 	const [result, setResult] = useState('')
 
 	async function save() {
-		const outcomes = await persistControls(store).flushAll()
+		const [url, preferences] = await persistControls(store).flushAll()
 		setResult(
-			Object.entries(outcomes)
-				.map(([source, outcome]) => `${source}: ${outcome.status === 'fulfilled' ? 'saved' : 'failed'}`)
-				.join(' · '),
+			`URL: ${url?.status === 'fulfilled' ? 'saved' : 'failed'} · localStorage: ${preferences?.status === 'fulfilled' ? 'saved' : 'failed'}`,
 		)
 	}
 
@@ -34,35 +37,58 @@ export function ListControls() {
 		<div>
 			<div className='flex flex-wrap items-center gap-4'>
 				<div className='flex items-center gap-2'>
-					<Label htmlFor={queryId}>q (URL)</Label>
+					<Label htmlFor={queryId}>Filter by product</Label>
 					<Input
 						id={queryId}
 						className='w-40'
-						value={snap.q}
+						value={q}
 						placeholder='search…'
 						onChange={(event) => {
 							store.q = event.target.value
 						}}
 					/>
 				</div>
-				<div className='flex items-center gap-2'>
-					<Label htmlFor={densityId}>density (storage)</Label>
-					<NativeSelect
-						id={densityId}
-						size='sm'
-						value={snap.density}
-						onChange={(event) => {
-							store.density = event.target.value === 'compact' ? 'compact' : 'comfortable'
-						}}
-					>
-						<NativeSelectOption value='comfortable'>comfortable</NativeSelectOption>
-						<NativeSelectOption value='compact'>compact</NativeSelectOption>
-					</NativeSelect>
-				</div>
+				<Button
+					type='button'
+					variant='outline'
+					onClick={() => {
+						store.columnOrder = [...columnOrder].reverse()
+					}}
+				>
+					Swap columns
+				</Button>
 			</div>
 			<p>
 				Query: <code>{search || '(empty)'}</code>
 			</p>
+			<table
+				aria-label='Products'
+				className='my-3 w-full text-left'
+			>
+				<thead>
+					<tr>
+						{columnOrder.map((column) => (
+							<th
+								key={column}
+								scope='col'
+							>
+								{columns[column]}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{products
+						.filter(({ product }) => product.toLowerCase().includes(q.toLowerCase()))
+						.map((row) => (
+							<tr key={row.product}>
+								{columnOrder.map((column) => (
+									<td key={column}>{row[column]}</td>
+								))}
+							</tr>
+						))}
+				</tbody>
+			</table>
 			<div className='mt-3 flex flex-wrap items-center gap-3'>
 				<Button
 					type='button'

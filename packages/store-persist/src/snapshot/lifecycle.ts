@@ -11,22 +11,12 @@ export type PersistConfiguration<State extends object, Value extends object> =
 	| readonly [SnapshotPersistOptions<State, Value>, ...SnapshotPersistOptions<State, Value>[]]
 
 export type SnapshotControls = SnapshotHandle & {
-	sources: Readonly<Record<string, SnapshotHandle>>
-	flushAll(): Promise<Record<string, PromiseSettledResult<void>>>
+	readonly sources: readonly SnapshotHandle[]
+	flushAll(): Promise<PromiseSettledResult<void>[]>
 	dispose(): void
 }
 
-const ownersByStore = new WeakMap<object, Set<{ priority: number; keys: Set<string> }>>()
 const controlsByStore = new WeakMap<object, SnapshotControls>()
-
-function ownersFor(store: object) {
-	let owners = ownersByStore.get(store)
-	if (!owners) {
-		owners = new Set()
-		ownersByStore.set(store, owners)
-	}
-	return owners
-}
 
 export function snapshotStorageKey(name: string, id?: StoreId): string {
 	return id ? 'ez-kit:snapshot:' + JSON.stringify([name, serializeStoreId(id)]) : name
@@ -46,25 +36,29 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 ): SnapshotControls {
 	if (controlsByStore.has(store)) throw new Error('Persistence is already configured for this store')
 	const configurations: readonly SnapshotPersistOptions<State, Value>[] = 'storage' in config ? [config] : config
-	const owners = ownersFor(store)
-	const entries = configurations
-		.map((options) => ({ options, controller: createSnapshotController(store, port, options, input, owners) }))
-		.sort((left, right) => {
-			const priority = (options: SnapshotPersistOptions<State, Value>) =>
-				isRouteSnapshotStorage(options.storage) ? Number.POSITIVE_INFINITY : (options.priority ?? 0)
-			const a = priority(left.options)
-			const b = priority(right.options)
-			return a === b ? 0 : b - a
-		})
-	const sources = Object.fromEntries(
-		entries.map(({ options, controller }) => [
-			options.source ?? options.name ?? (isRouteSnapshotStorage(options.storage) ? 'url' : 'default'),
-			controller.handle,
-		]),
-	)
+	const multipleSources = configurations.length > 1
+	const entries = configurations.map((options, index) => {
+		const label = options.name ?? (isRouteSnapshotStorage(options.storage) ? 'URL' : `storage ${String(index + 1)}`)
+		const controller = createSnapshotController(store, port, options, input, multipleSources, label)
+		return { options, label, controller }
+	})
 	const first = entries[0]
-	if (!first || new Set(Object.keys(sources)).size !== entries.length)
-		throw new Error('Persistence sources must be unique')
+	if (!first) throw new Error('Persistence requires a storage')
+	const sources = Object.freeze(entries.map(({ controller }) => controller.handle))
+
+	if (multipleSources) {
+		const fields = new Map<string, string>()
+		for (const { controller, label } of entries) {
+			for (const key of Object.keys(controller.initialSlice)) {
+				const previous = fields.get(key)
+				if (previous !== undefined)
+					throw new Error(
+						`Persistence field "${key}" is selected by both "${previous}" and "${label}". Give each storage its own fields in partialize.`,
+					)
+				fields.set(key, label)
+			}
+		}
+	}
 
 	let stop: (() => void) | undefined
 	let stopRoutes: (() => void) | undefined
@@ -132,19 +126,8 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 	const controls: SnapshotControls = {
 		...first.controller.handle,
 		sources,
-		async flushAll() {
-			const named = Object.entries(controls.sources)
-			const outcomes = await Promise.all(
-				named.map(async ([name, handle]): Promise<[string, PromiseSettledResult<void>]> => {
-					try {
-						await handle.flush()
-						return [name, { status: 'fulfilled', value: undefined }]
-					} catch (reason) {
-						return [name, { status: 'rejected', reason }]
-					}
-				}),
-			)
-			return Object.fromEntries(outcomes)
+		flushAll() {
+			return Promise.allSettled(sources.map((handle) => handle.flush()))
 		},
 		dispose() {
 			disposed = true

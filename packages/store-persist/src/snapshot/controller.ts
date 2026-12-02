@@ -10,7 +10,7 @@ import type { PersistStatus, RestoreCallOptions, RestoreResult } from '../types'
 import type { StorePort } from '@ez-kit/store-core'
 
 type StorageOptions<T extends object> =
-	{ name: string; storage: SnapshotStorage<T> } | { name?: string; storage: PersistBinding<T> | RouteSnapshotStorage }
+	{ name: string; storage: SnapshotStorage<T> } | { name?: never; storage: PersistBinding<T> | RouteSnapshotStorage }
 
 export type SnapshotPersistOptions<State extends object, Value extends object = object> = StorageOptions<Value> & {
 	partialize?: (state: State) => Value
@@ -20,9 +20,6 @@ export type SnapshotPersistOptions<State extends object, Value extends object = 
 	merge?: (value: Value, state: State) => Partial<State>
 	restore?: { timeoutMs?: number | null }
 	write?: { throttleMs?: number }
-	/** Larger values take precedence when several sources restore the same field. */
-	priority?: number
-	source?: string
 }
 
 export type SnapshotStatusStore = {
@@ -50,31 +47,25 @@ function asError(value: unknown): Error {
 	return value instanceof Error ? value : new Error('Persistence operation failed', { cause: value })
 }
 
-type Owner = { priority: number; keys: Set<string> }
-
 export function createSnapshotController<Store extends object, State extends object, Value extends object>(
 	store: Store,
 	port: StorePort<Store>,
 	options: SnapshotPersistOptions<State, Value>,
 	input: State,
-	owners: Set<Owner>,
+	multipleSources: boolean,
+	label: string,
 ) {
 	const authoritative = isRouteSnapshotStorage(options.storage)
 	const version = options.version ?? 0
 	if (authoritative && version !== 0) throw new Error('URL persistence does not store a schema version')
 	validateSchema({ version })
-	const source = options.source ?? options.name ?? (authoritative ? 'url' : 'default')
-	const origin = Symbol(source)
-	const owner = {
-		priority: authoritative ? Number.POSITIVE_INFINITY : (options.priority ?? 0),
-		keys: new Set<string>(),
-	}
+	const origin = Symbol(label)
 	const listeners = new Set<(status: Readonly<PersistStatus>, previous: Readonly<PersistStatus>) => void>()
 	const defaults = copyState(input)
 	let lastProjection = copyState(options.partialize?.(input) ?? input)
 	const initialSlice = lastProjection
 	const selectedDefaults = new Set(Object.keys(initialSlice))
-	let stored: Record<string, unknown> = {}
+	let restoredKeys: string[] = []
 	const dirty = new Map<string, number>()
 	let revision = 0
 	let status = snapshotInitialStatus
@@ -91,19 +82,18 @@ export function createSnapshotController<Store extends object, State extends obj
 	let resetOperation: Promise<void> | undefined
 	let writeAllowed = false
 
+	const fixedFields = authoritative || multipleSources
 	const state = () => port.getState(store) as State
 	const select = () => {
 		const selected = copyState(options.partialize?.(state()) ?? state())
 		if (
-			authoritative &&
+			fixedFields &&
 			(Object.keys(selected).length !== selectedDefaults.size ||
 				Object.keys(selected).some((key) => !selectedDefaults.has(key)))
 		)
-			throw new Error('URL persistence requires a stable set of selected keys')
+			throw new Error(`Persistence source "${label}" requires a stable set of selected keys`)
 		return selected as Value
 	}
-	const available = (key: string) =>
-		![...owners].some((entry) => entry !== owner && entry.priority >= owner.priority && entry.keys.has(key))
 
 	function update(patch: Partial<PersistStatus>) {
 		const next = { ...status, ...patch, dirty: dirty.size > 0 || resetFence !== undefined }
@@ -133,9 +123,9 @@ export function createSnapshotController<Store extends object, State extends obj
 		}, options.write?.throttleMs ?? 0)
 	}
 
-	function track(attach = false) {
+	function track() {
 		const current = copyState(state())
-		let selected: Set<string> | null = null
+		let selected = multipleSources ? selectedDefaults : undefined
 		try {
 			if (options.partialize) {
 				const projected = select()
@@ -145,7 +135,8 @@ export function createSnapshotController<Store extends object, State extends obj
 					last = current
 					return
 				}
-				if (!options.merge) selected = new Set([...Object.keys(previous), ...Object.keys(lastProjection)])
+				if (!selected && !options.merge)
+					selected = new Set([...selectedDefaults, ...Object.keys(previous), ...Object.keys(lastProjection)])
 			}
 		} catch (error) {
 			update({ write: 'error', error })
@@ -154,8 +145,7 @@ export function createSnapshotController<Store extends object, State extends obj
 		const applied = systemWrites.get(store)
 		const keys = new Set([...Object.keys(last), ...Object.keys(current)])
 		for (const key of keys) {
-			if (selected && !selected.has(key) && !selectedDefaults.has(key)) continue
-			if ((attach && !available(key)) || equalValue(last[key], current[key])) continue
+			if ((selected && !selected.has(key)) || equalValue(last[key], current[key])) continue
 			if (applied?.some(({ path, value }) => path[0] === key && equalValue(current[key], value))) continue
 			dirty.set(key, ++revision)
 		}
@@ -177,14 +167,7 @@ export function createSnapshotController<Store extends object, State extends obj
 		const fence = remove ? (resetFence ?? revision) : revision
 		let value: Value | undefined
 		try {
-			if (!remove) {
-				value = Object.fromEntries(
-					dataEntries(select()).flatMap(([key, member]) => {
-						if (available(key) || dirty.has(key)) return [[key, member]]
-						return Object.hasOwn(stored, key) ? [[key, stored[key]]] : []
-					}),
-				) as Value
-			}
+			if (!remove) value = select()
 		} catch (error) {
 			update({ write: 'error', error })
 			return Promise.reject(asError(error))
@@ -201,7 +184,6 @@ export function createSnapshotController<Store extends object, State extends obj
 				if (value) await target.write({ state: value, version }, origin)
 				else await target.remove(origin)
 				if (generation !== connection) return
-				stored = value ? copyState(value) : {}
 				if (remove) {
 					if (resetFence === fence) resetFence = undefined
 					writeAllowed = true
@@ -237,7 +219,7 @@ export function createSnapshotController<Store extends object, State extends obj
 	) {
 		const current = state()
 		const writes = dataEntries(values).flatMap(([key, value]) => {
-			if (!available(key) || protectedKeys.has(key)) return []
+			if (protectedKeys.has(key)) return []
 			const existing: unknown = Reflect.get(current, key)
 			if (typeof existing === 'function' || equalValue(existing, value)) return []
 			const changed = dirty.get(key)
@@ -245,7 +227,7 @@ export function createSnapshotController<Store extends object, State extends obj
 				{
 					path: [key],
 					value: cloneDefault(value),
-					shouldApply: () => isCurrent() && available(key) && dirty.get(key) === changed,
+					shouldApply: () => isCurrent() && dirty.get(key) === changed,
 				},
 			]
 		})
@@ -254,20 +236,16 @@ export function createSnapshotController<Store extends object, State extends obj
 	}
 
 	function apply(value: Value | null, pendingEdits: ReadonlyMap<string, number>, isCurrent: () => boolean) {
-		stored = value ? copyState(value) : {}
-		const reset = Object.fromEntries([...selectedDefaults, ...owner.keys].map((key) => [key, defaults[key]]))
+		const reset = Object.fromEntries([...selectedDefaults, ...restoredKeys].map((key) => [key, defaults[key]]))
 		const incoming = value === null ? {} : (options.merge?.(value, state()) ?? value)
-		const fields =
-			options.partialize && !options.merge
+		const fields = multipleSources
+			? selectedDefaults
+			: options.partialize && !options.merge
 				? new Set([...selectedDefaults, ...dataEntries(select()).map(([key]) => key)])
 				: undefined
 		const restricted = Object.fromEntries(dataEntries(incoming).filter(([key]) => !fields || fields.has(key)))
 		const restored = { ...reset, ...copyState(restricted) }
-		owner.keys = new Set(
-			dataEntries(value === null ? {} : restored)
-				.map(([key]) => key)
-				.filter(available),
-		)
+		restoredKeys = value === null ? [] : Object.keys(restored)
 		setValues(restored, new Map([...pendingEdits, ...dirty]), isCurrent)
 	}
 
@@ -312,7 +290,7 @@ export function createSnapshotController<Store extends object, State extends obj
 			if (snapshot === null) return finish(null, false, true)
 			const storedVersion = snapshot.version ?? 0
 			validateSchema({ version: storedVersion })
-			if (storedVersion > version) throw new FutureVersionError([source])
+			if (storedVersion > version) throw new FutureVersionError([label])
 			if (storedVersion === version) return finish(snapshot.state, false)
 			if (!options.migrate) throw new Error('Missing persistence migration')
 			const migrated = options.migrate(snapshot.state, storedVersion)
@@ -381,7 +359,7 @@ export function createSnapshotController<Store extends object, State extends obj
 			++readId
 			abort?.abort()
 			cancelTimer()
-			owner.keys.clear()
+			restoredKeys = []
 			dirty.clear()
 			resetFence ??= ++revision
 			const defaultsForSource = Object.fromEntries([...selectedDefaults].map((key) => [key, defaults[key]]))
@@ -412,8 +390,7 @@ export function createSnapshotController<Store extends object, State extends obj
 				track()
 			})
 			binding = target
-			owners.add(owner)
-			track(true)
+			track()
 			let unsubscribeSource: (() => void) | undefined
 			return {
 				start: () => {
@@ -440,8 +417,7 @@ export function createSnapshotController<Store extends object, State extends obj
 						resetFence = undefined
 						resetOperation = undefined
 					}
-					owner.keys.clear()
-					owners.delete(owner)
+					restoredKeys = []
 					unsubscribe()
 					unsubscribeSource?.()
 					update({ restore: 'idle', write: 'idle', ...(authoritative ? { error: null, writeBlocked: null } : {}) })

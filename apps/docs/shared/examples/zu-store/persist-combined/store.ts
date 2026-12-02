@@ -3,20 +3,20 @@ import { createJSONStorage, localStorageAdapter, persist } from '@ez-kit/zu-stor
 import { createSearchParamsStorage } from '@ez-kit/zu-store/persist/url/react-router'
 import { createStore } from 'zustand/vanilla'
 
-type ListState = { q: string; density: 'comfortable' | 'compact' }
+type Column = 'product' | 'category'
+type ListState = { q: string; columnOrder: Column[] }
 
 export const listStore = createContextStore(() =>
 	createStore<ListState>()(
 		persist<ListState>(
-			() => ({ q: '', density: 'comfortable' }),
+			() => ({ q: '', columnOrder: ['product', 'category'] }),
 			[
+				{ storage: createSearchParamsStorage(), partialize: ({ q }) => ({ q }) },
 				{
 					name: 'ez-kit-guide-zu-store-combined-snapshot',
-					source: 'localStorage',
 					storage: createJSONStorage(localStorageAdapter()),
-					partialize: ({ density }) => ({ density }),
+					partialize: ({ columnOrder }) => ({ columnOrder }),
 				},
-				{ storage: createSearchParamsStorage(), partialize: ({ q }) => ({ q }) },
 			],
 		),
 	),

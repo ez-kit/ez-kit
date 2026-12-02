@@ -73,6 +73,31 @@ it('preserves proxy identity and applies a reactive object source without a writ
 	expect(notify).toBeUndefined()
 })
 
+it('exposes controls in configuration order and restores only the selected source', async () => {
+	type State = { width: number; height: number }
+	const readWidth = vi.fn(() => ({ state: { width: 720 } }))
+	const readHeight = vi.fn(() => ({ state: { height: 480 } }))
+	const store = persist<State>(proxy<State>({ width: 320, height: 240 }), [
+		{
+			storage: { read: readWidth, write: vi.fn(), remove: vi.fn() },
+			partialize: ({ width }) => ({ width }),
+		},
+		{
+			storage: { read: readHeight, write: vi.fn(), remove: vi.fn() },
+			partialize: ({ height }) => ({ height }),
+		},
+	])
+	const controls = persistControls(store)
+	await Promise.resolve()
+	expect(await controls.flushAll()).toHaveLength(2)
+	expect(controls.status).toBe(controls.sources[0]?.status)
+	await controls.sources[1]?.restore()
+	expect(readWidth).toHaveBeenCalledOnce()
+	expect(readHeight).toHaveBeenCalledTimes(2)
+	expect(store).toMatchObject({ width: 720, height: 480 })
+	controls.dispose()
+})
+
 it('connects a Valtio proxy to the global router service', async () => {
 	const filters = createContextStore(() =>
 		persist(proxy({ q: '', page: 1 }), {

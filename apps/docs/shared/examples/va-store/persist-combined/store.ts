@@ -3,16 +3,16 @@ import { createJSONStorage, localStorageAdapter, persist } from '@ez-kit/va-stor
 import { createSearchParamsStorage } from '@ez-kit/va-store/persist/url/react-router'
 import { proxy } from 'valtio'
 
-type ListState = { q: string; density: 'comfortable' | 'compact' }
+type Column = 'product' | 'category'
+type ListState = { q: string; columnOrder: Column[] }
 
 export const listStore = createContextStore(() =>
-	persist<ListState>(proxy<ListState>({ q: '', density: 'comfortable' }), [
+	persist<ListState>(proxy<ListState>({ q: '', columnOrder: ['product', 'category'] }), [
+		{ storage: createSearchParamsStorage(), partialize: ({ q }) => ({ q }) },
 		{
 			name: 'ez-kit-guide-va-store-combined-snapshot',
-			source: 'localStorage',
 			storage: createJSONStorage(localStorageAdapter()),
-			partialize: ({ density }) => ({ density }),
+			partialize: ({ columnOrder }) => ({ columnOrder }),
 		},
-		{ storage: createSearchParamsStorage(), partialize: ({ q }) => ({ q }) },
 	]),
 )
