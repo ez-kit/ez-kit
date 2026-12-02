@@ -159,6 +159,7 @@ export const DocPage = {
 	FormArraysApi: 'content/docs/form/arrays/api.mdx',
 	FormCustomFields: 'content/docs/form/custom-fields.mdx',
 	FormCustomKit: 'content/docs/form/custom-kit.mdx',
+	FormDevtools: 'content/docs/form/devtools.mdx',
 	FormFields: 'content/docs/form/fields.mdx',
 	FormLayout: 'content/docs/form/layout.mdx',
 	FormNativeApi: 'content/docs/form/native-api.mdx',
@@ -1299,6 +1300,11 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 				reason: 'Documents the `data-slot` attributes both kits emit onto the DOM, not props of any type.',
 			},
 		],
+	},
+	{
+		page: DocPage.FormDevtools,
+		optionTables: [],
+		nonOptionTables: [],
 	},
 	{
 		page: DocPage.FormNativeApi,

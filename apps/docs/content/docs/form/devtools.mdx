@@ -1,0 +1,61 @@
+---
+title: TanStack Devtools
+description: Inspect form values and validation, enable event logs, and identify a form by formId.
+---
+
+The TanStack Form plugin discovers mounted ez-kit forms in the same browser document as the Devtools panel. It shows current values, field metadata, and validation errors. The setup is the same for shadcn and HeroUI. [TanStack Form Devtools](https://tanstack.com/form/latest/docs/framework/react/guides/devtools)
+
+## Live example
+
+Open TanStack Devtools using the button in the bottom-right corner of the preview and select the `profile` form. Replace the email with `invalid` to see the validation error, then enter a valid address to clear it. Watch the form state update as you type.
+
+<KitExample exampleId='form-devtools' />
+
+The preview uses the plugin's `/production` entry so the panel also works on the published docs.
+
+## Connect Devtools to your app
+
+Install the shell and the Form plugin in the app that renders your forms.
+
+```bash
+pnpm add -D @tanstack/react-devtools @tanstack/react-form-devtools
+```
+
+Mount this client component once near the application root, in the same document as the forms.
+
+```tsx
+'use client'
+
+import { TanStackDevtools } from '@tanstack/react-devtools'
+import { formDevtoolsPlugin } from '@tanstack/react-form-devtools'
+
+export function FormDevtools() {
+	if (process.env.NODE_ENV !== 'development') return null
+
+	return <TanStackDevtools plugins={[formDevtoolsPlugin()]} />
+}
+```
+
+To log Devtools event bus activity in the browser console, add `eventBusConfig={{ debug: true }}` to `<TanStackDevtools />`. The Form panel works with or without event logging. [TanStack Devtools event system](https://tanstack.com/devtools/latest/docs/event-system#debugging)
+
+## Identify forms with `formId`
+
+TanStack generates an ID when you omit `formId`. Set a stable ID to recognize a form in Devtools, and give forms mounted at the same time distinct IDs.
+
+For a form created with `<Form>`, pass `formId='profile'` alongside `defaultValues`, as in the live example. When you create the instance with `useForm`, pass `formId` to the hook and render that instance.
+
+```tsx
+const form = useForm({
+	formId: 'profile',
+	defaultValues: { email: '' },
+})
+
+return (
+	<Form form={form}>
+		<form.TextField
+			name='email'
+			label='Email'
+		/>
+	</Form>
+)
+```
