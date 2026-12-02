@@ -157,6 +157,12 @@ Full guide: [Filter fields](https://ez-kit-docs.vercel.app/docs/data-grid/filter
 
 `extractState` / `parseState` (Layer 1 utilities) and `useExtractedState` (Layer 2 reactive hook) let you serialize grid state to the URL or storage and rehydrate it. `parseState` is defensive against malformed/untrusted input and never throws.
 
+## Debugging
+
+Pass `debug: { debugRows: true }` to `useDataGrid()` for row diagnostics in development.
+To inspect the table in TanStack Devtools, set a unique `devtoolsKey` and register the returned
+table with `useTanStackTableDevtools(table)`. [Devtools guide](https://ez-kit-docs.vercel.app/docs/data-grid/devtools).
+
 ## License
 
 MIT

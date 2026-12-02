@@ -19,6 +19,7 @@ import type { ReactNode } from 'react'
  *
  * Excludes the per-instance data inputs and controlled-state bindings — `data`, `columns`,
  * `state`, `onStateChange` — which are meaningless as shared application defaults.
+ * `devtoolsKey` is also per-instance because TanStack uses it to identify one mounted table.
  *
  * `context` is a member here, typed `GridContextRecord`, and a `DataGridOptionsProvider` writes it
  * through this type. The factory does not: `createDataGrid({ defaults })` takes this type without
@@ -33,7 +34,7 @@ import type { ReactNode } from 'react'
  */
 export type DataGridDefaultOptions<TFeatures extends TableFeatures, TRow extends object> = Omit<
 	UseDataGridConfig<TFeatures, TRow>,
-	'data' | 'columns' | 'state' | 'onStateChange' | 'creating' | 'editing' | 'deleting' | 'features'
+	'data' | 'columns' | 'state' | 'onStateChange' | 'creating' | 'editing' | 'deleting' | 'features' | 'devtoolsKey'
 > & {
 	/**
 	 * The feature set, optional here alone.
@@ -237,7 +238,6 @@ export function GridFactoryDefaultsProvider({ defaults, children }: GridFactoryD
  * context boundary and re-applied by the caller, exactly as in {@link useDataGridOptions}.
  */
 export function useGridFactoryDefaults<TFeatures extends TableFeatures, TRow extends object>():
-	| DataGridDefaultOptions<TFeatures, TRow>
-	| undefined {
+	DataGridDefaultOptions<TFeatures, TRow> | undefined {
 	return useContext(GridFactoryDefaultsContext) as DataGridDefaultOptions<TFeatures, TRow> | undefined
 }

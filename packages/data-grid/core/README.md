@@ -67,6 +67,12 @@ The returned `table` is a TanStack Table v9 instance extended with the data-grid
 
 To mirror state into your own store, pass `onStateChange` — it receives the resolved next state.
 
+## Debugging
+
+Pass `debug: { debugAll: true }` to `createTable()` for TanStack Table logs in development.
+Use `debug: { debugRows: true }` for row diagnostics, or set `devtoolsKey` to identify this
+table when registering it with TanStack Devtools. [Devtools guide](https://ez-kit-docs.vercel.app/docs/data-grid/devtools).
+
 ## License
 
 MIT

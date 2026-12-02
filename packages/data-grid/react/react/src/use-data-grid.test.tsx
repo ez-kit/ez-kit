@@ -60,6 +60,27 @@ function ClampPage({ rowCount }: { rowCount: number }) {
 }
 
 describe('useDataGrid', () => {
+	it('forwards and clears TanStack debug and devtools options', () => {
+		const { result, rerender } = renderHook(
+			({ diagnostics }: { diagnostics: boolean }) =>
+				useDataGrid({
+					features: TEST_FEATURES,
+					data: USERS,
+					columns: COLUMNS,
+					...(diagnostics ? { debug: { debugRows: true }, devtoolsKey: 'users-grid' } : {}),
+				}),
+			{ initialProps: { diagnostics: true } },
+		)
+
+		expect(result.current.options.debugRows).toBe(true)
+		expect(result.current.options.key).toBe('users-grid')
+
+		rerender({ diagnostics: false })
+
+		expect(result.current.options.debugRows).toBeUndefined()
+		expect(result.current.options.key).toBeUndefined()
+	})
+
 	it('creates a table table with initial data', () => {
 		const { result } = renderHook(() => useDataGrid({ features: TEST_FEATURES, data: USERS, columns: COLUMNS }))
 		expect(result.current.getRowModel().rows).toHaveLength(2)
