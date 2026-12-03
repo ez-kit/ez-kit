@@ -1,7 +1,7 @@
 {
 	"name": "@ez-kit/store-persist",
 	"version": "1.0.0",
-	"description": "Source-agnostic persist engine for the @ez-kit store packages: URL / storage as state, bound to any store manager through a StorePort.",
+	"description": "Snapshot persistence for the @ez-kit store packages with explicit storage and React Router support.",
 	"keywords": [
 		"react",
 		"persist",
@@ -32,29 +32,9 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.js"
 		},
-		"./internals": {
-			"types": "./dist/internals.d.ts",
-			"import": "./dist/internals.js"
-		},
-		"./storage": {
-			"types": "./dist/storage/index.d.ts",
-			"import": "./dist/storage/index.js"
-		},
-		"./url": {
-			"types": "./dist/url/index.d.ts",
-			"import": "./dist/url/index.js"
-		},
 		"./url/react-router": {
 			"types": "./dist/url/react-router.d.ts",
 			"import": "./dist/url/react-router.js"
-		},
-		"./url/next": {
-			"types": "./dist/url/next.d.ts",
-			"import": "./dist/url/next.js"
-		},
-		"./testing": {
-			"types": "./dist/testing/index.d.ts",
-			"import": "./dist/testing/index.js"
 		}
 	},
 	"main": "./dist/index.js",
@@ -81,43 +61,8 @@
 			]
 		},
 		{
-			"path": "dist/storage/index.js",
-			"limit": "2700 B",
-			"ignore": [
-				"@ez-kit/store-core"
-			]
-		},
-		{
-			"path": "dist/url/index.js",
-			"limit": "1250 B",
-			"ignore": [
-				"@ez-kit/store-core"
-			]
-		},
-		{
 			"path": "dist/url/react-router.js",
 			"limit": "7000 B",
-			"ignore": [
-				"@ez-kit/store-core"
-			]
-		},
-		{
-			"path": "dist/url/next.js",
-			"limit": "1375 B",
-			"ignore": [
-				"@ez-kit/store-core"
-			]
-		},
-		{
-			"path": "dist/testing/index.js",
-			"limit": "1075 B",
-			"ignore": [
-				"@ez-kit/store-core"
-			]
-		},
-		{
-			"path": "dist/internals.js",
-			"limit": "11650 B",
 			"ignore": [
 				"@ez-kit/store-core"
 			]
@@ -126,21 +71,15 @@
 	"devDependencies": {
 		"@types/react": "^19.3.0",
 		"@types/react-dom": "^19.3.0",
-		"next": "16.4.4",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
-		"react-router": "^8.5.1",
-		"zod": "^4.6.7"
+		"react-router": "^8.5.1"
 	},
 	"peerDependencies": {
-		"next": ">=14.0.0",
 		"react": ">=18.0.0",
 		"react-router": ">=6.0.0"
 	},
 	"peerDependenciesMeta": {
-		"next": {
-			"optional": true
-		},
 		"react-router": {
 			"optional": true
 		}

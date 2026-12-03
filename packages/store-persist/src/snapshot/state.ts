@@ -1,6 +1,24 @@
-import { cloneDefault, systemWrites } from '../binding'
-
 import type { PathWrite, StorePort } from '@ez-kit/store-core'
+
+export const systemWrites = new WeakMap<object, readonly PathWrite[]>()
+
+export function cloneDefault(value: unknown, seen = new WeakMap<object, object>()): unknown {
+	if (value === null || typeof value !== 'object') return value
+	const previous = seen.get(value)
+	if (previous) return previous
+	const prototype = Object.getPrototypeOf(value) as object | null
+	const copy: object =
+		value instanceof Date ? new Date(value.getTime()) : Array.isArray(value) ? [] : (Object.create(prototype) as object)
+	Object.setPrototypeOf(copy, prototype)
+	seen.set(value, copy)
+	for (const key of Reflect.ownKeys(value)) {
+		const descriptor = Object.getOwnPropertyDescriptor(value, key)
+		if (!descriptor) continue
+		if ('value' in descriptor) descriptor.value = cloneDefault(descriptor.value, seen)
+		Object.defineProperty(copy, key, descriptor)
+	}
+	return copy
+}
 
 const unsafeKeys = new Set(['__proto__', 'prototype', 'constructor'])
 

@@ -12,14 +12,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { SourceMutationCancelledError } from '../source-errors'
 
-import { reactRouterAdapter } from './react-router'
 import { acknowledgeNavigation } from './react-router-navigation'
+import { useRouterQueryPort } from './use-router-query-port'
 
-import type { SyncReadSourcePort } from '../types'
+import type { QueryPort } from './adapter'
 import type { ObservableRouter } from './react-router-navigation'
 import type { ReactNode } from 'react'
 
-const context = { fields: [], diff: { set: ['q'], removed: [] }, meta: {} }
 const states = [
 	{ label: 'string', state: 'return-to-list' },
 	{ label: 'array', state: ['selected', 42] },
@@ -37,42 +36,42 @@ describe('React Router application state and navigation identity', () => {
 		function Wrapper({ children }: { children: ReactNode }) {
 			return <MemoryRouter initialEntries={[{ pathname: '/page', search: '?q=old', state }]}>{children}</MemoryRouter>
 		}
-		const view = renderHook(() => ({ adapter: reactRouterAdapter.usePort(), location: useLocation() }), {
+		const view = renderHook(() => ({ adapter: useRouterQueryPort(), location: useLocation() }), {
 			wrapper: Wrapper,
 		})
 		const notify = vi.fn()
-		const unsubscribe = view.result.current.adapter.port.subscribe?.(notify)
+		const unsubscribe = view.result.current.adapter.port.subscribe(notify)
 		act(() => {
-			void view.result.current.adapter.port.set(new Map([['q', 'new']]), context)
+			void view.result.current.adapter.port.set(new Map([['q', 'new']]))
 		})
 		expect(view.result.current.location.state).toBe(state)
 		expect(view.result.current.location.search).toBe('?q=new')
 		expect(notify).not.toHaveBeenCalled()
-		unsubscribe?.()
+		unsubscribe()
 		view.unmount()
 	})
 
 	it.each(states)('preserves $label state in BrowserRouter', ({ state }) => {
 		window.history.replaceState({ usr: state, key: 'initial', idx: 0 }, '', '/page?q=old')
-		const view = renderHook(() => ({ adapter: reactRouterAdapter.usePort(), location: useLocation() }), {
+		const view = renderHook(() => ({ adapter: useRouterQueryPort(), location: useLocation() }), {
 			wrapper: ({ children }) => <BrowserRouter>{children}</BrowserRouter>,
 		})
 		const notify = vi.fn()
-		const unsubscribe = view.result.current.adapter.port.subscribe?.(notify)
+		const unsubscribe = view.result.current.adapter.port.subscribe(notify)
 		act(() => {
-			void view.result.current.adapter.port.set(new Map([['q', 'new']]), context)
+			void view.result.current.adapter.port.set(new Map([['q', 'new']]))
 		})
 		expect(view.result.current.location.state).toEqual(state)
 		expect(view.result.current.location.search).toBe('?q=new')
 		expect(notify).not.toHaveBeenCalled()
-		unsubscribe?.()
+		unsubscribe()
 		view.unmount()
 	})
 
 	it.each(states)('preserves exact $label state in data routers', async ({ state }) => {
-		let port: SyncReadSourcePort | undefined
+		let port: QueryPort | undefined
 		function View() {
-			port = reactRouterAdapter.usePort().port
+			port = useRouterQueryPort().port
 			return null
 		}
 		const router = createMemoryRouter([{ path: '/page', element: <View /> }], {
@@ -85,30 +84,30 @@ describe('React Router application state and navigation identity', () => {
 		if (!port) throw new Error('Missing URL port')
 		const active = port
 		const notify = vi.fn()
-		const unsubscribe = active.subscribe?.(notify)
+		const unsubscribe = active.subscribe(notify)
 		let result: Promise<void> = Promise.resolve()
 		await act(async () => {
-			result = Promise.resolve(active.set(new Map([['q', 'new']]), context))
+			result = Promise.resolve(active.set(new Map([['q', 'new']])))
 			await Promise.resolve()
 		})
 		await result
 		expect(router.state.location.state).toBe(state)
 		expect(router.state.location.search).toBe('?q=new')
 		expect(notify).not.toHaveBeenCalled()
-		unsubscribe?.()
+		unsubscribe()
 		view.unmount()
 		router.dispose()
 	})
 
 	it('rejects an external data navigation to the identical pending query instead of acknowledging it', async () => {
-		let port: SyncReadSourcePort | undefined
+		let port: QueryPort | undefined
 		let release!: () => void
 		const gate = new Promise<void>((resolve) => {
 			release = resolve
 		})
 		let reads = 0
 		function View() {
-			port = reactRouterAdapter.usePort().port
+			port = useRouterQueryPort().port
 			return null
 		}
 		const router = createMemoryRouter(
@@ -132,10 +131,10 @@ describe('React Router application state and navigation identity', () => {
 		if (!port) throw new Error('Missing URL port')
 		const active = port
 		const notify = vi.fn()
-		const unsubscribe = active.subscribe?.(notify)
+		const unsubscribe = active.subscribe(notify)
 		let result: Promise<unknown> = Promise.resolve()
 		await act(async () => {
-			result = Promise.resolve(active.set(new Map([['q', 'same']]), context)).then(
+			result = Promise.resolve(active.set(new Map([['q', 'same']]))).then(
 				() => null,
 				(error: unknown) => error,
 			)
@@ -146,17 +145,17 @@ describe('React Router application state and navigation identity', () => {
 		expect(router.state.location.state).toBe('external')
 		expect(notify).toHaveBeenCalledOnce()
 		release()
-		unsubscribe?.()
+		unsubscribe()
 		view.unmount()
 		router.dispose()
 	})
 
 	it('preserves application state through blocker proceed without confusing the new dispatch key', async () => {
 		const state = ['selected', 42]
-		let port: SyncReadSourcePort | undefined
+		let port: QueryPort | undefined
 		let blocker: ReturnType<typeof useBlocker> | undefined
 		function View() {
-			port = reactRouterAdapter.usePort().port
+			port = useRouterQueryPort().port
 			blocker = useBlocker(true)
 			return null
 		}
@@ -170,10 +169,10 @@ describe('React Router application state and navigation identity', () => {
 		if (!port) throw new Error('Missing URL port')
 		const active = port
 		const notify = vi.fn()
-		const unsubscribe = active.subscribe?.(notify)
+		const unsubscribe = active.subscribe(notify)
 		let result: Promise<void> = Promise.resolve()
 		await act(async () => {
-			result = Promise.resolve(active.set(new Map([['q', 'new']]), context))
+			result = Promise.resolve(active.set(new Map([['q', 'new']])))
 			await Promise.resolve()
 		})
 		expect(blocker?.state).toBe('blocked')
@@ -186,20 +185,20 @@ describe('React Router application state and navigation identity', () => {
 		expect(router.state.location.state).toBe(state)
 		expect(router.state.location.search).toBe('?q=new')
 		expect(notify).not.toHaveBeenCalled()
-		unsubscribe?.()
+		unsubscribe()
 		view.unmount()
 		router.dispose()
 	})
 
 	it('rejects delayed real router context publication without claiming a late write was cancelled', async () => {
-		let port: SyncReadSourcePort | undefined
+		let port: QueryPort | undefined
 		let delayed = false
 		let release!: () => void
 		const gate = new Promise<void>((resolve) => {
 			release = resolve
 		})
 		function View() {
-			port = reactRouterAdapter.usePort().port
+			port = useRouterQueryPort().port
 			return null
 		}
 		const state = 'return-to-list'
@@ -216,7 +215,7 @@ describe('React Router application state and navigation identity', () => {
 		delayed = true
 		let result: Promise<unknown> = Promise.resolve()
 		await act(async () => {
-			result = Promise.resolve(active.set(new Map([['q', 'new']]), context)).then(
+			result = Promise.resolve(active.set(new Map([['q', 'new']]))).then(
 				() => null,
 				(error: unknown) => error,
 			)

@@ -3,23 +3,17 @@ import { startTransition, Suspense } from 'react'
 import { createMemoryRouter, redirect, RouterProvider, useBlocker, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { addressBinding, captureDefaults, createBinding } from '../binding'
-import { paramNumber, paramString } from '../codecs'
-import { createPersistEngine } from '../engine'
-import { objectPort, observable } from '../test-kit'
-
-import { reactRouterAdapter } from './react-router'
 import { observableRouter } from './react-router-navigation'
+import { useRouterQueryPort } from './use-router-query-port'
 
-import type { SyncReadSourcePort } from '../types'
+import type { QueryPort } from './adapter'
 import type { LoaderFunction } from 'react-router'
 
-const context = { fields: [], diff: { set: ['q'], removed: [] }, meta: {} }
 async function harness(block = true, loader?: LoaderFunction) {
-	let port: SyncReadSourcePort | undefined
+	let port: QueryPort | undefined
 	let blocker: ReturnType<typeof useBlocker> | undefined
 	function View() {
-		port = reactRouterAdapter.usePort().port
+		port = useRouterQueryPort().port
 		blocker = useBlocker(block)
 		return null
 	}
@@ -54,7 +48,7 @@ describe('data-router mutation acknowledgement', () => {
 		let result: Promise<void> = Promise.resolve()
 		let settled = false
 		await act(async () => {
-			result = Promise.resolve(app.port.set(new Map([['q', 'cancelled']]), context))
+			result = Promise.resolve(app.port.set(new Map([['q', 'cancelled']])))
 			void result.then(
 				() => {
 					settled = true
@@ -82,7 +76,7 @@ describe('data-router mutation acknowledgement', () => {
 		let result: Promise<void> = Promise.resolve()
 		let settled = false
 		await act(async () => {
-			result = Promise.resolve(app.port.set(new Map([['q', 'accepted']]), context))
+			result = Promise.resolve(app.port.set(new Map([['q', 'accepted']])))
 			void result.then(
 				() => {
 					settled = true
@@ -111,7 +105,7 @@ describe('data-router mutation acknowledgement', () => {
 		})
 		let result: Promise<void> = Promise.resolve()
 		await act(async () => {
-			result = Promise.resolve(app.port.set(new Map([['q', 'redirect']]), context))
+			result = Promise.resolve(app.port.set(new Map([['q', 'redirect']])))
 			void result.catch(() => undefined)
 			await Promise.resolve()
 		})
@@ -131,7 +125,7 @@ describe('data-router mutation acknowledgement', () => {
 		let result: Promise<void> = Promise.resolve()
 		let settled = false
 		await act(async () => {
-			result = Promise.resolve(app.port.set(new Map([['q', 'loading']]), context))
+			result = Promise.resolve(app.port.set(new Map([['q', 'loading']])))
 			void result.then(
 				() => {
 					settled = true
@@ -154,14 +148,14 @@ describe('data-router mutation acknowledgement', () => {
 	})
 
 	it('does not acknowledge or reconcile a redirected location while its React screen is suspended', async () => {
-		let port: SyncReadSourcePort | undefined
+		let port: QueryPort | undefined
 		let release: (() => void) | undefined
 		let ready = false
 		const gate = new Promise<void>((resolve) => {
 			release = resolve
 		})
 		function View() {
-			port = reactRouterAdapter.usePort().port
+			port = useRouterQueryPort().port
 			if (useLocation().pathname === '/other' && !ready) {
 				// eslint-disable-next-line @typescript-eslint/only-throw-error -- React Suspense probe.
 				throw gate
@@ -193,7 +187,7 @@ describe('data-router mutation acknowledgement', () => {
 		let settled = false
 		await act(async () => {
 			startTransition(() => {
-				result = Promise.resolve(active.set(new Map([['q', 'redirect']]), context))
+				result = Promise.resolve(active.set(new Map([['q', 'redirect']])))
 				void result.then(
 					() => {
 						settled = true
@@ -222,72 +216,8 @@ describe('data-router mutation acknowledgement', () => {
 		const app = await harness(false)
 		const boom = new Error('navigation transport failed')
 		vi.spyOn(app.router, 'navigate').mockRejectedValueOnce(boom)
-		await expect(app.port.set(new Map([['q', 'failed']]), context)).rejects.toBe(boom)
+		await expect(app.port.set(new Map([['q', 'failed']]))).rejects.toBe(boom)
 		expect(app.port.get().get('q')).toBe('initial')
-		app.close()
-	})
-
-	it('rejects the flush fence, restores authoritative store state and never retries a cancelled query on another edit', async () => {
-		const app = await harness()
-		const store = observable({ q: 'initial', page: 1 })
-		const binding = createBinding(
-			store,
-			objectPort,
-			[
-				{ path: ['q'], parser: paramString() },
-				{ path: ['page'], parser: paramNumber() },
-			],
-			{},
-		)
-		captureDefaults(binding)
-		addressBinding(binding, { path: ['page'], name: 'filters', id: 'one' })
-		const engine = createPersistEngine(app.port, { ssrSafe: true })
-		engine.seed(binding)
-		const disconnect = engine.connect(binding)
-		const unsubscribe = app.port.subscribe?.(() => {
-			engine.pullSource()
-		})
-		let flushed: Promise<void> = Promise.resolve()
-		let settled = false
-		await act(async () => {
-			store.q = 'cancelled'
-			flushed = engine.flush(binding)
-			void flushed.then(
-				() => {
-					settled = true
-				},
-				() => {
-					settled = true
-				},
-			)
-			await Promise.resolve()
-		})
-		expect(app.blocked()).toBe('blocked')
-		expect(settled).toBe(false)
-		await act(async () => {
-			app.reset()
-			await Promise.resolve()
-		})
-		await expect(flushed).rejects.toThrow('cancelled or redirected')
-		expect(store.q).toBe('initial')
-		expect(binding.status.dirty).toBe(false)
-		await act(async () => {
-			store.page = 2
-			flushed = engine.flush(binding)
-			void flushed.catch(() => undefined)
-			await Promise.resolve()
-		})
-		expect(app.blocked()).toBe('blocked')
-		await act(async () => {
-			app.proceed()
-			await Promise.resolve()
-		})
-		await flushed
-		expect(app.router.state.location.search).toBe('?q=initial&page=2')
-		expect(store.q).toBe('initial')
-		unsubscribe?.()
-		disconnect()
-		engine.dispose()
 		app.close()
 	})
 

@@ -3,12 +3,11 @@ import { matchPath } from 'react-router'
 
 import { resolveParser } from '../codecs/auto'
 import { SourceMutationCancelledError } from '../source-errors'
-import { UrlHistory } from '../url/adapter'
 
 import { copyState, equalValue } from './state'
 
 import type { PersistBinding, RouteSnapshotStorage } from './storage'
-import type { FieldDescriptor, SyncReadSourcePort } from '../types'
+import type { QueryPort } from '../url/adapter'
 
 type QueryConnection = {
 	keys: readonly string[]
@@ -21,7 +20,7 @@ type QueryConnection = {
 }
 
 export function createRouterQueryBridge(
-	port: SyncReadSourcePort,
+	port: QueryPort,
 	getPathname: () => string,
 	readQuery: () => ReadonlyMap<string, string>,
 	canWrite: () => boolean,
@@ -87,12 +86,12 @@ export function createRouterQueryBridge(
 		port,
 		readQuery,
 		subscribe() {
-			const external = port.subscribe?.(onNavigation)
+			const external = port.subscribe(onNavigation)
 			const own = subscribeOwn(() => {
 				for (const entry of entries) if (entry.close) entry.signature = signature(entry)
 			})
 			return () => {
-				external?.()
+				external()
 				own()
 			}
 		},
@@ -143,12 +142,10 @@ export function createSearchParamsStorage({
 				throw new Error('Mount ReactRouterPersistProvider inside your React Router and above the store Provider')
 			const { port, readQuery } = router
 			const keys = Object.keys(initial)
-			const fields: (FieldDescriptor & { key: string })[] = keys.map((key) => ({
-				path: [key],
+			const fields = keys.map((key) => ({
 				key,
 				parser: resolveParser(initial[key], key),
 			}))
-			const meta = { history: history === 'push' ? UrlHistory.Push : UrlHistory.Replace }
 			let notify: (() => void) | undefined
 			return router.register(
 				keys,
@@ -172,27 +169,19 @@ export function createSearchParamsStorage({
 						write({ state }) {
 							assertActive()
 							const previous = port.get()
-							const desired = new Map<string, string>()
-							const removed: string[] = []
+							const patch = new Map<string, string | null>()
 							for (const { key, parser } of fields) {
 								const value = state[key]
-								const encoded = equalValue(value, initial[key])
-									? null
-									: parser.stringify
-										? parser.stringify(value)
-										: String(value)
-								if (encoded === null) {
-									if (previous.has(key)) removed.push(key)
-								} else if (previous.get(key) !== encoded) desired.set(key, encoded)
+								const encoded = equalValue(value, initial[key]) ? null : parser.stringify(value)
+								if (previous.get(key) !== (encoded ?? undefined)) patch.set(key, encoded)
 							}
-							if (desired.size || removed.length)
-								return port.set(desired, { fields, diff: { set: [...desired.keys()], removed }, meta })
+							if (patch.size) return port.set(patch, history)
 						},
 						remove() {
 							assertActive()
 							const existing = port.get()
-							const removed = keys.filter((key) => existing.has(key))
-							if (removed.length) return port.set(new Map(), { fields, diff: { set: [], removed }, meta })
+							const patch = new Map(keys.filter((key) => existing.has(key)).map((key) => [key, null]))
+							if (patch.size) return port.set(patch, history)
 						},
 						subscribe(listener) {
 							notify = listener

@@ -48,9 +48,7 @@ const IS_SERVER = typeof window === 'undefined'
  * built with.
  *
  * Lives here rather than in each binding package because the sequencing is the contract: `setup`
- * runs in an effect (never during render), in attachment order, cleanups mirrored. Two copies of
- * that would drift, and the order is what `pipe(store, withHistory(), withPersist())` relies on to
- * have history already listening when persist pushes its hydrated value in.
+ * runs in an effect (never during render), in attachment order, with cleanup in reverse order.
  */
 export function useCapabilities(store: object, services: ServiceRegistry, id: StoreId): void {
 	for (const plugin of capabilitiesOf(store)) plugin.seedRender?.(store, { services, id, isServer: IS_SERVER })

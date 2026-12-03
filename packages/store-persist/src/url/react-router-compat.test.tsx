@@ -10,20 +10,16 @@ vi.mock('react-router', async (importOriginal) => {
 	Reflect.deleteProperty(older, 'UNSAFE_DataRouterContext')
 	return older
 })
-const { reactRouterAdapter } = await import('./react-router')
+const { useRouterQueryPort } = await import('./use-router-query-port')
 
 describe('optional data-router integration capabilities', () => {
 	it('keeps basic routers usable when the older peer lacks the optional data-router export', async () => {
-		const view = renderHook(() => reactRouterAdapter.usePort(), {
+		const view = renderHook(() => useRouterQueryPort(), {
 			wrapper: ({ children }) => <MemoryRouter initialEntries={['/?q=initial']}>{children}</MemoryRouter>,
 		})
-		expect(view.result.current.port.getRenderSnapshot?.().get('q')).toBe('initial')
+		expect(view.result.current.port.get().get('q')).toBe('initial')
 		await act(async () => {
-			await view.result.current.port.set(new Map([['q', 'next']]), {
-				fields: [],
-				diff: { set: ['q'], removed: [] },
-				meta: {},
-			})
+			await view.result.current.port.set(new Map([['q', 'next']]))
 		})
 		expect(view.result.current.port.get().get('q')).toBe('next')
 		view.unmount()
@@ -31,7 +27,7 @@ describe('optional data-router integration capabilities', () => {
 
 	it('diagnoses a data router whose exported observation context is missing', () => {
 		function View() {
-			reactRouterAdapter.usePort()
+			useRouterQueryPort()
 			return null
 		}
 		function Boundary() {

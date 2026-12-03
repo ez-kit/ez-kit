@@ -2,16 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { resolveParser } from './auto'
 
-import {
-	paramArray,
-	paramBigInt,
-	paramBoolean,
-	paramDate,
-	paramEnum,
-	paramJson,
-	paramNumber,
-	paramString,
-} from './index'
+import { paramArray, paramBigInt, paramBoolean, paramDate, paramNumber, paramString } from './index'
 
 import type { AnyCodec } from './codec'
 
@@ -73,19 +64,6 @@ describe('@ez-kit/store-persist param parsers', () => {
 		})
 	})
 
-	describe('paramEnum', () => {
-		it('round-trips allowed values', () => {
-			const parser = paramEnum(['asc', 'desc'] as const)
-			expect(parser.stringify('asc')).toBe('asc')
-			expect(parser.parse('desc')).toBe('desc')
-		})
-
-		it('throws on values outside the set', () => {
-			const parser = paramEnum(['asc', 'desc'] as const)
-			expect(() => parser.parse('sideways')).toThrow()
-		})
-	})
-
 	describe('paramArray', () => {
 		it('round-trips arrays and omits empty', () => {
 			const parser = paramArray(paramString())
@@ -105,22 +83,6 @@ describe('@ez-kit/store-persist param parsers', () => {
 		it('round-trips numbers via a nested parser', () => {
 			const parser = paramArray(paramNumber())
 			expect(parser.parse('1,2,3')).toEqual([1, 2, 3])
-		})
-	})
-
-	describe('paramJson', () => {
-		it('round-trips objects', () => {
-			const parser = paramJson<{ a: number; b: string }>()
-			const value = { a: 1, b: 'x' }
-			const raw = parser.stringify(value)
-			expect(raw).not.toBeNull()
-			expect(parser.parse(raw ?? '')).toEqual(value)
-		})
-
-		it('equals is key-order-insensitive', () => {
-			const parser = paramJson<Record<string, number>>()
-			expect(parser.equals?.({ b: 2, a: 1 }, { a: 1, b: 2 })).toBe(true)
-			expect(parser.equals?.({ a: 1 }, { a: 2 })).toBe(false)
 		})
 	})
 
@@ -178,9 +140,7 @@ describe('@ez-kit/store-persist param parsers', () => {
 				{ parser: paramString(), value: 'hello' },
 				{ parser: paramNumber(), value: 42 },
 				{ parser: paramBoolean(), value: true },
-				{ parser: paramEnum(['asc', 'desc'] as const), value: 'asc' },
 				{ parser: paramArray(paramNumber()), value: [1, 2, 3] },
-				{ parser: paramJson<{ a: number }>(), value: { a: 1 } },
 				{ parser: paramBigInt(), value: 7n },
 			]
 

@@ -9,23 +9,23 @@ import { describe, expect, it } from 'vitest'
 
 const packagesRoot = fileURLToPath(new URL('../../../packages/', import.meta.url))
 const consumerSource = `
-import { SourceMutationCancelledError as ZuCancelled, paramJson as zuJson } from '@ez-kit/zu-store/persist'
-import { SourceMutationCancelledError as VaCancelled, paramJson as vaJson } from '@ez-kit/va-store/persist'
-import { localStorageField, persistLocalStorage } from '@ez-kit/zu-store/persist/storage'
-import { urlField, createUrlPort } from '@ez-kit/va-store/persist/url'
-export type { SyncReadSourcePort, SyncSourcePort } from '@ez-kit/va-store/persist'
-export type { FieldValueOptions, ValidatedAccessorFieldOptions, ValidatedValueOptions, PersistFieldDecorator, RestoreCallOptions, PersistWriteOptions } from '@ez-kit/zu-store/persist'
-export type { FieldValueOptions as VaValues, ValidatedAccessorFieldOptions as VaAccessor, ValidatedValueOptions as VaValidated, PersistFieldDecorator as VaDecorator, RestoreCallOptions as VaRestoreCallOptions, PersistWriteOptions as VaPersistWriteOptions } from '@ez-kit/va-store/persist'
-export type { FieldValueOptions as StorageValues, ValidatedAccessorFieldOptions as StorageAccessor, ValidatedValueOptions as StorageValidated, PersistFieldDecorator as StorageDecorator } from '@ez-kit/zu-store/persist/storage'
-export type { FieldValueOptions as UrlValues, ValidatedAccessorFieldOptions as UrlAccessor, ValidatedValueOptions as UrlValidated, PersistFieldDecorator as UrlDecorator } from '@ez-kit/va-store/persist/url'
-export const zuCancelled = new ZuCancelled()
-export const vaCancelled = new VaCancelled()
-const schema = { validate: (value: unknown) => ({ width: Number(value) }) }
-export const browser = localStorageField({ source: 'browser', parser: zuJson<unknown>(), schema })
-export const linked = urlField({ source: 'router', parser: vaJson<unknown>(), schema })
-export const decorate = persistLocalStorage({ source: 'browser', parser: zuJson<unknown>(), schema })
-export const syncUrl = createUrlPort({ read: () => new URLSearchParams(), commit: () => undefined })
-export const asyncUrl = createUrlPort({ read: () => new URLSearchParams(), readRender: () => new URLSearchParams(), commit: async () => undefined })
+import { createJSONStorage, localStorageAdapter } from '@ez-kit/zu-store/persist'
+import { sessionStorageAdapter } from '@ez-kit/va-store/persist'
+import { createSearchParamsStorage as createZuUrl } from '@ez-kit/zu-store/persist/url/react-router'
+import { createSearchParamsStorage as createVaUrl } from '@ez-kit/va-store/persist/url/react-router'
+import type { PersistBinding } from '@ez-kit/va-store/persist'
+
+export function createPreferencesStorage() {
+  return createJSONStorage<{ width: number }>(localStorageAdapter())
+}
+export const session = sessionStorageAdapter()
+export const zuUrl = createZuUrl()
+export const vaUrl = createVaUrl({ history: 'push' })
+export const custom: PersistBinding<{ width: number }> = {
+  read: () => ({ state: { width: 320 } }),
+  write: () => undefined,
+  remove: () => undefined,
+}
 `
 
 function diagnostics(program: ts.Program, emitted: ts.EmitResult): string {
@@ -37,7 +37,7 @@ function diagnostics(program: ts.Program, emitted: ts.EmitResult): string {
 }
 
 describe('portable public helper declarations', () => {
-	it('emits and consumes inferred helper/decorator declarations using only public binding entries', () => {
+	it('emits and consumes inferred storage declarations using only public binding entries', () => {
 		const directory = mkdtempSync(join(tmpdir(), 'ezkit-public-declarations-'))
 		try {
 			const modules = join(directory, 'node_modules', '@ez-kit')
@@ -69,7 +69,12 @@ describe('portable public helper declarations', () => {
 			const consumer = join(directory, 'consumer.ts')
 			writeFileSync(
 				consumer,
-				`import { browser, linked, decorate, zuCancelled, vaCancelled } from './library'\nexport const width: number = browser.schema.validate(1).width\nexport const queryWidth: number = linked.schema.validate(1).width\nexport const decorator = decorate\nexport const cancelledZu: Error = zuCancelled\nexport const cancelledVa: Error = vaCancelled\n`,
+				`import { createPreferencesStorage, session, zuUrl, vaUrl, custom } from './library'
+export const preferences = createPreferencesStorage().bind('prefs')
+export const sessionRead = session.getItem('prefs')
+export const routeKinds = [zuUrl.kind, vaUrl.kind]
+export const customRead = custom.read()
+`,
 			)
 			const downstream = ts.createProgram([consumer], { ...options, outDir: join(directory, 'downstream') })
 			expect(diagnostics(downstream, downstream.emit())).toBe('')

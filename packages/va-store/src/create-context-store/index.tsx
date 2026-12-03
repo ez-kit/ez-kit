@@ -116,7 +116,7 @@ function applyControlledEntries<TState extends object>(
 
 /**
  * Capability-aware base store factory. Creates the Valtio proxy once per Provider via `useRef`. Any
- * capability the factory attached to it via `attachCapability` (e.g. `withPersist`) has its
+ * capability the factory attached to it via `attachCapability` (e.g. snapshot persistence) has its
  * `setup(proxy, ctx)` run once on mount, in attachment order, with the returned `PluginCleanup` run
  * on unmount in reverse order. `ctx.services` resolves app-level services published by an ancestor
  * `ServicesProvider`/`StoreProvider`. `createContextStore` is this factory with no capabilities.

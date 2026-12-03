@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { resolveParser } from './auto'
 import { paramArray } from './param-array'
 import { paramDate } from './param-date'
-import { paramJson } from './param-json'
 import { paramString } from './param-string'
 
 import type { Codec } from './codec'
@@ -122,10 +121,7 @@ describe('array codec round-trip and equality contracts', () => {
 		expect(inferred.equals?.([new Date(0)], [new Date(0)])).toBe(true)
 	})
 
-	it('preserves custom item equality and stable serialization for opaque object values', () => {
-		const json = paramArray(paramJson<Record<string, number>>())
-		expect(json.equals?.([{ a: 1, b: 2 }], [{ b: 2, a: 1 }])).toBe(true)
-		expect(json.equals?.([{ a: 1 }], [{ a: 2 }])).toBe(false)
+	it('uses stable item serialization for opaque object values', () => {
 		const opaque: Codec<{ id: number }> = {
 			parse: (raw) => ({ id: Number(raw) }),
 			stringify: (value) => String(value.id),

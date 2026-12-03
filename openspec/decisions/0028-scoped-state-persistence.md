@@ -1,8 +1,8 @@
 # 0028. Scoped state persistence and operation ownership
 
-- Status: Accepted
+- Status: Superseded by [ADR 0033](./0033-snapshot-persistence.md)
 - Recorded: 2026-11-13
-- Related: [0017](./0017-release-from-develop.md), [change design](../changes/scoped-state-persistence/design.md)
+- Related: [0017](./0017-release-from-develop.md), [release exception](./0029-scoped-persistence-minor-exception.md)
 
 ## Decision
 

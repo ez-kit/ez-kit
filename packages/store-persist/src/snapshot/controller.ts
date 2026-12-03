@@ -1,8 +1,7 @@
 import { isPromiseLike } from '../async-value'
-import { cloneDefault, systemWrites } from '../binding'
-import { FutureVersionError, validateSchema } from '../record'
+import { FutureVersionError, validateVersion } from '../record'
 
-import { applySnapshot, copyState, dataEntries, equalValue } from './state'
+import { applySnapshot, cloneDefault, copyState, dataEntries, equalValue, systemWrites } from './state'
 import { isRouteSnapshotStorage } from './storage'
 
 import type { PersistBinding, RouteSnapshotStorage, SnapshotStorage, StoredSnapshot } from './storage'
@@ -58,7 +57,7 @@ export function createSnapshotController<Store extends object, State extends obj
 	const authoritative = isRouteSnapshotStorage(options.storage)
 	const version = options.version ?? 0
 	if (authoritative && version !== 0) throw new Error('URL persistence does not store a schema version')
-	validateSchema({ version })
+	validateVersion(version)
 	const origin = Symbol(label)
 	const listeners = new Set<(status: Readonly<PersistStatus>, previous: Readonly<PersistStatus>) => void>()
 	const defaults = copyState(input)
@@ -289,7 +288,7 @@ export function createSnapshotController<Store extends object, State extends obj
 			if (!current()) return { status: 'idle' } satisfies RestoreResult
 			if (snapshot === null) return finish(null, false, true)
 			const storedVersion = snapshot.version ?? 0
-			validateSchema({ version: storedVersion })
+			validateVersion(storedVersion)
 			if (storedVersion > version) throw new FutureVersionError([label])
 			if (storedVersion === version) return finish(snapshot.state, false)
 			if (!options.migrate) throw new Error('Missing persistence migration')

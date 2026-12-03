@@ -17,6 +17,5 @@ configuration order.
 
 A one-source store can put its persistence options in its initializer. URL adapters retain readable
 query parameters and publish navigation to the binding. URL absence restores field defaults
-while the route is active. Field-based configurations remain available through withPersist and
-persistFields during migration. Transfers use explicitly selected legacy records with known ownership.
-The earlier minor exception does not apply to this API change.
+while the route is active. The field-based persistence engine and its public entry points are removed.
+This release ships as a breaking minor under the exception in ADR 0029.
