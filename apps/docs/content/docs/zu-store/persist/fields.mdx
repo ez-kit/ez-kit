@@ -9,10 +9,17 @@ const options = {
 	storage: createJSONStorage(localStorageAdapter()),
 	partialize: (state: Preferences) => ({
 		theme: state.theme,
-		layout: state.layout,
 	}),
 }
 ```
+
+<LivePreview
+	path='zu-store/persist-fields'
+	title='Keep the theme and start with an empty draft'
+/>
+
+Toggle the theme, type a draft and click **Save and reopen**. The store is recreated.
+The theme comes back from localStorage and the draft starts empty.
 
 Pass these options to `persist` with the store initializer or proxy. With no
 `partialize`, persist passes the snapshot of the whole data state to the adapter.

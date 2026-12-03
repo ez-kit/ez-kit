@@ -4,7 +4,7 @@ description: Type a store and its persisted projection.
 ---
 
 ```ts
-type Preferences = { theme: 'light' | 'dark'; drawerOpen: boolean }
+type Preferences = { theme: 'light' | 'dark'; draft: string }
 
 const options = {
 	name: 'preferences',
@@ -12,10 +12,13 @@ const options = {
 	partialize: (state: Preferences) => ({ theme: state.theme }),
 }
 
-const preferences = createStore<Preferences>()(
-	persist((): Preferences => ({ theme: 'light', drawerOpen: false }), options),
-)
+const preferences = createStore<Preferences>()(persist((): Preferences => ({ theme: 'light', draft: '' }), options))
 ```
 
 A custom adapter can specify its snapshot type through `PersistBinding<T>`. Saved data is
 external input. Use `validate` when restoring a schema with constraints.
+
+<LivePreview
+	path='zu-store/persist-fields'
+	title='Try a typed store that saves a single field'
+/>

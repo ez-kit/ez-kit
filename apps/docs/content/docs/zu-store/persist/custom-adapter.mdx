@@ -1,6 +1,6 @@
 ---
 title: Custom adapter
-description: Teach the engine a new substrate by writing a SourcePort — get / set / subscribe over Keyed. Two shapes, ambient and render-scoped.
+description: Store snapshots in a custom adapter and observe reads, writes and outside changes.
 ---
 
 ## Implement a snapshot adapter
@@ -22,6 +22,15 @@ const storage: PersistBinding<Preferences> = {
 Pass this adapter as `storage` in `persist`. The API methods exchange a
 `{ state, version }` envelope. Use `createJSONStorage` when the API exchanges
 strings and keep the same optional change subscription.
+
+<LivePreview
+	path='zu-store/persist-custom-adapter'
+	title='Sync with an in-memory object'
+/>
+
+Increase the width to see a `write` in the log. **Change storage directly** updates the
+stored object and notifies the store, which calls `read` again. **Reset snapshot** calls
+`remove`. The demo object and operation log live in memory for the lifetime of the example.
 
 ## Acknowledge and report errors
 

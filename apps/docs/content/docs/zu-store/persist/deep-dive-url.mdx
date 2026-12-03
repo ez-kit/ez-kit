@@ -36,4 +36,12 @@ The React Router integration preserves the pathname, hash and location state whe
 the query. Direct navigations, links and Back/Forward refresh the store. A navigation opened
 by persist receives its own acknowledgement and does not echo as another write.
 
+<LivePreview
+	path='zu-store/persist-url'
+	title='Open shared filters and go back'
+/>
+
+Open the shared filters link, then click **Back in demo**. The store reads the filters
+from each location as you navigate.
+
 See the [complete React Router example](./quick-start-url.mdx).

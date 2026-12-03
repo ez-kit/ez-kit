@@ -7,21 +7,31 @@ description: Configure restore, write acknowledgement and external updates.
 
 ```ts
 const options = {
-	name: 'layout',
 	storage,
 	restore: { timeoutMs: 2000 },
 	write: { throttleMs: 100 },
 }
 ```
 
-The initial restore starts automatically for a mounted store. A `null` timeout waits
-without a deadline. User edits during a pending read take precedence for the fields they
-change. A failed or timed-out read keeps the current state and blocks writes until restore
-succeeds or an explicit reset removes the stored snapshot.
+The first restore starts automatically when the store connects. `restore.timeoutMs`
+sets how long an asynchronous read can take. With no setting or with `null`, it waits
+without a deadline. Set `write.throttleMs` separately to delay and combine writes.
 
-Read the state with `useSnapshot(persistStatus(store)).restore`. Use `persistControls(store).flush()` to wait for
-acknowledgement before closing a screen, or `restore()` to retry a read.
-See [the operations demo](./operations.mdx).
+A failed or timed-out read keeps the current state and blocks writes until restore
+succeeds or an explicit reset removes the stored snapshot. A response that arrives
+after the timeout is ignored. Edits made during the read are preserved.
+
+Read the restore status with `useSnapshot(persistStatus(store)).restore`. To override the timeout for
+one retry, call `persistControls(store).restore({ timeoutMs: 5000 })`. Call
+`persistControls(store).flush()` to wait for a write acknowledgement.
+
+<LivePreview
+	path='va-store/persist-operations'
+	title='Run a slow read, inspect its status and retry'
+/>
+
+Click **Run slow restore** to see a read pass its deadline. Click **Retry restore** to
+run a normal read. See [save, reset and retry](./operations.mdx) for the other controls.
 
 ## External updates
 
