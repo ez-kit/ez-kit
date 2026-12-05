@@ -140,52 +140,21 @@ of `[]`.
 
 ### Persist
 
-Mirror a Valtio store into an external substrate — the URL, `localStorage`/`sessionStorage`, IndexedDB, or your own — and back, in both directions. The proxy stays the **synchronous** source of truth; the substrate is a throttled, rehydratable projection of it.
+Mirror a Valtio store into an external substrate — the URL, `localStorage`/`sessionStorage`, or your own — and back, in both directions. The proxy stays the **synchronous** source of truth; the substrate is a throttled, rehydratable projection of it.
 
-One source-agnostic engine drives every substrate. Its only interchange language is `Keyed = Map<string, string>`; a **source adapter** teaches the engine how to read and write one substrate through a tiny port (`get` / `set` / optional `subscribe`). Codecs, key naming, throttling, loop-breaking, and hydration are shared, so a single field can sync to two substrates at once and async sources (IndexedDB) never stall the synchronous URL.
+Snapshot persistence takes an explicit storage source. Import the middleware and adapters from
+`@ez-kit/va-store/persist`.
 
-```tsx
-import { createContextStore } from '@ez-kit/va-store'
-import { PersistProvider, withPersist } from '@ez-kit/va-store/persist'
-import { persistUrl } from '@ez-kit/va-store/persist/url'
-import { reactRouterAdapter } from '@ez-kit/va-store/persist/url/react-router'
-import { persistLocalStorage, localStorageAdapter } from '@ez-kit/va-store/persist/storage'
-import { proxy } from 'valtio'
-
-// Decorate the fields to sync. Primitives need no parser — it's auto-resolved.
-class Filters {
-	@persistUrl() q = '' // → ?q=…
-	@persistLocalStorage() density = 'comfortable' // → localStorage
+```ts
+const options = {
+	name: 'preferences',
+	storage: createJSONStorage(localStorageAdapter()),
 }
 
-// Persistence is a capability attached to the proxy in the factory. Request-scoped, SSR-correct.
-// `withPersist` with no `fields` discovers the decorators.
-const filtersStore = createContextStore(() => pipe(proxy(new Filters()), withPersist()))
-
-function Page() {
-	return (
-		<PersistProvider adapters={[reactRouterAdapter, localStorageAdapter()]}>
-			<filtersStore.Provider>
-				<Filters />
-			</filtersStore.Provider>
-		</PersistProvider>
-	)
-}
+const store = persist(proxy({ density: 'comfortable' }), options)
 ```
 
-Read with `useSnapshot()`, write through the raw proxy from `useStore()`. Storage adapters are inert on the server; gate on `useHydrated(store)` when the post-hydration fill would cause a flash. Can't use build-time decorators? Pass the accessor builder instead — `pipe(proxy({ q: '' }), withPersist({ fields: (field) => [field((s) => s.q, urlField())] }))` — and the builder's selectors are typed against the proxy `pipe` feeds the enhancer.
+For React Router, mount one `ReactRouterPersistProvider` inside the router and set `storage: createSearchParamsStorage()` on each URL-persisted store. Adapters with
+`subscribe` can also refresh an existing store when data changes externally.
 
-`withPersist` composes with [`withHistory`](#history) — `pipe(proxy({ … }), withHistory(), withPersist())`, in attachment order — as they're both [capabilities](https://ez-kit-docs.vercel.app/docs/va-store/capabilities) attached to the same proxy.
-
-Subpaths (optional peers, install only what you use):
-
-| Import                                      | Peer              |
-| ------------------------------------------- | ----------------- |
-| `@ez-kit/va-store/persist`                  | — (zero-dep core) |
-| `@ez-kit/va-store/persist/url`              | — (zero-dep core) |
-| `@ez-kit/va-store/persist/storage`          | — (zero-dep core) |
-| `@ez-kit/va-store/persist/url/react-router` | `react-router`    |
-| `@ez-kit/va-store/persist/url/next`         | `next`            |
-| `@ez-kit/va-store/persist/validators/zod`   | `zod`             |
-
-→ [Full docs](https://ez-kit-docs.vercel.app/docs/va-store/persist)
+See the [persist guide](https://ez-kit-docs.vercel.app/docs/va-store/persist) for sources, route integration, restore and reset.

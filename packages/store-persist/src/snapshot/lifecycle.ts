@@ -1,0 +1,159 @@
+import { attachCapability, isManagedStoreConstruction, serializeStoreId } from '@ez-kit/store-core'
+
+import { createSnapshotController } from './controller'
+import { isRouteSnapshotStorage } from './storage'
+
+import type { SnapshotHandle, SnapshotPersistOptions } from './controller'
+import type { PluginContext, StoreId, StorePort } from '@ez-kit/store-core'
+
+export type PersistConfiguration<State extends object, Value extends object> =
+	| SnapshotPersistOptions<State, Value>
+	| readonly [SnapshotPersistOptions<State, Value>, ...SnapshotPersistOptions<State, Value>[]]
+
+export type SnapshotControls = SnapshotHandle & {
+	readonly sources: readonly SnapshotHandle[]
+	flushAll(): Promise<PromiseSettledResult<void>[]>
+	dispose(): void
+}
+
+const controlsByStore = new WeakMap<object, SnapshotControls>()
+
+export function snapshotStorageKey(name: string, id?: StoreId): string {
+	return id ? 'ez-kit:snapshot:' + JSON.stringify([name, serializeStoreId(id)]) : name
+}
+
+export function snapshotControls(store: object): SnapshotControls {
+	const controls = controlsByStore.get(store)
+	if (!controls) throw new Error('This store has no persistence configuration')
+	return controls
+}
+
+export function attachSnapshotPersistence<Store extends object, State extends object, Value extends object>(
+	store: Store,
+	port: StorePort<Store>,
+	input: State,
+	config: PersistConfiguration<State, Value>,
+): SnapshotControls {
+	if (controlsByStore.has(store)) throw new Error('Persistence is already configured for this store')
+	const configurations: readonly SnapshotPersistOptions<State, Value>[] = 'storage' in config ? [config] : config
+	const multipleSources = configurations.length > 1
+	const entries = configurations.map((options, index) => {
+		const label = options.name ?? (isRouteSnapshotStorage(options.storage) ? 'URL' : `storage ${String(index + 1)}`)
+		const controller = createSnapshotController(store, port, options, input, multipleSources, label)
+		return { options, label, controller }
+	})
+	const first = entries[0]
+	if (!first) throw new Error('Persistence requires a storage')
+	const sources = Object.freeze(entries.map(({ controller }) => controller.handle))
+
+	if (multipleSources) {
+		const fields = new Map<string, string>()
+		for (const { controller, label } of entries) {
+			for (const key of Object.keys(controller.initialSlice)) {
+				const previous = fields.get(key)
+				if (previous !== undefined)
+					throw new Error(
+						`Persistence field "${key}" is selected by both "${previous}" and "${label}". Give each storage its own fields in partialize.`,
+					)
+				fields.set(key, label)
+			}
+		}
+	}
+
+	let stop: (() => void) | undefined
+	let stopRoutes: (() => void) | undefined
+	let disposed = false
+	let hasManagedOwner = isManagedStoreConstruction()
+
+	function start(context?: PluginContext) {
+		if (disposed) return undefined
+		const cleanups: (() => void)[] = []
+		try {
+			const starts: (() => void)[] = []
+			const id =
+				context && (context.cached || context.id.path.length > 0 || context.id.id !== 'singleton')
+					? context.id
+					: undefined
+			for (const { options, controller } of entries) {
+				if (isRouteSnapshotStorage(options.storage)) continue
+				const binding = controller.prepare(snapshotStorageKey(options.name ?? '', id))
+				cleanups.push(binding.dispose)
+				starts.push(binding.start)
+			}
+			if (!context?.cached) cleanups.push(startRoutes(context))
+			for (const begin of starts) begin()
+		} catch (error) {
+			for (const cleanup of cleanups.reverse()) cleanup()
+			throw error
+		}
+		const disconnect = () => {
+			if (stop !== disconnect) return
+			stop = undefined
+			for (const cleanup of cleanups.reverse()) cleanup()
+		}
+		stop = disconnect
+		return disconnect
+	}
+
+	function startRoutes(context?: PluginContext): () => void {
+		if (disposed || stopRoutes) return () => undefined
+		const cleanups: (() => void)[] = []
+		try {
+			for (const { options, controller } of entries) {
+				if (!isRouteSnapshotStorage(options.storage)) continue
+				if (!context) throw new Error('URL persistence needs a store Provider under ReactRouterPersistProvider')
+				cleanups.push(
+					options.storage.connect(context.services, controller.initialSlice, (adapter) => {
+						const binding = controller.prepare('', adapter)
+						binding.start()
+						return binding.dispose
+					}),
+				)
+			}
+		} catch (error) {
+			for (const cleanup of cleanups.reverse()) cleanup()
+			throw error
+		}
+		const disconnect = () => {
+			if (stopRoutes !== disconnect) return
+			stopRoutes = undefined
+			for (const cleanup of cleanups.reverse()) cleanup()
+		}
+		stopRoutes = disconnect
+		return disconnect
+	}
+
+	const controls: SnapshotControls = {
+		...first.controller.handle,
+		sources,
+		flushAll() {
+			return Promise.allSettled(sources.map((handle) => handle.flush()))
+		},
+		dispose() {
+			disposed = true
+			stopRoutes?.()
+			stop?.()
+		},
+	}
+	controlsByStore.set(store, controls)
+	attachCapability(store, {
+		name: 'snapshotPersist',
+		setup(_store, context) {
+			hasManagedOwner = true
+			return context.isServer ? undefined : (stop ?? start(context))
+		},
+		observe(_store, context) {
+			return context.isServer ? undefined : startRoutes(context)
+		},
+	})
+	if (!hasManagedOwner)
+		queueMicrotask(() => {
+			if (hasManagedOwner || disposed) return
+			try {
+				start()
+			} catch (error) {
+				for (const { controller } of entries) controller.failConnection(error)
+			}
+		})
+	return controls
+}

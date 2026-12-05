@@ -18,3 +18,8 @@ export function deserializeStoreId(serialized: string): StoreId {
 	const [path, name, id] = JSON.parse(serialized) as [readonly string[], string, string]
 	return { path, name, id }
 }
+
+/** Scope membership is structural, not a string-prefix operation. */
+export function isWithinScope(path: readonly string[], scope: readonly string[]): boolean {
+	return scope.length <= path.length && scope.every((segment, index) => path[index] === segment)
+}

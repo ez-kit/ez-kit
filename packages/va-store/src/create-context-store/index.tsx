@@ -1,4 +1,9 @@
-import { getChangedControlledEntries, pickControlledKeys } from '@ez-kit/store-core'
+import {
+	createManagedStore,
+	getChangedControlledEntries,
+	pickControlledKeys,
+	serializeStoreId,
+} from '@ez-kit/store-core'
 import { useCapabilities, useServices } from '@ez-kit/store-core/react'
 import { createContext, type PropsWithChildren, type ReactElement, useContext, useLayoutEffect, useRef } from 'react'
 import { snapshot, subscribe as subscribeValtio, useSnapshot as useValtioSnapshot, type Snapshot } from 'valtio'
@@ -45,6 +50,7 @@ type ProviderProps<TDefaultValue, TState extends object> = (undefined extends TD
 	: { defaultValue: TDefaultValue }) & {
 	value?: Partial<TState>
 	onValueChange?: (value: Partial<TState>) => void
+	address?: StoreId
 }
 
 type StoreProps<TState extends object> = {
@@ -110,7 +116,7 @@ function applyControlledEntries<TState extends object>(
 
 /**
  * Capability-aware base store factory. Creates the Valtio proxy once per Provider via `useRef`. Any
- * capability the factory attached to it via `attachCapability` (e.g. `withPersist`) has its
+ * capability the factory attached to it via `attachCapability` (e.g. snapshot persistence) has its
  * `setup(proxy, ctx)` run once on mount, in attachment order, with the returned `PluginCleanup` run
  * on unmount in reverse order. `ctx.services` resolves app-level services published by an ancestor
  * `ServicesProvider`/`StoreProvider`. `createContextStore` is this factory with no capabilities.
@@ -128,6 +134,15 @@ export function createContextStore<TState extends object, TDefaultValue = undefi
 	const storeId: StoreId = { path: EMPTY_PATH, name, id: SINGLETON_ID }
 
 	function Provider(props: PropsWithChildren<ProviderProps<TDefaultValue, TState>>): ReactElement {
+		return (
+			<ProviderInner
+				key={serializeStoreId(props.address ?? storeId)}
+				{...props}
+			/>
+		)
+	}
+
+	function ProviderInner(props: PropsWithChildren<ProviderProps<TDefaultValue, TState>>): ReactElement {
 		const { children, defaultValue, value, onValueChange } = props as PropsWithChildren<{
 			defaultValue: TDefaultValue
 			value?: Partial<TState>
@@ -150,7 +165,7 @@ export function createContextStore<TState extends object, TDefaultValue = undefi
 		onValueChangeRef.current = onValueChange
 		valueRef.current = value
 
-		storeRef.current ??= factory({ defaultValue })
+		storeRef.current ??= createManagedStore(() => factory({ defaultValue }))
 		const store = storeRef.current
 
 		if (isNewStore) {
@@ -161,7 +176,7 @@ export function createContextStore<TState extends object, TDefaultValue = undefi
 			}
 		}
 
-		useCapabilities(store, services, storeId)
+		useCapabilities(store, services, props.address ?? storeId)
 
 		useLayoutEffect(() => {
 			const isInitialSync = !hasSyncedInitialRef.current

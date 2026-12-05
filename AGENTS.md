@@ -357,44 +357,27 @@ turbo/
   generators/         # Plop-based package scaffolding (config.ts + templates/)
 ```
 
-### Persistence is one engine behind two ports
+### Snapshot persistence behind two store ports
 
-`@ez-kit/store-persist` holds the whole persist stack — engine, bindings, codecs, URL/storage/IndexedDB
-adapters, provider — and knows nothing about Valtio or Zustand. It reaches a store only through
-`StorePort` (`@ez-kit/store-core`): `getState` / `write(store, writes)` / `subscribe`. The Valtio port
-mutates the proxy in place (node identity is what makes a tracked snapshot re-render precisely); the
-Zustand port rebuilds the touched path with `setPath` and issues **one** `setState` for the whole
-batch, because an in-place mutation would notify nobody and would defeat every `Object.is` selector.
+Applications import `persist` from their binding and declare storage in the store initializer.
+The shared package reaches Zustand and Valtio through `StorePort`. Multiple storages select
+disjoint fields. A keyed snapshot uses the store's structural cache address when present.
+Custom storages implement the public `PersistBinding` interface.
 
-Two consequences worth keeping:
+React Router publishes a shared service. Store observers activate query bindings independently
+of cached store lifetime. Navigation preserves application location state and distinguishes own
+commits from external navigation using generated location keys.
+Rationale: [ADR 0032](openspec/decisions/0032-router-state-and-navigation-identity.md)
+and [ADR 0033](openspec/decisions/0033-snapshot-persistence.md).
 
-- **The port lives on the binding, not on the engine.** One engine per source is mounted app-wide, and
-  the stores connected to it may come from different managers — so a Valtio and a Zustand store can
-  share the URL in one tree.
-- **Consumers never import `@ez-kit/store-persist`.** Each binding package re-exports the consumer
-  surface with its own port pre-bound (`@ez-kit/va-store/persist*`, `@ez-kit/zu-store/persist*`), so
-  there is exactly one import path per app. The only typed wrapper each binding writes itself is
-  `withPersist`, because only it knows how to get from a store handle to its state type.
-- **That does not make the re-exported API internal.** What a binding re-exports is public in effect,
-  so a breaking change to the engine is a breaking change to every binding that re-exports it, and
-  ships as a major in each of them. The four store packages (`store-core`, `store-persist`,
-  `zu-store`, `va-store`) nonetheless **version independently** — they reached 1.0 together and go
-  their own way from there, so a feature in one binding does not bump the other, and an engine fix
-  does not bump a binding it did not change. Do not add a changesets `fixed`/`linked` group for them,
-  and do not read two matching version numbers as a compatibility statement: the binding's own
-  dependency range on `store-core` / `store-persist` is what says which versions pair.
-- **`@ez-kit/store-persist/internals` is the exception, and is NOT re-exported.** It holds the
-  engine's assembly primitives (`createPersistEngine`, `createBinding`, `applyPersist`,
-  `attachHandles`, `resolveFieldSpecs`, the handle symbols, …) — the pieces a _binding_ is built
-  from. Binding a new state manager is not a supported extension point yet, so those names carry no
-  semver promise and only this repo's own tests import them. Do not re-add a `./persist/internals`
-  subpath to a binding: it was removed deliberately, since it committed us to 22 engine-level names
-  with no documented consumer.
+Only committed cache observers own retained instances. A removal requested while mounted takes
+effect after the last observer leaves. Container disposal releases every entry.
+Rationale: [ADR 0030](openspec/decisions/0030-cached-render-candidate-ownership.md)
+and [ADR 0031](openspec/decisions/0031-active-cache-eviction.md).
 
-  This is unrelated to writing a **custom source adapter**, which is fully public and documented:
-  implement `SourcePort` (`get` / `set` / optional `subscribe` over `Keyed`) and ship it as an
-  `AmbientAdapter` or a `RenderScopedAdapter`. Every type for that is on the binding's `persist`
-  entry — see `apps/docs/content/docs/*/persist/custom-adapter.mdx`.
+The snapshot persistence release is an explicitly authorized breaking minor. Keep package
+versions independent and use the normal major version rule for other breaking releases.
+Rationale: [ADR 0029](openspec/decisions/0029-scoped-persistence-minor-exception.md).
 
 ### Package conventions
 
