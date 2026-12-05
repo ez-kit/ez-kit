@@ -3,14 +3,15 @@
 	"description": "Sync a Valtio store to the URL, storage, or any substrate",
 	"pages": [
 		"index",
-		"quick-start-url",
 		"quick-start-storage",
+		"quick-start-url",
+		"working-with-fields",
+		"operations",
 		"combined",
 		"cache",
 		"deep-dive-url",
 		"deep-dive-storage",
 		"custom-adapter",
-		"decorators",
 		"fields",
 		"parsers",
 		"typescript"

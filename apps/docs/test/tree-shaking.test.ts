@@ -47,7 +47,7 @@ const PACKAGES: readonly Package[] = [
 	{
 		name: '@ez-kit/zu-store',
 		entry: entryOf('zu-store'),
-		shakeable: ['@ez-kit/store-core/cache', '@ez-kit/store-core/history', '@ez-kit/store-persist'],
+		shakeable: ['@ez-kit/store-core/cache', '@ez-kit/store-core/history'],
 		cases: [
 			{ imports: ['createContextStore'], pulls: ['@ez-kit/store-core', '@ez-kit/zu-store'] },
 			{ imports: ['useStoreState'], pulls: ['@ez-kit/zu-store'] },
@@ -60,7 +60,7 @@ const PACKAGES: readonly Package[] = [
 	{
 		name: '@ez-kit/va-store',
 		entry: entryOf('va-store'),
-		shakeable: ['@ez-kit/store-core/cache', '@ez-kit/store-core/history', '@ez-kit/store-persist'],
+		shakeable: ['@ez-kit/store-core/cache', '@ez-kit/store-core/history'],
 		cases: [
 			{ imports: ['createContextStore'], pulls: ['@ez-kit/store-core', '@ez-kit/va-store'] },
 			{
@@ -800,6 +800,13 @@ describe.each(PACKAGES)('$name', ({ entry, shakeable, cases }) => {
 
 		expect(shakeable.filter((entryPoint) => !everything.includes(entryPoint))).toEqual([])
 	})
+})
+
+it.each(['zu-store', 'va-store'])('keeps snapshot persistence on the %s persist subpath', async (binding) => {
+	expect(await entryPointsPulledBy(entryOf(binding))).not.toContain('@ez-kit/store-persist')
+	expect(await entryPointsPulledBy(subpathEntryOf(binding, 'persist/index.js'), ['persist'])).toContain(
+		'@ez-kit/store-persist',
+	)
 })
 
 /**

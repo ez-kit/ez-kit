@@ -244,9 +244,9 @@ Because the default write is `Object.assign` on the proxy, a `set` **accessor** 
 
 ## Capabilities
 
-A capability — [`withPersist`](../persist), [`withHistory`](../history) — is attached to the proxy itself, inside the factory: `createContextStore(() => pipe(proxy({ … }), withPersist()))`. `createContextStore` discovers whatever capabilities the factory attached and runs their `setup` when the proxy is created, in attachment order, with the returned cleanup run in reverse on unmount.
+A capability — [`persist`](../persist), [`withHistory`](../history) — is attached to the proxy itself, inside the factory: `createContextStore(() => persist(proxy({ … }), options))`. `createContextStore` discovers whatever capabilities the factory attached and runs their `setup` when the proxy is created, in attachment order, with the returned cleanup run in reverse on unmount.
 
-A capability that reaches app-level services (as `withPersist` does) needs a [`StoreProvider`](../persist) above it. The same factory-position wrapping is how [`createCachedStore`](../cache) attaches a capability too — there the lifetime is the cache entry's rather than the Provider's. See [Capabilities](../../capabilities) for the full shape of `StorePlugin`, attachment order, and writing your own.
+URL persistence resolves its router service from [`ReactRouterPersistProvider`](../persist/quick-start-url). The same factory-position wrapping is how [`createCachedStore`](../cache) attaches a capability too — there the lifetime is the cache entry's rather than the Provider's. See [Capabilities](../../capabilities) for the full shape of `StorePlugin`, attachment order, and writing your own.
 
 ## The `name` option
 
@@ -260,7 +260,7 @@ const filtersStore = createContextStore(createFilters, { name: 'filters' })
 | ------ | -------- | -------- | ------------------------------------------------------------------------------------- |
 | `name` | `string` | no       | Names the store in `ctx.id` and in the missing-Provider error. Defaults to `'store'`. |
 
-`name` is a label, not a behaviour switch. In particular it does **not** affect persisted keys: those come from each field's path plus an explicit `prefix`, and `withPersist` reads only `ctx.services` and `ctx.isServer`, never `ctx.id`. Set it when a named store reads better in a throw, or when a capability of your own keys off `ctx.id`.
+`name` labels the store and is part of the address used for scoped snapshots.
 
 On [`createCachedStore`](../cache) the same option carries real weight — there `name` is the group namespace and part of every entry's identity.
 

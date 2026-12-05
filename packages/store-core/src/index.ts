@@ -1,4 +1,4 @@
-export { serializeStoreId, deserializeStoreId } from './store-id'
+export { serializeStoreId, deserializeStoreId, isWithinScope } from './store-id'
 export type { StoreId } from './store-id'
 
 export { getChangedControlledEntries, pickControlledKeys, shallowEqual } from './controlled'
@@ -7,7 +7,7 @@ export type { ControlledConfig, ControlledFieldConfig } from './controlled'
 export { serviceKey, createServiceRegistry, extendServiceRegistry } from './service'
 export type { ServiceKey, ServiceRegistry } from './service'
 
-export { attachCapability, capabilitiesOf } from './capability'
+export { attachCapability, capabilitiesOf, createManagedStore, isManagedStoreConstruction } from './capability'
 
 export { findPropertyDescriptor, parentOf, readPath, setPath, writePath } from './path'
 

@@ -125,66 +125,23 @@ nothing else from the package.
 
 ### Persist
 
-Mirror a store into an external substrate — the URL, `localStorage`/`sessionStorage`, IndexedDB, or your
+Mirror a store into an external substrate — the URL, `localStorage`/`sessionStorage`, or your
 own — and back, in both directions. The store stays the **synchronous** source of truth; the substrate is
 a throttled, rehydratable projection of it.
 
-One source-agnostic engine drives every substrate. Its only interchange language is
-`Keyed = Map<string, string>`; a **source adapter** teaches the engine how to read and write one
-substrate through a tiny port (`get` / `set` / optional `subscribe`). Codecs, key naming, throttling,
-loop-breaking, and hydration are shared, so a single field can sync to two substrates at once and async
-sources (IndexedDB) never stall the synchronous URL.
+Snapshot persistence takes an explicit storage source. Import the middleware and adapters from
+`@ez-kit/zu-store/persist`.
 
-```tsx
-import { createContextStore, pipe, StoreProvider } from '@ez-kit/zu-store'
-import { paramString, withPersist } from '@ez-kit/zu-store/persist'
-import { localStorageAdapter } from '@ez-kit/zu-store/persist/storage'
-import { reactRouterAdapter } from '@ez-kit/zu-store/persist/url/react-router'
-import { createStore } from 'zustand/vanilla'
-
-type Filters = { q: string; density: string }
-
-// Persistence is a capability attached to the store handle in the factory. Request-scoped, SSR-correct.
-const filtersStore = createContextStore(() =>
-	pipe(
-		createStore<Filters>()(() => ({ q: '', density: 'comfortable' })),
-		withPersist({
-			fields: (field) => [
-				field((state) => state.q, { source: 'url', parser: paramString() }),
-				field((state) => state.density, { source: 'localStorage', parser: paramString() }),
-			],
-		}),
-	),
-)
-
-function Page() {
-	return (
-		<StoreProvider persist={[reactRouterAdapter, localStorageAdapter()]}>
-			<filtersStore.Provider>
-				<FiltersView />
-			</filtersStore.Provider>
-		</StoreProvider>
-	)
+```ts
+const options = {
+	name: 'preferences',
+	storage: createJSONStorage(localStorageAdapter()),
 }
+
+const store = createStore<{ density: string }>()(persist(() => ({ density: 'comfortable' }), options))
 ```
 
-Read with `useSelector()`, write through the handle from `useStore()`. Storage adapters are inert on the
-server; gate on `useHydrated(store)` when the post-hydration fill would cause a flash. `withPersist`
-widens the handle with the typed `$url` / `$persist` control handles, and a multi-field hydration lands
-as a **single** `setState`, so selectors are notified once.
+For React Router, mount one `ReactRouterPersistProvider` inside the router and set `storage: createSearchParamsStorage()` on each URL-persisted store. Adapters with
+`subscribe` can also refresh an existing store when data changes externally.
 
-It composes with [`withHistory`](#withhistoryinitializer-options) — `pipe(createStore()(withHistory(init)), withPersist())`,
-history innermost, so hydration is recorded (or paused) like any other write.
-
-Subpaths (optional peers, install only what you use):
-
-| Import                                      | Peer              |
-| ------------------------------------------- | ----------------- |
-| `@ez-kit/zu-store/persist`                  | — (zero-dep core) |
-| `@ez-kit/zu-store/persist/url`              | — (zero-dep core) |
-| `@ez-kit/zu-store/persist/storage`          | — (zero-dep core) |
-| `@ez-kit/zu-store/persist/url/react-router` | `react-router`    |
-| `@ez-kit/zu-store/persist/url/next`         | `next`            |
-| `@ez-kit/zu-store/persist/validators/zod`   | `zod`             |
-
-→ [Full docs](https://ez-kit-docs.vercel.app/docs/zu-store/persist)
+See the [persist guide](https://ez-kit-docs.vercel.app/docs/zu-store/persist) for sources, route integration, restore and reset.

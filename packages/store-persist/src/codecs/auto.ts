@@ -41,7 +41,7 @@ function describe(value: unknown): string {
 function unresolvable(pathLabel: string, value: unknown): never {
 	throw new Error(
 		`${PACKAGE_TAG} cannot auto-resolve a parser for "${pathLabel}" (value: ${describe(value)}). ` +
-			`Pass an explicit parser, e.g. @persistUrl({ parser: paramJson() }) or field(s => …, { parser: paramJson() }).`,
+			`Choose supported fields with partialize or use a custom storage adapter.`,
 	)
 }
 
@@ -63,7 +63,7 @@ export function resolveParser(value: unknown, pathLabel: string): AnyCodec {
 		if (first === undefined) {
 			throw new Error(
 				`${PACKAGE_TAG} cannot infer an item parser for the empty array "${pathLabel}". ` +
-					`Pass an explicit parser, e.g. field(s => …, { parser: paramArray(paramString()) }).`,
+					`Choose supported fields with partialize or use a custom storage adapter.`,
 			)
 		}
 		return paramArray(resolveParser(first, pathLabel))

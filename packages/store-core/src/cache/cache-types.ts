@@ -1,4 +1,4 @@
-import type { PluginCleanup } from '../plugin'
+import type { PluginCleanup, PluginContext } from '../plugin'
 import type { StoreId } from '../store-id'
 
 /**
@@ -15,7 +15,11 @@ export type InstanceMeta = {
 	instance: AnyInstance
 	storeId: StoreId
 	observerCount: number
+	context: PluginContext
+	observerCleanups: readonly PluginCleanup[]
 	gcTime: number
+	/** Explicit removal waits for the last committed observer, then ignores the GC delay. */
+	evictOnIdle: boolean
 	/**
 	 * Pending eviction timer, live only while the entry is unobserved. It is the sole authority on
 	 * the deadline — there is deliberately no wall-clock idle stamp to cross-check it against, since
