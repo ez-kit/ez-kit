@@ -1,80 +1,77 @@
-import type { CommitCtx, Keyed, MetaMerge, SyncSourcePort } from '../types'
+export type UrlHistory = 'push' | 'replace'
 
-/** Source id for the URL engine, shared by the adapter, the `persistUrl` decorator, and the provider. */
-export const URL_SOURCE = 'url'
-
-/** How a URL commit affects browser history. */
-export enum UrlHistory {
-	Push = 'push',
-	Replace = 'replace',
-}
-
-/** Per-field URL metadata, packed into `FieldDescriptor.meta` by the `persistUrl` wrapper. */
-export type UrlMeta = {
-	/** Default history mode for commits driven by this field. */
-	history?: UrlHistory
-}
-
-/**
- * The minimal capability the URL adapter needs from a router, as plain functions. A render-scoped
- * integration (next, react-router) constructs this from hooks; the engine never sees the router.
- */
-export type UrlDriver = {
-	/** Read the current location's search params. */
+type UrlDriver = {
 	read(): URLSearchParams
-	/** Commit a fully-merged params object, choosing push vs replace navigation. */
-	commit(next: URLSearchParams, history: UrlHistory): void
+	commit(next: URLSearchParams, history: UrlHistory): void | Promise<void>
+	subscribe(listener: () => void): () => void
 }
 
-const DEFAULT_HISTORY = UrlHistory.Replace
-
-/** History mode of a commit's meta, defaulting to replace. */
-function historyOf(meta: unknown): UrlHistory {
-	const value = (meta as UrlMeta | null | undefined)?.history
-	return value === UrlHistory.Push ? UrlHistory.Push : DEFAULT_HISTORY
+export type QueryPort = {
+	get(): ReadonlyMap<string, string>
+	set(patch: ReadonlyMap<string, string | null>, history?: UrlHistory): void | Promise<void>
+	subscribe(listener: () => void): () => void
 }
 
-/**
- * Meta merge for the URL source: any `push` request in a coalesced batch makes the whole navigation
- * push, otherwise the latest history wins. This generalizes the old "first push in the batch wins".
- */
-export const urlMetaMerge: MetaMerge = (prev, next) => {
-	const previous = (prev as UrlMeta | null)?.history
-	const incoming = (next as UrlMeta | null)?.history
-	if (previous === UrlHistory.Push || incoming === UrlHistory.Push) {
-		return { history: UrlHistory.Push }
+/** Merge query edits while earlier router navigations are still pending. */
+export function createUrlPort(driver: UrlDriver): QueryPort {
+	type Navigation = { signature: string; patch: ReadonlyMap<string, string | null> }
+	let observed: string | null = null
+	const pending: Navigation[] = []
+	function signature(params: URLSearchParams): string {
+		const sorted = new URLSearchParams(params)
+		sorted.sort()
+		return sorted.toString()
 	}
-	return { history: incoming ?? previous ?? DEFAULT_HISTORY }
-}
-
-/** Read all current params as a {@link Keyed} (the URL key is already the descriptor's substrate key). */
-function urlToKeyed(params: URLSearchParams): Keyed {
-	const keyed: Keyed = new Map()
-	for (const [key, value] of params) {
-		keyed.set(key, value)
+	function applyPatch(params: URLSearchParams, patch: ReadonlyMap<string, string | null>): void {
+		for (const [key, value] of patch) {
+			if (value === null) params.delete(key)
+			else params.set(key, value)
+		}
 	}
-	return keyed
-}
-
-/**
- * Build a {@link SourcePort} over a {@link UrlDriver}. Stateless: because key naming (incl. `prefix`)
- * lives on the descriptor, the engine's {@link Keyed} keys already equal the URL substrate keys, so
- * the port maps verbatim — `get()` reads every param, `set()` merges the desired keys and deletes the
- * removed ones, preserving foreign params. The engine ignores keys that match no connected field.
- */
-export function createUrlPort(driver: UrlDriver): SyncSourcePort {
+	function read(): URLSearchParams {
+		const actual = new URLSearchParams(driver.read())
+		const nextObserved = signature(actual)
+		if (observed !== null && nextObserved !== observed) {
+			// An intermediate own acknowledgement must not erase edits submitted after it.
+			let acknowledged = -1
+			for (let index = pending.length - 1; index >= 0; index--) {
+				if (pending[index]?.signature === nextObserved) {
+					acknowledged = index
+					break
+				}
+			}
+			if (acknowledged < 0) pending.length = 0
+			else pending.splice(0, acknowledged + 1)
+		}
+		observed = nextObserved
+		for (const navigation of pending) applyPatch(actual, navigation.patch)
+		return actual
+	}
 	return {
-		get: () => urlToKeyed(driver.read()),
-
-		set(desired: Keyed, ctx: CommitCtx): void {
-			const params = new URLSearchParams(driver.read())
-			for (const [key, value] of desired) {
-				params.set(key, value)
+		get: () => new Map(read()),
+		set(patch, history = 'replace') {
+			const params = read()
+			applyPatch(params, patch)
+			const navigation: Navigation = { signature: signature(params), patch }
+			pending.push(navigation)
+			const fail = (error: unknown): never => {
+				const index = pending.indexOf(navigation)
+				if (index >= 0) pending.splice(index, 1)
+				throw error
 			}
-			for (const key of ctx.diff.removed) {
-				params.delete(key)
+			try {
+				const result = driver.commit(params, history)
+				if (result !== undefined) return Promise.resolve(result).catch(fail)
+			} catch (error) {
+				fail(error)
 			}
-			driver.commit(params, historyOf(ctx.meta))
+		},
+		subscribe(onChange) {
+			return driver.subscribe(() => {
+				pending.length = 0
+				observed = null
+				onChange()
+			})
 		},
 	}
 }

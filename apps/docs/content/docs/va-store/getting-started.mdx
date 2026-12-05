@@ -11,7 +11,7 @@ description: Install @ez-kit/va-store, create your first context-scoped Valtio s
 pnpm add @ez-kit/va-store valtio
 ```
 
-`valtio` is a **peer dependency** — pin whatever 2.x version your app already uses. Router, storage, and validator integrations used by [Persist](./persist) are optional peers; install only what you reach for (`react-router`, `next`, `zod`).
+`valtio` is a **peer dependency** — pin whatever 2.x version your app already uses. Install `react-router` for the optional [URL persistence integration](./persist/quick-start-url).
 
 ## Your first store
 
@@ -53,23 +53,4 @@ Valtio optimises re-renders per accessed property, so — unlike [`@ez-kit/zu-st
 ## What's next
 
 - [`createContextStore`](./create-context-store) — the full factory API: `Provider`, hooks, `Subscribe`, default values.
-- [Persist](./persist) — sync a store to the URL, localStorage/sessionStorage, IndexedDB, or your own substrate with typed codecs and decorators.
-
-## TypeScript & decorators
-
-Plain `createContextStore` needs **no special TypeScript config**. The decorator API used by Persist (`@persistUrl`, `@persistLocalStorage`, …) relies on **Stage 3 (standard) decorators** with `Symbol.metadata` — no `reflect-metadata`, no `experimentalDecorators`:
-
-```jsonc
-// tsconfig.json — TypeScript ≥ 5.2
-{
-	"compilerOptions": {
-		"target": "ES2022",
-		// Do NOT set experimentalDecorators — Stage 3 is the default and what this package needs.
-	},
-}
-```
-
-<Callout type='info'>
-	Prefer no build-time decorator support? The [accessor API](./persist/fields) is fully equivalent and needs no
-	transpilation. Full decorator setup lives in [Persist → TypeScript](./persist/typescript).
-</Callout>
+- [Persist](./persist) — sync a store to the URL, localStorage/sessionStorage, or your own substrate with typed snapshots.

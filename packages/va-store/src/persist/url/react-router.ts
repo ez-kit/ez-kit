@@ -1,2 +1,7 @@
-/** React Router URL adapter, re-exported from `@ez-kit/store-persist/url/react-router`. */
-export * from '@ez-kit/store-persist/url/react-router'
+'use client'
+
+export {
+	createSearchParamsStorage,
+	ReactRouterPersistProvider,
+	type SearchParamsStorageOptions,
+} from '@ez-kit/store-persist/url/react-router'

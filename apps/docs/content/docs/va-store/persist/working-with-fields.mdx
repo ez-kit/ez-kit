@@ -1,0 +1,32 @@
+---
+title: Persist nested state
+description: Select multiple fields and evolve a saved layout with validation and migration.
+---
+
+## Choose a snapshot
+
+```ts
+const options = {
+	name: 'layout',
+	storage: createJSONStorage(localStorageAdapter()),
+	partialize: ({ layout }: Preferences) => ({ layout }),
+	version: 2,
+	migrate: migrateLayout,
+	validate: (value: unknown) => layoutSchema.parse(value),
+}
+```
+
+The snapshot gets one version. `migrateLayout` receives the prior snapshot and version,
+and the validator checks the migrated shape. The default merge applies top-level keys.
+Supply `merge` if a snapshot contains a partial nested object that should preserve other
+nested defaults.
+
+<LivePreview
+	path='va-store/persist-parsers'
+	title='Migrate a version 0 snapshot and validate version 1'
+/>
+
+Click **Load legacy snapshot** to turn the saved percentage 125 into a scale of 1.25.
+The same example lets you try valid and invalid snapshots at the current version.
+
+For multiple storage destinations, give each source its own [snapshot and selection](./combined.mdx).

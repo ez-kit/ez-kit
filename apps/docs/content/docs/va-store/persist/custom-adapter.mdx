@@ -1,118 +1,43 @@
 ---
 title: Custom adapter
-description: Teach the engine a new substrate by writing a SourcePort — get / set / subscribe over Keyed. Two shapes, ambient and render-scoped.
+description: Store snapshots in a custom adapter and observe reads, writes and outside changes.
 ---
 
-Every source — URL, localStorage, IndexedDB — is just an adapter over the same `SourcePort`. Writing your own (a cookie, a REST endpoint, a WebSocket, a test double) is the same small contract. Every live demo in these docs runs on a custom in-memory adapter.
+## Implement a snapshot adapter
 
-## The interchange: `Keyed`
-
-The engine speaks exactly one language: `Keyed = Map<string, string>` — a logical key mapped to an **already-stringified** value. Parsers run inside the engine, so your adapter never sees typed values, Dates, or BigInts — only strings it can pack however the substrate needs.
-
-## The port
+A snapshot adapter can store objects directly. The shared contract is exported by
+`@ez-kit/va-store/persist`. All operations can return values immediately or return
+promises. `subscribe` is optional and signals outside changes. The engine re-reads on
+notification, so emit it after the changed value is visible to `read`.
 
 ```ts
-import type { CommitCtx, Keyed, SourcePort } from '@ez-kit/va-store/persist'
-
-type SourcePort = {
-	get(): Keyed | Promise<Keyed> // read the substrate (async allowed — IndexedDB)
-	set(desired: Keyed, ctx: CommitCtx): void | Promise<void> // commit the store's keys
-	subscribe?(onChange: () => void): () => void // external changes (ambient only)
+const storage: PersistBinding<Preferences> = {
+	read: () => api.readPreferences(),
+	write: (snapshot) => api.savePreferences(snapshot),
+	remove: () => api.deletePreferences(),
+	subscribe: (changed) => api.onPreferencesChanged(changed),
 }
 ```
 
-`CommitCtx` gives `set` what it needs beyond the values: `fields` (the descriptors, to read per-field `key`/`meta`), `diff` (`{ set, removed }` — which keys to touch or delete, useful for granular or async writes), and `meta` (per-commit data, e.g. `{ history }` for the URL).
+Pass this adapter as `storage` in `persist`. The API methods exchange a
+`{ state, version }` envelope. Use `createJSONStorage` when the API exchanges
+strings and keep the same optional change subscription.
 
-## Two shapes
+<LivePreview
+	path='va-store/persist-custom-adapter'
+	title='Sync with an in-memory object'
+/>
 
-There are two adapter families, unified only at the port:
+Increase the width to see a `write` in the log. **Change storage directly** updates the
+stored object and notifies the store, which calls `read` again. **Reset snapshot** calls
+`remove`. The demo object and operation log live in memory for the lifetime of the example.
 
-|                  | Ambient (storage-like)       | Render-scoped (router-like)       |
-| ---------------- | ---------------------------- | --------------------------------- |
-| State location   | reachable anywhere           | only in render (hooks)            |
-| You ship         | a ready `port`               | a `usePort()` hook                |
-| External changes | `subscribe` (e.g. cross-tab) | provider re-renders → `changeKey` |
+## Acknowledge and report errors
 
-### Ambient adapters
+Return a promise from `write` or `remove` when an operation is asynchronous. Resolve it
+when the destination acknowledges the change. Reject it if the operation failed so the
+store can show an error and retry.
 
-Ship an object with `source` and a ready `port`. This complete in-memory adapter (one JSON blob) is what the storage demos use:
-
-```tsx
-import type { AmbientAdapter, CommitCtx, Keyed, SourcePort } from '@ez-kit/va-store/persist'
-
-function createMemoryStorageAdapter(source: string): AmbientAdapter {
-	let blob = ''
-	const port: SourcePort = {
-		get(): Keyed {
-			const keyed: Keyed = new Map()
-			if (blob) for (const [k, v] of Object.entries(JSON.parse(blob) as Record<string, string>)) keyed.set(k, v)
-			return keyed
-		},
-		set(desired: Keyed, _ctx: CommitCtx): void {
-			blob = desired.size === 0 ? '' : JSON.stringify(Object.fromEntries(desired))
-		},
-		// Report only EXTERNAL changes; never notify your own writes or they echo back as a pull.
-		subscribe: () => () => undefined,
-	}
-	return { source, port }
-}
-```
-
-Then mount it and target it from a field whose `source` matches:
-
-```tsx
-const memory = createMemoryStorageAdapter('localStorage')
-<PersistProvider adapters={[memory]}>…</PersistProvider>
-```
-
-### Render-scoped (URL) adapters
-
-When the substrate is only reachable through hooks (a router), ship a `usePort()` that returns a stable port plus a `changeKey` that changes when the substrate changes externally (so the provider knows to pull). The URL source provides `createUrlPort(driver)` so you only supply `read`/`commit`:
-
-```tsx
-import { createUrlPort, URL_SOURCE, UrlHistory, urlMetaMerge } from '@ez-kit/va-store/persist/url'
-import type { RenderScopedAdapter, SyncSourcePort } from '@ez-kit/va-store/persist'
-
-const myRouterAdapter: RenderScopedAdapter = {
-	source: URL_SOURCE,
-	mergeMeta: urlMetaMerge, // any `push` in a coalesced batch wins
-	defaultMeta: { history: UrlHistory.Replace },
-	usePort() {
-		const router = useMyRouter()
-		const portRef = useRef<SyncSourcePort | null>(null)
-		portRef.current ??= createUrlPort({
-			read: () => new URLSearchParams(router.search),
-			commit: (next, history) => router.navigate(`?${next}`, { replace: history === UrlHistory.Replace }),
-		})
-		return { port: portRef.current, changeKey: router.search }
-	},
-}
-```
-
-Keep the port instance stable across renders (a `ref`); the provider reads `adapters` once, so its length and order must be stable too.
-
-## When the substrate fails
-
-A synchronous source cannot fail into the engine: the URL port never throws, and the built-in storage adapter absorbs a quota or private-mode error behind a single `console.warn`. An **async** port can — a REST call 500s, an IndexedDB transaction aborts — and a rejected `get()` or `set()` reaches your app through the persist layer's error handler, tagged with the `source` that produced it:
-
-```tsx
-<StoreProvider
-	persist={[remote]}
-	onPersistError={(error, { source }) => {
-		notify(`Could not sync ${source}`, error)
-	}}
->
-	…
-</StoreProvider>
-```
-
-Mounting `PersistProvider` directly, the same handler is its `onError` prop; on `StoreProvider` it carries the layer's name because that provider mounts two. The handler is read at call time, so a fresh closure each render costs nothing — it does not re-create the engines.
-
-Leave it unset and a rejection is swallowed, exactly as before: persistence is best-effort and the store stays the source of truth. An adapter that can recover on its own — a retry, a write queue — should still do that internally rather than push every transient failure at the application.
-
-## Checklist
-
-- `get()` returns the substrate as `Keyed`; unknown/foreign keys you don't own should be preserved on `set`.
-- `set()` honors `ctx.diff.removed` to delete keys, and is best-effort (never throw into render); an async `set()` may reject, which surfaces as `onPersistError` rather than an unhandled rejection.
-- `subscribe` reports **external** changes only — the writing context must not notify itself.
-- Async (`Promise`) returns are fine; they keep that source's engine independent of the synchronous ones.
+Return `null` from `read` only when there is no snapshot. For a failed read, throw or
+reject. If the read supports cancellation, pass the optional signal through to the
+underlying request. Return an unsubscribe callback from `subscribe`.

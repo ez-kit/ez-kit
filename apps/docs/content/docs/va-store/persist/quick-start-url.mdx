@@ -1,114 +1,84 @@
 ---
 title: Quick start — URL
-description: Sync a few fields to the URL query string — decorate them, mount a router adapter, done. Mutating the proxy updates the URL; deep links and Back/forward update the proxy.
+description: Sync filters with React Router query parameters.
 ---
 
-The shortest path to URL-as-state: declare which fields sync, mount the URL adapter under a `PersistProvider`, and read/write the store as usual.
+Mount one `ReactRouterPersistProvider` inside the router. Each store declares
+`createSearchParamsStorage()` in `persist` and selects its query fields with `partialize`.
 
-<LivePreview
-	path='va-store/persist-url'
-	title='URL-synced filters'
-/>
+## Declare the store
 
-<Callout type='warn'>
-	The interactive demo is declared with the [accessor API](./fields) so it runs in this in-browser sandbox, and uses an
-	isolated in-memory URL adapter so it doesn't hijack this page's address bar. The behavior and URL output match the
-	decorator form below exactly.
-</Callout>
-
-## The three pieces
-
-```tsx
-import { createContextStore, pipe } from '@ez-kit/va-store'
-import { PersistProvider, withPersist } from '@ez-kit/va-store/persist'
-import { persistUrl } from '@ez-kit/va-store/persist/url'
-import { reactRouterAdapter } from '@ez-kit/va-store/persist/url/react-router'
-import { proxy } from 'valtio'
-
-// 1. Decorate the fields to sync. Primitives need no parser — it's auto-resolved.
-class Filters {
-	@persistUrl() q = ''
-	@persistUrl() page = 1
-}
-
-// 2. Wrap the proxy in `withPersist`. Omit `fields` → decorators are discovered on the instance.
-const filtersStore = createContextStore(() => pipe(proxy(new Filters()), withPersist()))
-
-// 3. Mount the URL adapter once, app-level, and render the store under it.
-function Page() {
-	return (
-		<PersistProvider adapters={[reactRouterAdapter]}>
-			<filtersStore.Provider>
-				<FilterControls />
-			</filtersStore.Provider>
-		</PersistProvider>
-	)
-}
-```
-
-The `adapters` array is read once and may call hooks (router adapters do), so declare it at module scope or memoize it — keep its length and order stable across renders.
-
-## Read and write
-
-Read with `useSnapshot()`, write through the raw proxy from `useStore()`:
-
-```tsx
-function FilterControls() {
-	const snap = filtersStore.useSnapshot()
-	const store = filtersStore.useStore()
-	return (
-		<input
-			value={snap.q}
-			onChange={(event) => {
-				store.q = event.target.value // → ?q=…
-			}}
-		/>
-	)
-}
-```
-
-## Custom URL keys
-
-By default a field's URL key is its property name — `q` becomes `?q=…`. Pass `key` to publish it
-under a different one, on either front:
-
-```tsx
-class Filters {
-	@persistUrl({ key: 'search' }) q = '' // → ?search=…
-	@persistUrl() page = 1 // → ?page=…
-}
-```
+`filters.ts`
 
 ```ts
-pipe(
-	proxy({ q: '', page: 1 }),
-	withPersist({
-		fields: (field) => [field((s) => s.q, urlField({ key: 'search' })), field((s) => s.page, urlField())],
+import { createContextStore } from '@ez-kit/va-store'
+import { persist } from '@ez-kit/va-store/persist'
+import { createSearchParamsStorage } from '@ez-kit/va-store/persist/url/react-router'
+import { proxy } from 'valtio'
+
+type Filters = { q: string; page: number }
+
+export const filters = createContextStore(() =>
+	persist(proxy<Filters>({ q: '', page: 1 }), {
+		storage: createSearchParamsStorage(),
+		partialize: ({ q, page }) => ({ q, page }),
 	}),
 )
 ```
 
-Nothing else changes: the store property stays `q`, only the query string reads `?search=`. This is
-the knob for a URL you don't control — a key another page, a legacy link or an analytics tool
-already expects.
+## Mount the router provider
 
-For a **nested** field the default key is the whole path joined with dots, and `key` renames only
-its last segment:
+`App.tsx`
 
-```ts
-// state: { filters: { price: { min: 0 } } }
-field((s) => s.filters.price.min, urlField()) // → ?filters.price.min=0
-field((s) => s.filters.price.min, urlField({ key: 'from' })) // → ?filters.price.from=0
-field((s) => s.filters.price.min, urlField({ key: 'from', absolute: true })) // → ?from=0
+```tsx
+import { ReactRouterPersistProvider } from '@ez-kit/va-store/persist/url/react-router'
+import { BrowserRouter, Route, Routes } from 'react-router'
+
+import { filters } from './filters'
+
+function ProductFilters() {
+	const store = filters.useStore()
+	const q = filters.useSnapshot().q
+	return (
+		<input
+			aria-label='Search'
+			value={q}
+			onChange={(event) => {
+				store.q = event.target.value
+				store.page = 1
+			}}
+		/>
+	)
+}
+
+export function App() {
+	return (
+		<BrowserRouter>
+			<ReactRouterPersistProvider>
+				<Routes>
+					<Route
+						path='/products'
+						element={
+							<filters.Provider>
+								<ProductFilters />
+							</filters.Provider>
+						}
+					/>
+				</Routes>
+			</ReactRouterPersistProvider>
+		</BrowserRouter>
+	)
+}
 ```
 
-`absolute` drops the ancestor segments entirely, and `prefix` is prepended verbatim
-(`urlField({ prefix: 'cart.' })` → `?cart.q=…`) — useful when two stores would otherwise claim the
-same key. The full semantics, identical across both fronts, are on
-[Decorators → Key placement](./decorators#key-placement).
+Open `/products?q=boots&page=2` to restore both fields. Write to the store to change the query.
+A link or Back/Forward updates the same store. Unlisted parameters stay in the URL, and a
+missing parameter restores its initial value.
 
-## Where to go next
+<LivePreview
+	path='va-store/persist-url'
+	title='Try filters, a shared link and Back'
+/>
 
-- Can't use build-time decorators? The [accessor API](./fields) is equivalent and needs no transpilation.
-- Persist to the browser instead of the URL: [Quick start — storage](./quick-start-storage).
-- History push/replace, key prefixes, Next.js, and SSR live in the [URL deep dive](./deep-dive-url).
+The demo uses a React Router memory history. In your app, use the browser router as above.
+See [query and history behavior](./deep-dive-url.mdx) or [combine URL and storage](./combined.mdx).

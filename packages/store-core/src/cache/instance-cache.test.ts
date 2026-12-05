@@ -96,6 +96,7 @@ describe('createInstanceCache', () => {
 
 		cache.getOrCreate(id, create, { gcTime: GC_TIME, context: ctxFor(id) })
 		cache.addObserver(id)
+		cache.removeObserver(id)
 		cache.clear()
 
 		expect(cleanup).toHaveBeenCalledTimes(1)
@@ -190,6 +191,7 @@ describe('createInstanceCache', () => {
 		)
 		cache.addObserver(orgId)
 
+		cache.removeObserver(usersId)
 		cache.clear(['users'])
 
 		expect(cleanupUsers).toHaveBeenCalledTimes(1)
@@ -294,4 +296,26 @@ describe('createInstanceCache — eviction deadline under clock drift', () => {
 		expect(cache.getInstance(id)).toBeUndefined()
 		expect(cache.keys()).toEqual([])
 	})
+})
+
+it('opens one observer lifetime per entry and closes it before cache eviction', () => {
+	const cache = createInstanceCache()
+	const id = { path: [], name: 'filters', id: 'products' }
+	const store = {}
+	const disconnect = vi.fn()
+	const observe = vi.fn(() => disconnect)
+	attachCapability(store, { name: 'query', setup: () => undefined, observe })
+	const context = ctxFor(id)
+	cache.addObserver(id, { instance: store, context, gcTime: Infinity })
+	cache.addObserver(id, { instance: store, context, gcTime: Infinity })
+	expect(observe).toHaveBeenCalledOnce()
+	cache.removeObserver(id, store)
+	expect(disconnect).not.toHaveBeenCalled()
+	cache.removeObserver(id, store)
+	expect(disconnect).toHaveBeenCalledOnce()
+	expect(cache.getInstance(id)).toBe(store)
+	cache.addObserver(id, { instance: store, context, gcTime: Infinity })
+	expect(observe).toHaveBeenCalledTimes(2)
+	cache.dispose()
+	expect(disconnect).toHaveBeenCalledTimes(2)
 })
