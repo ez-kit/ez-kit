@@ -17,16 +17,17 @@ test('package navigation is present on the landing page and documentation', asyn
 			await expect(header.getByRole('link', { name: item.name, exact: true })).toHaveAttribute('href', item.href)
 			await expect(header.getByRole('link', { name: item.name, exact: true })).toBeVisible()
 		}
+		const releases = await header.getByRole('link', { name: 'Releases', exact: true }).boundingBox()
+		const search = await header.locator('button[data-search-full]').boundingBox()
+		if (!releases || !search) throw new Error('Releases or search is not visible')
+		expect(releases.x + releases.width).toBeLessThan(search.x)
 		if (path.startsWith('/docs')) {
 			await expect(header.getByRole('link', { name: 'Data Grid', exact: true })).toHaveAttribute('data-active', 'true')
 			await expect(page.locator('#nd-sidebar')).toBeVisible()
 			await expect(page.locator('#nd-sidebar > div:first-child > button[aria-haspopup="dialog"]')).toBeHidden()
 			const lastPackage = await header.getByRole('link', { name: 'twc', exact: true }).boundingBox()
-			const search = await header.locator('button[data-search-full]').boundingBox()
-			expect(lastPackage).not.toBeNull()
-			expect(search).not.toBeNull()
-			if (!lastPackage || !search) throw new Error('Package navigation or search is not visible')
-			expect(lastPackage.x + lastPackage.width).toBeLessThan(search.x)
+			if (!lastPackage) throw new Error('Package navigation is not visible')
+			expect(lastPackage.x + lastPackage.width).toBeLessThan(releases.x)
 		}
 	}
 })
@@ -34,10 +35,12 @@ test('package navigation is present on the landing page and documentation', asyn
 test('package navigation remains available on mobile', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/')
+	await expect(page.getByRole('link', { name: 'Releases', exact: true })).toBeVisible()
 	await page.getByRole('button', { name: 'Toggle Menu' }).click()
 	await expect(page.getByRole('link', { name: 'Form', exact: true })).toBeVisible()
 
 	await page.goto('/docs/data-grid/getting-started')
+	await expect(page.getByRole('link', { name: 'Releases', exact: true })).toBeVisible()
 	await page.locator('#nd-subnav').getByRole('button', { name: 'Open Sidebar' }).click()
 	await expect(page.getByRole('link', { name: 'Form', exact: true })).toBeVisible()
 	await expect(page.locator('#nd-sidebar-mobile > div:first-child > button[aria-haspopup="dialog"]')).toBeHidden()

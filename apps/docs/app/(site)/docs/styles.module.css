@@ -81,9 +81,9 @@
 		margin-inline-start: 1.5rem;
 	}
 
-	.container :global([data-header-body] > button[data-search-full]) {
+	.container :global([data-header-body] > [data-site-search]) {
 		order: 2;
-		width: min(100%, 15rem);
+		width: min(100%, 20rem);
 		margin-inline-start: auto;
 	}
 
@@ -125,4 +125,15 @@
 	:global(:is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] :is(a, button):focus-visible) {
 	outline: 2px solid var(--color-fd-ring);
 	outline-offset: -2px;
+}
+
+/* Version URLs scope the sidebar to the right section, but the menu shows a single Releases link. */
+.container :global(:is(#nd-sidebar, #nd-sidebar-mobile) a[href*='/releases/']) {
+	display: none;
+}
+
+.container
+	:global(:is(#nd-sidebar, #nd-sidebar-mobile):has(a[data-active='true'][href*='/releases/']) a[href$='/releases']) {
+	background-color: var(--color-fd-accent);
+	color: var(--color-fd-accent-foreground);
 }
