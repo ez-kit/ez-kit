@@ -1,0 +1,63 @@
+---
+title: Devtools
+description: Enable TanStack Table debug logs and inspect a live Data Grid in the Devtools panel.
+---
+
+## Live example
+
+Sort the **Customer** or **Total ($)** column, then open **State** in the panel below the grid.
+Watch the `sorting` entry under **Atoms** update. **Rows** and **Columns** show what TanStack Table sees.
+
+<DataGridDocsExample exampleId='data-grid-devtools' />
+
+## Console logs
+
+Set `debug` when you create the grid. `debugAll` enables all TanStack Table logs in development.
+For focused output, use flags such as `debugTable`, `debugHeaders`, `debugColumns`, or `debugRows`.
+
+```tsx
+const table = useDataGrid({
+	...gridConfig,
+	debug: { debugRows: true },
+})
+```
+
+The same `debug` object works on `<DataGrid />` when it builds its own table, on headless
+`createTable()`, and in `DataGridOptionsProvider` defaults. TanStack reads some flags when it creates
+its memoized calculations, so remount the grid when switching debug flags during a session.
+
+## Connect the panel in your app
+
+Install the TanStack Devtools host and the Table adapter.
+
+```sh
+pnpm add @tanstack/react-devtools @tanstack/react-table-devtools
+```
+
+Give each registered grid its own `devtoolsKey` and register the table returned by `useDataGrid()`.
+
+```tsx
+import { useTanStackTableDevtools } from '@tanstack/react-table-devtools'
+
+function OrdersGrid() {
+	const table = useDataGrid({ ...ordersGridConfig, devtoolsKey: 'orders-grid' })
+	useTanStackTableDevtools(table)
+	return <DataGrid table={table} />
+}
+```
+
+Add the Table plugin to your app's Devtools host.
+
+```tsx
+import { TanStackDevtools } from '@tanstack/react-devtools'
+import { tableDevtoolsPlugin } from '@tanstack/react-table-devtools'
+
+function AppDevtools() {
+	return <TanStackDevtools plugins={[tableDevtoolsPlugin()]} />
+}
+```
+
+The standard Table adapter runs in development. This docs example uses the adapter's `/production`
+entry point and `TableDevtoolsPanel` so the inline panel also works on the published site.
+
+See the [TanStack Table Devtools guide](https://tanstack.com/table/latest/docs/devtools).

@@ -23,6 +23,7 @@ export const exampleModules: Record<string, () => Promise<Record<string, Compone
 	'components/creatable.tsx': () => import('./components/creatable'),
 	'components/dates-jsx.tsx': () => import('./components/dates-jsx'),
 	'components/dates.tsx': () => import('./components/dates'),
+	'components/devtools.tsx': () => import('./components/devtools'),
 	'components/dialog-schema.tsx': () => import('./components/dialog-schema'),
 	'components/dialog.tsx': () => import('./components/dialog'),
 	'components/fields-schema.tsx': () => import('./components/fields-schema'),

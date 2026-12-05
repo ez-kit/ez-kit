@@ -8,7 +8,7 @@ import { createStoreCache } from '../store-cache'
 
 import { createSearchParamsStorage, ReactRouterPersistProvider } from './url/react-router'
 
-import { createJSONStorage, localStorageAdapter, persist, snapshotStorageKey } from './index'
+import { createJSONStorage, FutureVersionError, localStorageAdapter, persist, snapshotStorageKey } from './index'
 
 import type { PersistBinding, StoredSnapshot } from './index'
 
@@ -106,6 +106,55 @@ it('blocks writes on timeout and accepts a retry without applying an obsolete re
 	expect(store.getState().count).toBe(2)
 	await store.persist.flush()
 	expect(write).toHaveBeenCalledOnce()
+	store.persist.dispose()
+})
+
+it.each(['acknowledges', 'rejects'])('keeps a future-version error when an older write %s', async (outcome) => {
+	type State = { count: number }
+	let snapshot: StoredSnapshot<State> = { state: { count: 0 }, version: 1 }
+	let finishWrite = (): void => undefined
+	let signalWrite = (): void => undefined
+	const writeError = new Error('Write rejected')
+	const writing = new Promise<void>((resolve) => {
+		signalWrite = resolve
+	})
+	const store = createStore<State>()(
+		persist(() => ({ count: 0 }), {
+			version: 1,
+			storage: {
+				read: () => snapshot,
+				write: () =>
+					new Promise<void>((resolve, reject) => {
+						finishWrite = () => {
+							if (outcome === 'rejects') reject(writeError)
+							else resolve()
+						}
+						signalWrite()
+					}),
+				remove: () => undefined,
+			},
+		}),
+	)
+	await Promise.resolve()
+	store.setState({ count: 2 })
+	const flushed = store.persist.flush()
+	const writeResult = outcome === 'rejects' ? expect(flushed).rejects.toBe(writeError) : flushed
+	await writing
+
+	snapshot = { state: { count: 3 }, version: 2 }
+	const restore = await store.persist.restore()
+	expect(restore.status).toBe('error')
+	expect(restore.error).toBeInstanceOf(FutureVersionError)
+
+	finishWrite()
+	await writeResult
+	expect(store.persist.status.getState()).toMatchObject({
+		restore: 'error',
+		write: outcome === 'rejects' ? 'error' : 'idle',
+		writeBlocked: 'future-version',
+		error: restore.error,
+	})
+	await expect(store.persist.flush()).rejects.toBe(restore.error)
 	store.persist.dispose()
 })
 

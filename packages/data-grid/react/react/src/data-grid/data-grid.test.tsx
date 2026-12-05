@@ -1,5 +1,5 @@
 import { createTable, createColumns } from '@ez-kit/data-grid-core'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -7,10 +7,12 @@ import { GridComponentsProvider } from '../components-context'
 import { prepareDataGridTable } from '../prepare-table'
 import { TEST_FEATURES, renderWithComponents } from '../test-utils'
 import { ActionBarVariant } from '../types'
+import { useDataGrid } from '../use-data-grid'
 
 import { DataGrid } from './data-grid'
 
 import type { DataTable, GridFeatures, ResizerProps } from '../types'
+import type { ControlledTableState } from '../use-data-grid'
 import type { DeletingConfig } from '@ez-kit/data-grid-core'
 
 type User = {
@@ -550,16 +552,18 @@ describe('<DataGrid> bulk delete confirmation', () => {
 		expect(document.querySelector('dialog')).toBeNull()
 	})
 
-	it('falls back to the per-row handler, once per selected row, when bulk names none', async () => {
+	it('invokes the explicit bulk handler once without calling single deletion', async () => {
 		const user = userEvent.setup()
 		const onDelete = vi.fn()
-		const table = makeTable({ selection: true, deleting: { onDelete, bulk: true } })
+		const bulkDelete = vi.fn()
+		const table = makeTable({ selection: true, deleting: { onDelete, bulk: { onDelete: bulkDelete } } })
 		table.grid.selection.bar = { variant: ActionBarVariant.Floating }
 		table.setRowSelection({ '1': true, '2': true })
 		renderWithComponents(<DataGrid table={table} />)
 
 		await user.click(bulkDeleteButton())
-		expect(onDelete).toHaveBeenCalledTimes(2)
+		expect(bulkDelete).toHaveBeenCalledTimes(1)
+		expect(onDelete).not.toHaveBeenCalled()
 	})
 
 	it('opens the ConfirmDialog and defers the delete when confirmation is set', async () => {
@@ -618,6 +622,52 @@ describe('<DataGrid> bulk delete confirmation', () => {
 
 		await user.click(bulkDeleteButton())
 		expect(screen.getByText('Remove these?')).toBeInTheDocument()
+	})
+
+	it('shows the count of staged IDs when selected rows are off page', async () => {
+		const user = userEvent.setup()
+		const onDelete = vi.fn()
+		const { table } = makeBulkTable({ onDelete, confirmation: true })
+		table.setData([])
+		table.setRowSelection({ '1': true, '2': true })
+		renderWithComponents(<DataGrid table={table} />)
+
+		await user.click(bulkDeleteButton())
+		expect(screen.getByText(/Delete 2 rows\?/)).toBeInTheDocument()
+		act(() => {
+			table.setRowSelection({ '2': true })
+		})
+		expect(screen.getByText(/Delete 2 rows\?/)).toBeInTheDocument()
+		await act(() => table.deleting.bulk.confirm())
+		expect(onDelete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ rowIds: ['1', '2'] }))
+	})
+
+	it('retains originals between controlled page updates and accepts supplied originals', () => {
+		const { result, rerender } = renderHook(
+			({ data, state }: { data: User[]; state: ControlledTableState<GridFeatures> }) =>
+				useDataGrid({
+					features: TEST_FEATURES,
+					data,
+					columns: COLUMNS,
+					selection: { keepRows: true },
+					state,
+				}),
+			{
+				initialProps: {
+					data: USERS.slice(0, 1),
+					state: { rowSelection: { '1': true } },
+				},
+			},
+		)
+		const supplied = { id: 3, name: 'Charlie', age: 30 }
+		expect(result.current.store.state.rowSelectionData).toEqual({ '1': USERS[0] })
+		rerender({
+			data: USERS.slice(1),
+			state: { rowSelection: { '1': true, '2': true, '3': true }, rowSelectionData: { '3': supplied } },
+		})
+		expect(result.current.store.state.rowSelectionData).toEqual({ '1': USERS[0], '2': USERS[1], '3': supplied })
+		rerender({ data: [], state: { rowSelection: { '3': true } } })
+		expect(result.current.store.state.rowSelectionData).toEqual({ '3': supplied })
 	})
 
 	it('hands the whole selection to a description function', async () => {

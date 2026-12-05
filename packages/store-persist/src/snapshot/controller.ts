@@ -185,14 +185,16 @@ export function createSnapshotController<Store extends object, State extends obj
 				if (generation !== connection) return
 				if (remove) {
 					if (resetFence === fence) resetFence = undefined
-					writeAllowed = true
+					if (readGeneration === readId) writeAllowed = true
 				}
 				for (const [key, changed] of dirty) if (changed <= fence) dirty.delete(key)
-				if (scheduledRevision === fence) update({ write: 'idle', writeBlocked: null, error: null })
+				if (scheduledRevision === fence)
+					update({ write: 'idle', ...(readGeneration === readId ? { writeBlocked: null, error: null } : {}) })
 				if (dirty.size && !remove) schedule()
 			})
 		writeTail = operation.catch((error: unknown) => {
-			if (generation === connection && scheduledRevision === fence) update({ write: 'error', error })
+			if (generation === connection && scheduledRevision === fence)
+				update({ write: 'error', ...(readGeneration === readId ? { error } : {}) })
 			throw asError(error)
 		})
 		if (remove) {

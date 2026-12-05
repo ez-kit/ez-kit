@@ -47,6 +47,7 @@ import { cellFlashingFeature } from './flashing'
 import { infiniteFeature } from './infinite'
 import { loadingFeature } from './loading'
 import { rowOrderingFeature } from './ordering'
+import { rowSelectionDataFeature } from './selection/row-selection-data'
 
 /**
  * Every feature this package ships, stock and custom, in one object.
@@ -100,4 +101,5 @@ export const allDataGridFeatures = tableFeatures({
 	infiniteFeature,
 	loadingFeature,
 	rowOrderingFeature,
+	rowSelectionDataFeature,
 })

@@ -48,6 +48,14 @@
 		"exportName": "ValidationExample"
 	},
 	{
+		"id": "form-devtools",
+		"label": "TanStack Devtools",
+		"group": "form",
+		"groupLabel": "Form",
+		"sourceFile": "components/devtools.tsx",
+		"exportName": "DevtoolsExample"
+	},
+	{
 		"id": "form-native-api",
 		"label": "Native API",
 		"group": "form",

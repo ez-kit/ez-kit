@@ -6,6 +6,16 @@
 import type { ComponentType } from 'react'
 
 export const exampleModules: Record<string, () => Promise<Record<string, ComponentType>>> = {
+	'components/query-start.tsx': () =>
+		import('./query-example-loader').then((module) => module.loadQueryStartExamples()),
+	'components/query-shared-source.tsx': () =>
+		import('./query-example-loader').then((module) => module.loadQuerySharedSourceExamples()),
+	'components/query-pagination.tsx': () =>
+		import('./query-example-loader').then((module) => module.loadQueryPaginationExamples()),
+	'components/query-source.tsx': () =>
+		import('./query-example-loader').then((module) => module.loadQuerySourceExample()),
+	'components/editing/query-modal.tsx': () =>
+		import('./query-example-loader').then((module) => module.loadQueryModalExample()),
 	'components/base/column-visibility.tsx': () => import('./components/base/column-visibility'),
 	'components/base/editing.tsx': () => import('./components/base/editing'),
 	'components/base/filtering.tsx': () => import('./components/base/filtering'),
@@ -47,6 +57,7 @@ export const exampleModules: Record<string, () => Promise<Record<string, Compone
 	'components/custom-filter-panel.tsx': () => import('./components/custom-filter-panel'),
 	'components/date-cell.tsx': () => import('./components/date-cell'),
 	'components/default-options.tsx': () => import('./components/default-options'),
+	'components/devtools.tsx': () => import('./components/devtools'),
 	'components/delete-confirmation.tsx': () => import('./components/delete-confirmation'),
 	'components/deleting/rollback.tsx': () => import('./components/deleting/rollback'),
 	'components/editing/modes.tsx': () => import('./components/editing/modes'),

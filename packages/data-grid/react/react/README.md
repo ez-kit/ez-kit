@@ -157,6 +157,22 @@ Full guide: [Filter fields](https://ez-kit-docs.vercel.app/docs/data-grid/filter
 
 `extractState` / `parseState` (Layer 1 utilities) and `useExtractedState` (Layer 2 reactive hook) let you serialize grid state to the URL or storage and rehydrate it. `parseState` is defensive against malformed/untrusted input and never throws.
 
+## Debugging
+
+Pass `debug: { debugRows: true }` to `useDataGrid()` for row diagnostics in development.
+To inspect the table in TanStack Devtools, set a unique `devtoolsKey` and register the returned
+table with `useTanStackTableDevtools(table)`. [Devtools guide](https://ez-kit-docs.vercel.app/docs/data-grid/devtools).
+
 ## License
 
 MIT
+
+### Read-only form validation
+
+`table.editing.validateValues(values)` and `table.creating.validateValues(values)` return
+`ValidationCheckResult`: `{ status: 'valid' }`, `{ status: 'invalid', errors, formError }`,
+or `{ status: 'cancelled' }`. `FormModalProps.validate(values)` exposes the same result in React.
+Replace earlier `result === null` checks with an explicit status branch. Closing, restarting,
+or cancelling validation promptly settles pending checks as `cancelled`, without writing form
+state; an open form with no validator is `valid`. Schema validators still return errors or `null`.
+Concurrent checks are not latest-only; active unexpected errors still reject.

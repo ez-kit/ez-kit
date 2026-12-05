@@ -66,9 +66,13 @@ export function SelectionBarInlineExample() {
 						addLog(`Deleted: ${row.original.name}`)
 					},
 					bulk: {
-						onDelete: ({ rows }) => {
-							const names = rows.map((r) => r.original.name).join(', ')
-							setData((prev) => prev.filter((row) => !rows.some((r) => r.original === row)))
+						onDelete: ({ rowIds }) => {
+							const ids = new Set(rowIds)
+							const names = data
+								.filter((row) => ids.has(String(row.id)))
+								.map((row) => row.name)
+								.join(', ')
+							setData((prev) => prev.filter((row) => !ids.has(String(row.id))))
 							addLog(`Deleted: ${names}`)
 						},
 					},

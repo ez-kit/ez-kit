@@ -60,6 +60,7 @@ export const SCANNED_ROOTS: readonly string[] = [
 	'content/docs/zu-store',
 	'content/docs/va-store',
 	'content/docs/query-react',
+	'content/docs/qc-react',
 ]
 
 /** A page under a scanned root that is deliberately not classified, with the reason it checks nothing. */
@@ -81,11 +82,21 @@ export const DELIBERATELY_UNMAPPED: readonly UnmappedPage[] = [
 
 /** In-scope documentation pages, relative to `apps/docs/`. */
 export const DocPage = {
+	QcIndex: 'content/docs/qc-react/index.mdx',
+	QcPagination: 'content/docs/qc-react/pagination.mdx',
+	QcInfinite: 'content/docs/qc-react/infinite.mdx',
+	QcLists: 'content/docs/qc-react/lists.mdx',
+	QcCrud: 'content/docs/qc-react/crud.mdx',
+	QcReuse: 'content/docs/qc-react/reuse.mdx',
+	QcOrval: 'content/docs/qc-react/orval.mdx',
+	QcPatterns: 'content/docs/qc-react/patterns.mdx',
+	QcApi: 'content/docs/qc-react/api.mdx',
 	AdvancedReact: 'content/docs/data-grid/advanced/react.mdx',
 	AdvancedCore: 'content/docs/data-grid/advanced/core.mdx',
 	Ai: 'content/docs/data-grid/ai.mdx',
 	Architecture: 'content/docs/data-grid/architecture.mdx',
 	ClientVsServer: 'content/docs/data-grid/client-vs-server.mdx',
+	Devtools: 'content/docs/data-grid/devtools.mdx',
 	ColumnsAsyncItems: 'content/docs/data-grid/columns/async-items.mdx',
 	ColumnsCellTypes: 'content/docs/data-grid/columns/cell-types.mdx',
 	ColumnsCustomCellTypes: 'content/docs/data-grid/columns/custom-cell-types.mdx',
@@ -148,6 +159,7 @@ export const DocPage = {
 	FormArraysApi: 'content/docs/form/arrays/api.mdx',
 	FormCustomFields: 'content/docs/form/custom-fields.mdx',
 	FormCustomKit: 'content/docs/form/custom-kit.mdx',
+	FormDevtools: 'content/docs/form/devtools.mdx',
 	FormFields: 'content/docs/form/fields.mdx',
 	FormLayout: 'content/docs/form/layout.mdx',
 	FormNativeApi: 'content/docs/form/native-api.mdx',
@@ -236,6 +248,7 @@ export const DocPage = {
 	VaStability: 'content/docs/va-store/stability.mdx',
 	// --- @ez-kit/query-react ---
 	QueryAi: 'content/docs/query-react/ai.mdx',
+	QueryCollection: 'content/docs/query-react/collection.mdx',
 	QueryDataUnderGate: 'content/docs/query-react/data-under-gate.mdx',
 	QueryIndex: 'content/docs/query-react/index.mdx',
 	QueryInfinite: 'content/docs/query-react/infinite-query.mdx',
@@ -567,6 +580,11 @@ const CELL_CONFIG_PREFIX = 'config.'
 const FORM_RECEIVER_PREFIX = 'form.'
 
 export const PAGE_ENTRIES: readonly PageEntry[] = [
+	{
+		page: DocPage.Devtools,
+		optionTables: [],
+		nonOptionTables: [],
+	},
 	{
 		page: DocPage.Architecture,
 		optionTables: [],
@@ -1287,6 +1305,11 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 		],
 	},
 	{
+		page: DocPage.FormDevtools,
+		optionTables: [],
+		nonOptionTables: [],
+	},
+	{
 		page: DocPage.FormNativeApi,
 		optionTables: [
 			// Rows are written `form.Field`, so the receiver prefix is stripped and
@@ -1405,7 +1428,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	},
 	{
 		page: DocPage.SelectionIndex,
-		optionTables: [{ heading: 'Options', roots: [GRID_TYPE.UseDataGridConfig], expectedCount: 8 }],
+		optionTables: [{ heading: 'Options', roots: [GRID_TYPE.UseDataGridConfig], expectedCount: 9 }],
 		nonOptionTables: [],
 	},
 	{
@@ -1763,6 +1786,24 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	{ page: DocPage.VaPersistQuickStartStorage, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistQuickStartUrl, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.VaPersistTypescript, optionTables: [], nonOptionTables: [] },
+
+	{ page: DocPage.QcIndex, optionTables: [], nonOptionTables: [] },
+	{
+		page: DocPage.QcApi,
+		optionTables: [
+			{
+				heading: 'Applied parameters',
+				roots: [{ module: TypeModule.QcReact, name: 'GridCollectionParams' }],
+				expectedCount: 3,
+			},
+			{
+				heading: 'Invalidation policy',
+				roots: [{ module: TypeModule.QcReact, name: 'InvalidationPolicy' }],
+				expectedCount: 2,
+			},
+		],
+		nonOptionTables: [{ heading: 'Exports', reason: 'Exported functions, not configuration keys.' }],
+	},
 	// --- @ez-kit/query-react ------------------------------------------------
 	{
 		page: DocPage.QueryAi,
@@ -1774,6 +1815,14 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	{ page: DocPage.QueryInfinite, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.QueryMutation, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.QueryMutationWorkflows, optionTables: [], nonOptionTables: [] },
+	{ page: DocPage.QcPagination, optionTables: [], nonOptionTables: [] },
+	{ page: DocPage.QcInfinite, optionTables: [], nonOptionTables: [] },
+	{ page: DocPage.QcCrud, optionTables: [], nonOptionTables: [] },
+	{ page: DocPage.QcReuse, optionTables: [], nonOptionTables: [] },
+	{ page: DocPage.QcOrval, optionTables: [], nonOptionTables: [] },
+	{ page: DocPage.QcPatterns, optionTables: [], nonOptionTables: [] },
+	{ page: DocPage.QcLists, optionTables: [], nonOptionTables: [] },
+	{ page: DocPage.QueryCollection, optionTables: [], nonOptionTables: [] },
 	{ page: DocPage.QuerySsrPrefetch, optionTables: [], nonOptionTables: [] },
 	{
 		page: DocPage.QueryStates,

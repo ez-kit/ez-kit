@@ -153,18 +153,19 @@ function resolveConfirmationText<TRow extends object>(
 }
 
 /**
- * Bulk confirmation text. The `description` function is handed the whole selection rather than
- * one row — see {@link BulkConfirmationConfig} — and falls back to count-aware default copy.
+ * Bulk confirmation uses the staged target IDs for its default count. Custom descriptions
+ * also receive any matching row instances.
  */
 function resolveBulkConfirmationText<TRow extends object>(
 	options: BulkConfirmationConfig<TRow>,
 	rows: Row<GridFeatures, TRow>[],
+	rowIds: readonly string[],
 	messages: GridMessages['deleting'],
 ): { title: string; description: string } {
 	const title = options.title ?? messages.bulkTitle
 	const desc = options.description
 	const description =
-		typeof desc === 'function' ? desc(rows) : (desc ?? messages.bulkDescription({ count: rows.length }))
+		typeof desc === 'function' ? desc(rows, rowIds) : (desc ?? messages.bulkDescription({ count: rowIds.length }))
 	return { title, description }
 }
 
@@ -186,34 +187,32 @@ function hasConfirmDialog<TRow extends object>(table: Table<GridFeatures, TRow>)
 	return isFeatureEnabled(table.options.deleting?.confirmation) || bulkConfirmationOptions(table) !== undefined
 }
 
+function DeleteError() {
+	const table = useDataGridTable()
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional deleting feature
+	const failure = useDataGridState((state) => state.deleting?.failure)
+	return failure ? <div role='alert'>{table.grid.messages.deleting.error}</div> : null
+}
+
 function ConfirmDialogRenderer() {
 	const table = useDataGridTable()
 	const { ConfirmDialog } = useGridComponents().deleting
-	// Prompt targets stay live, matching core's confirm-time selection semantics.
-	const { pendingId, pendingBulk, pendingRow, selectedRows } = useDataGridState(
+	const { pendingId, pendingBulkIds, pendingRow, selectedRows } = useDataGridState(
 		(state) => {
 			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional deleting feature
 			const pendingId = state.deleting?.pendingRowId ?? null
 			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional deleting feature
-			const pendingBulk = state.deleting?.pendingBulk ?? false
-			// Core resolves selected IDs against the current row model at confirm time.
-			// Preserve selection-key order and omit off-page/filtered-out targets exactly as it does.
-			const byId = pendingBulk ? new Map(table.getRowModel().rows.map((row) => [row.id, row])) : undefined
-			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional selection feature
-			const selection = state.rowSelection ?? {}
-			const selectedRows = pendingBulk
-				? Object.entries(selection)
-						// Consumer-owned selection atoms can contain false at runtime, as in Core deleting.
-						// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-						.filter(([, selected]) => selected)
-						.flatMap(([id]) => {
-							const row = byId?.get(id)
-							return row ? [row] : []
-						})
-				: []
+			const pendingBulkIds = state.deleting?.pendingBulkIds
+			const byId =
+				pendingBulkIds === undefined ? undefined : new Map(table.getRowModel().rows.map((row) => [row.id, row]))
+			const selectedRows =
+				pendingBulkIds?.flatMap((id) => {
+					const row = byId?.get(id)
+					return row ? [row] : []
+				}) ?? []
 			return {
 				pendingId,
-				pendingBulk,
+				pendingBulkIds,
 				pendingRow: pendingId === null ? undefined : table.getRowModel().rows.find((row) => row.id === pendingId),
 				selectedRows,
 			}
@@ -221,7 +220,7 @@ function ConfirmDialogRenderer() {
 		{
 			compare: (a, b) =>
 				a.pendingId === b.pendingId &&
-				a.pendingBulk === b.pendingBulk &&
+				a.pendingBulkIds === b.pendingBulkIds &&
 				a.pendingRow === b.pendingRow &&
 				shallow(a.selectedRows, b.selectedRows),
 		},
@@ -239,8 +238,13 @@ function ConfirmDialogRenderer() {
 	// A staged bulk delete takes precedence: it is the gesture the user just made. Core owns
 	// both the staging and the run, so this only renders the prompt and reports the answer.
 	const bulkOptions = bulkConfirmationOptions(table)
-	if (pendingBulk && bulkOptions) {
-		const { title, description } = resolveBulkConfirmationText(bulkOptions, selectedRows, table.grid.messages.deleting)
+	if (pendingBulkIds && bulkOptions) {
+		const { title, description } = resolveBulkConfirmationText(
+			bulkOptions,
+			selectedRows,
+			pendingBulkIds,
+			table.grid.messages.deleting,
+		)
 		return (
 			<ConfirmDialog
 				open
@@ -248,14 +252,14 @@ function ConfirmDialogRenderer() {
 				description={description}
 				onConfirm={() => {
 					hasConfirmed.current = true
-					void table.deleting.bulk.confirm()
+					void table.deleting.bulk.confirm().catch(() => undefined)
 				}}
 				onCancel={() => {
 					if (hasConfirmed.current) {
 						hasConfirmed.current = false
 						return
 					}
-					table.deleting.bulk.cancel()
+					table.deleting.bulk.dismiss()
 				}}
 			/>
 		)
@@ -276,14 +280,14 @@ function ConfirmDialogRenderer() {
 			description={description}
 			onConfirm={() => {
 				hasConfirmed.current = true
-				void table.deleting.confirm()
+				void table.deleting.confirm().catch(() => undefined)
 			}}
 			onCancel={() => {
 				if (hasConfirmed.current) {
 					hasConfirmed.current = false
 					return
 				}
-				table.deleting.cancel()
+				table.deleting.dismiss()
 			}}
 		/>
 	)
@@ -698,6 +702,7 @@ function DataGridControlled<TFeatures extends TableFeatures, TRow extends object
 												<GridBody>{children}</GridBody>
 												{writeOptions.creating?.mode === CreatingMode.Modal && <CreatingModal />}
 												{writeOptions.editing?.mode === EditingMode.Modal && <EditingModal />}
+												<DeleteError />
 												<ConfirmDialogRenderer />
 											</GridRoot>
 										</ItemsSourceProvider>
