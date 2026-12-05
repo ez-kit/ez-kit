@@ -1,5 +1,7 @@
 import { isPromiseLike } from '../async-value'
 
+import { storageIdentities } from './storage'
+
 import type { SnapshotStorage, StoredSnapshot, StringStorage } from './storage'
 
 type JsonOptions = {
@@ -18,7 +20,7 @@ export function createJSONStorage<T extends object = object>(
 			throw new TypeError('Invalid persistence snapshot')
 		return value as StoredSnapshot<T>
 	}
-	return {
+	const snapshotStorage: SnapshotStorage<T> = {
 		bind: (key) => ({
 			read() {
 				const raw = storage.getItem(key)
@@ -29,4 +31,6 @@ export function createJSONStorage<T extends object = object>(
 			...(storage.subscribe ? { subscribe: (notify) => storage.subscribe?.(key, notify) ?? (() => undefined) } : {}),
 		}),
 	}
+	storageIdentities.set(snapshotStorage, storageIdentities.get(storage) ?? storage)
+	return snapshotStorage
 }

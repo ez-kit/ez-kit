@@ -1,3 +1,5 @@
+import { storageIdentities } from './storage'
+
 import type { StorageChange, StringStorage } from './storage'
 
 type Subscription = { key: string; notify: StorageChange }
@@ -13,9 +15,14 @@ function publish(storage: Storage, key: string | null, origin?: symbol): void {
 	}
 }
 
+const webStorageIdentities = {
+	localStorage: Symbol('localStorage'),
+	sessionStorage: Symbol('sessionStorage'),
+}
+
 function webStorage(kind: 'localStorage' | 'sessionStorage'): StringStorage {
 	const getStorage = () => window[kind]
-	return {
+	const adapter: StringStorage = {
 		getItem: (key) => getStorage().getItem(key),
 		setItem(key, value, origin) {
 			const storage = getStorage()
@@ -54,6 +61,8 @@ function webStorage(kind: 'localStorage' | 'sessionStorage'): StringStorage {
 			}
 		},
 	}
+	storageIdentities.set(adapter, webStorageIdentities[kind])
+	return adapter
 }
 
 export function localStorageAdapter(): StringStorage {

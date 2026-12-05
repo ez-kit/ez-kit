@@ -1,7 +1,7 @@
 import { attachCapability, isManagedStoreConstruction, serializeStoreId } from '@ez-kit/store-core'
 
 import { createSnapshotController } from './controller'
-import { isRouteSnapshotStorage } from './storage'
+import { isRouteSnapshotStorage, storageIdentities } from './storage'
 
 import type { SnapshotHandle, SnapshotPersistOptions } from './controller'
 import type { PluginContext, StoreId, StorePort } from '@ez-kit/store-core'
@@ -48,7 +48,22 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 
 	if (multipleSources) {
 		const fields = new Map<string, string>()
-		for (const { controller, label } of entries) {
+		const targets = new Map<object | symbol, Map<string | undefined, number>>()
+		for (const [index, { options, controller, label }] of entries.entries()) {
+			const { storage } = options
+			if (!isRouteSnapshotStorage(storage)) {
+				const identity = storageIdentities.get(storage) ?? storage
+				const keys = targets.get(identity) ?? new Map<string | undefined, number>()
+				const previous = keys.get(options.name)
+				if (previous !== undefined) {
+					const key = options.name === undefined ? '' : ` for key "${options.name}"`
+					throw new Error(
+						`Persistence entries ${String(previous + 1)} and ${String(index + 1)} target the same storage record${key}`,
+					)
+				}
+				keys.set(options.name, index)
+				targets.set(identity, keys)
+			}
 			for (const key of Object.keys(controller.initialSlice)) {
 				const previous = fields.get(key)
 				if (previous !== undefined)

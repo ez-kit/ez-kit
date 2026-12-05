@@ -24,6 +24,9 @@ export type SnapshotStorage<T extends object> = {
 	bind(key: string): PersistBinding<T>
 }
 
+// Keep storage identity internal and available without opening storage during store creation.
+export const storageIdentities = new WeakMap<object, object | symbol>()
+
 /** Storage whose connection follows the owning React view. */
 export type RouteSnapshotStorage = {
 	readonly kind: 'route-query'

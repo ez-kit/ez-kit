@@ -39,7 +39,11 @@ memory history. In your app, use the browser URL to share the filter.
 Use an options object for one storage or an array for several. Give each storage a
 stable set of fields through `partialize`. If two storages select the same field,
 creating the store throws an error. Each storage restores its own fields independently.
-When using the same key-based adapter for several entries, give each its own `name`.
+Give entries that share a key-based storage distinct `name` values. If two entries
+target the same recognized record, store creation throws before reading or writing.
+For example, the same `name` works across localStorage and sessionStorage, which are
+separate storage areas. For custom adapters that hide a shared destination, assign
+distinct keys in the adapter configuration.
 
 ```ts
 const [url, preferences] = await persistControls(store).flushAll()

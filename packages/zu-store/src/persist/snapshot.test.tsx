@@ -8,12 +8,20 @@ import { createStoreCache } from '../store-cache'
 
 import { createSearchParamsStorage, ReactRouterPersistProvider } from './url/react-router'
 
-import { createJSONStorage, FutureVersionError, localStorageAdapter, persist, snapshotStorageKey } from './index'
+import {
+	createJSONStorage,
+	FutureVersionError,
+	localStorageAdapter,
+	persist,
+	sessionStorageAdapter,
+	snapshotStorageKey,
+} from './index'
 
 import type { PersistBinding, StoredSnapshot } from './index'
 
 afterEach(() => {
 	localStorage.clear()
+	sessionStorage.clear()
 	vi.useRealTimers()
 })
 
@@ -283,6 +291,80 @@ it('rejects overlapping fields before connecting any storage', () => {
 		),
 	).toThrow('Persistence field "width" is selected by both "storage 1" and "URL"')
 	expect(read).not.toHaveBeenCalled()
+})
+
+it('rejects duplicate storage records across separate localStorage adapters', () => {
+	type State = { width: number; height: number }
+	expect(() =>
+		createStore<State>()(
+			persist<State>(
+				() => ({ width: 320, height: 240 }),
+				[
+					{
+						name: 'grid',
+						storage: createJSONStorage(localStorageAdapter()),
+						partialize: ({ width }) => ({ width }),
+					},
+					{
+						name: 'grid',
+						storage: createJSONStorage(localStorageAdapter()),
+						partialize: ({ height }) => ({ height }),
+					},
+				],
+			),
+		),
+	).toThrow('Persistence entries 1 and 2 target the same storage record for key "grid"')
+})
+
+it('rejects duplicate storage records across JSON wrappers before custom storage I/O', () => {
+	type State = { width: number; height: number }
+	const raw = { getItem: vi.fn(() => null), setItem: vi.fn(), removeItem: vi.fn() }
+	expect(() =>
+		createStore<State>()(
+			persist<State>(
+				() => ({ width: 320, height: 240 }),
+				[
+					{ name: 'grid', storage: createJSONStorage(raw), partialize: ({ width }) => ({ width }) },
+					{ name: 'grid', storage: createJSONStorage(raw), partialize: ({ height }) => ({ height }) },
+				],
+			),
+		),
+	).toThrow('Persistence entries 1 and 2 target the same storage record for key "grid"')
+	expect(raw.getItem).not.toHaveBeenCalled()
+	expect(raw.setItem).not.toHaveBeenCalled()
+})
+
+it('allows the same name in separate storage areas and different names in one area', async () => {
+	type State = { width: number; height: number; theme: string }
+	const store = createStore<State>()(
+		persist<State>(
+			() => ({ width: 320, height: 240, theme: 'light' }),
+			[
+				{
+					name: 'grid',
+					storage: createJSONStorage(localStorageAdapter()),
+					partialize: ({ width }) => ({ width }),
+				},
+				{
+					name: 'grid',
+					storage: createJSONStorage(sessionStorageAdapter()),
+					partialize: ({ height }) => ({ height }),
+				},
+				{
+					name: 'appearance',
+					storage: createJSONStorage(localStorageAdapter()),
+					partialize: ({ theme }) => ({ theme }),
+				},
+			],
+		),
+	)
+	await Promise.resolve()
+	store.setState({ width: 720, height: 480, theme: 'dark' })
+	await store.persist.flushAll()
+	expect(JSON.parse(localStorage.getItem('grid') ?? 'null')).toEqual({ version: 0, state: { width: 720 } })
+	expect(JSON.parse(sessionStorage.getItem('grid') ?? 'null')).toEqual({ version: 0, state: { height: 480 } })
+	expect(JSON.parse(localStorage.getItem('appearance') ?? 'null')).toEqual({ version: 0, state: { theme: 'dark' } })
+	store.persist.dispose()
 })
 
 it('restores disjoint fields and returns a settled result for each source', async () => {
