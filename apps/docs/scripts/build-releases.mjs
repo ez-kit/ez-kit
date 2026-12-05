@@ -109,11 +109,14 @@ const publicationTimes = new Map(
 const releases = []
 
 for (const batch of batches) {
-	const packages = batch.packages.filter(({ name, version }) => publicationTimes.get(name)?.[version])
+	const packages = batch.packages.flatMap((entry) => {
+		const publishedAt = publicationTimes.get(entry.name)?.[entry.version]
+		return publishedAt ? [{ ...entry, publishedAt }] : []
+	})
 	if (!packages.length) continue
 
 	const publishedAt = packages
-		.map(({ name, version }) => publicationTimes.get(name)[version])
+		.map((entry) => entry.publishedAt)
 		.sort()
 		.at(-1)
 	packages.sort((a, b) => a.name.localeCompare(b.name))

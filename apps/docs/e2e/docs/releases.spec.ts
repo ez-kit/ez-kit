@@ -32,3 +32,34 @@ test('opens the latest notes and keeps the archive available when switching rele
 	await expect(notes.getByRole('heading', { level: 1 })).toHaveText(latestDate ?? '')
 	await expect(notes.getByRole('heading', { level: 1 })).toBeInViewport()
 })
+
+test('links an archived batch to the exact package version and its independent history', async ({ page }) => {
+	await page.goto('/releases/288')
+	const packageName = '@ez-kit/data-grid-react'
+	const packagePath = '/releases/packages/data-grid-react'
+	const archivedVersion = '0.18.0'
+	const packageLink = page.getByRole('article').getByRole('link', { name: packageName, exact: true })
+	const groupNotes = await packageLink.locator('xpath=ancestor::section').locator('.prose').innerText()
+	await expect(packageLink).toHaveAttribute('href', `${packagePath}/${archivedVersion}`)
+	await packageLink.click()
+	await expect(page).toHaveURL(new RegExp(`${packagePath}/${archivedVersion.replaceAll('.', '\\.')}$`))
+
+	const notes = page.getByRole('article')
+	const history = page.getByRole('complementary', { name: 'Version history' })
+	await expect(notes.getByRole('heading', { level: 1 })).toHaveText(packageName)
+	await expect(notes.locator('.prose')).toHaveText(groupNotes)
+	await expect(notes.getByRole('link', { name: 'View release' })).toHaveAttribute('href', '/releases/288')
+	await expect(history.locator('[aria-current="page"]')).toHaveAttribute('href', `${packagePath}/${archivedVersion}`)
+
+	const latest = history.getByRole('link').first()
+	await expect(latest).toHaveAttribute('href', packagePath)
+	const latestVersion = await latest.locator('.font-mono').innerText()
+	expect(latestVersion).not.toBe(archivedVersion)
+	await latest.click()
+	await expect(page).toHaveURL(new RegExp(`${packagePath}$`))
+	await expect(notes.getByText(latestVersion, { exact: true })).toBeVisible()
+	await expect(latest).toHaveAttribute('aria-current', 'page')
+
+	const missing = await page.goto(`${packagePath}/999.0.0`)
+	expect(missing?.status()).toBe(404)
+})
