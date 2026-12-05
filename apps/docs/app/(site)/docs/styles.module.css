@@ -126,3 +126,14 @@
 	outline: 2px solid var(--color-fd-ring);
 	outline-offset: -2px;
 }
+
+/* Version URLs scope the sidebar to the right section, but the menu shows a single Releases link. */
+.container :global(:is(#nd-sidebar, #nd-sidebar-mobile) a[href*='/releases/']) {
+	display: none;
+}
+
+.container
+	:global(:is(#nd-sidebar, #nd-sidebar-mobile):has(a[data-active='true'][href*='/releases/']) a[href$='/releases']) {
+	background-color: var(--color-fd-accent);
+	color: var(--color-fd-accent-foreground);
+}

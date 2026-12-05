@@ -9,15 +9,17 @@ import type { Release } from '@/lib/releases'
 type ReleaseViewProps = {
 	release: Release
 	releases: Release[]
+	basePath?: string
+	packageNames?: string[]
 }
 
-export function ReleaseView({ release, releases }: ReleaseViewProps) {
+export function ReleaseView({ release, releases, basePath = '/releases', packageNames }: ReleaseViewProps) {
 	const { publishedAt, pullRequest, packages } = release
 	return (
 		<ReleaseLayout
 			title='Release history'
 			history={releases.map(({ id, pullRequest, publishedAt }, index) => ({
-				href: index === 0 ? '/releases' : `/releases/${id}`,
+				href: index === 0 ? basePath : `${basePath}/${id}`,
 				label: <time dateTime={publishedAt}>{formatReleaseDate(publishedAt)}</time>,
 				detail: pullRequest ? `#${pullRequest}` : id.slice(0, 7),
 				current: id === release.id,
@@ -37,6 +39,22 @@ export function ReleaseView({ release, releases }: ReleaseViewProps) {
 				)}
 				<ReleaseHistoryLink>Browse release history</ReleaseHistoryLink>
 			</div>
+			{packageNames && (
+				<nav
+					aria-label='Package changelogs'
+					className='mt-5 flex flex-wrap gap-2'
+				>
+					{packageNames.map((name) => (
+						<Link
+							key={name}
+							href={packageChangelogHref(name)}
+							className='rounded-md border px-2.5 py-1 text-sm text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground'
+						>
+							{name}
+						</Link>
+					))}
+				</nav>
+			)}
 			<div className='mt-8 space-y-8'>
 				{packages.map(({ name, version, notes }) => (
 					<section

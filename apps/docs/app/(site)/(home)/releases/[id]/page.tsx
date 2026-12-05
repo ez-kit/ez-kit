@@ -1,8 +1,7 @@
 import { notFound } from 'next/navigation'
 
+import { ReleaseView } from '@/components/releases/release-view'
 import { formatReleaseDate, getReleases } from '@/lib/releases'
-
-import { ReleaseView } from '../release-view'
 
 import type { Metadata } from 'next'
 

@@ -36,7 +36,7 @@ test('opens the latest notes and keeps the archive available when switching rele
 test('links an archived batch to the exact package version and its independent history', async ({ page }) => {
 	await page.goto('/releases/288')
 	const packageName = '@ez-kit/data-grid-react'
-	const packagePath = '/releases/packages/data-grid-react'
+	const packagePath = '/docs/data-grid/releases/data-grid-react'
 	const archivedVersion = '0.18.0'
 	const packageLink = page.getByRole('article').getByRole('link', { name: packageName, exact: true })
 	const groupNotes = await packageLink.locator('xpath=ancestor::section').locator('.prose').innerText()
@@ -44,12 +44,18 @@ test('links an archived batch to the exact package version and its independent h
 	await packageLink.click()
 	await expect(page).toHaveURL(new RegExp(`${packagePath}/${archivedVersion.replaceAll('.', '\\.')}$`))
 
-	const notes = page.getByRole('article')
+	const notes = page.locator('#nd-page article')
 	const history = page.getByRole('complementary', { name: 'Version history' })
 	await expect(notes.getByRole('heading', { level: 1 })).toHaveText(packageName)
 	await expect(notes.locator('.prose')).toHaveText(groupNotes)
 	await expect(notes.getByRole('link', { name: 'View release' })).toHaveAttribute('href', '/releases/288')
 	await expect(history.locator('[aria-current="page"]')).toHaveAttribute('href', `${packagePath}/${archivedVersion}`)
+	const sidebar = page.locator('#nd-sidebar')
+	await expect(sidebar.getByRole('link', { name: 'Getting Started', exact: true })).toBeVisible()
+	await expect(sidebar.getByRole('link', { name: 'Releases', exact: true })).toHaveAttribute(
+		'href',
+		'/docs/data-grid/releases',
+	)
 
 	const latest = history.getByRole('link').first()
 	await expect(latest).toHaveAttribute('href', packagePath)
@@ -59,7 +65,31 @@ test('links an archived batch to the exact package version and its independent h
 	await expect(page).toHaveURL(new RegExp(`${packagePath}$`))
 	await expect(notes.getByText(latestVersion, { exact: true })).toBeVisible()
 	await expect(latest).toHaveAttribute('aria-current', 'page')
+	await page.goto(`/releases/packages/data-grid-react/${archivedVersion}`)
+	await expect(page).toHaveURL(new RegExp(`${packagePath}/${archivedVersion.replaceAll('.', '\\.')}$`))
 
 	const missing = await page.goto(`${packagePath}/999.0.0`)
 	expect(missing?.status()).toBe(404)
+})
+
+test('opens releases from the sidebar of each documentation section', async ({ page }) => {
+	await page.setViewportSize({ width: 1270, height: 900 })
+	for (const section of ['data-grid', 'form', 'qc-react', 'query-react', 'zu-store', 'va-store', 'twc']) {
+		const sectionPath = `/docs/${section}`
+		await page.goto(sectionPath)
+		const releases = page.locator('#nd-sidebar').getByRole('link', { name: 'Releases', exact: true })
+		await expect(releases).toHaveAttribute('href', `${sectionPath}/releases`)
+		await releases.click()
+		await expect(page).toHaveURL(new RegExp(`${sectionPath}/releases$`))
+		await expect(releases).toHaveAttribute('data-active', 'true')
+		await expect(page.locator('#nd-page').getByRole('heading', { level: 1 })).toBeVisible()
+	}
+
+	await page.goto('/docs/data-grid/getting-started')
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.locator('#nd-subnav').getByRole('button', { name: 'Open Sidebar' }).click()
+	const mobileReleases = page.locator('#nd-sidebar-mobile').getByRole('link', { name: 'Releases', exact: true })
+	await expect(mobileReleases).toHaveAttribute('href', '/docs/data-grid/releases')
+	await mobileReleases.click()
+	await expect(page).toHaveURL(/\/docs\/data-grid\/releases$/)
 })

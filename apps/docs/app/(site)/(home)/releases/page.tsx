@@ -1,6 +1,5 @@
+import { ReleaseView } from '@/components/releases/release-view'
 import { getReleases } from '@/lib/releases'
-
-import { ReleaseView } from './release-view'
 
 import type { Metadata } from 'next'
 

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { cache } from 'react'
 
 type PackageVersion = { name: string; version: string; publishedAt: string; notes: string }
-type PackageRelease = PackageVersion & { releaseId: string }
+export type PackageRelease = PackageVersion & { releaseId: string }
 
 export type Release = {
 	id: string
@@ -24,9 +24,25 @@ function packageSlug(name: string) {
 	return name.replace(/^@ez-kit\//, '')
 }
 
+const docsReleaseSections = ['data-grid', 'form', 'qc-react', 'query-react', 'zu-store', 'va-store', 'twc'] as const
+
+function packageSection(slug: string): (typeof docsReleaseSections)[number] | undefined {
+	if (slug.startsWith('data-grid-')) return 'data-grid'
+	if (slug.startsWith('form-')) return 'form'
+	if (slug === 'babel-plugin-twc') return 'twc'
+	if (slug === 'store-core' || slug === 'store-persist') return 'zu-store'
+	return docsReleaseSections.find((section) => section === slug)
+}
+
+export function docsReleasesHref(section: string) {
+	return `/docs/${section}/releases`
+}
+
 export function packageChangelogHref(name: string, version?: string) {
-	const base = `/releases/packages/${encodeURIComponent(packageSlug(name))}`
-	return version ? `${base}/${encodeURIComponent(version)}` : base
+	const slug = packageSlug(name)
+	const section = packageSection(slug)
+	const base = section ? docsReleasesHref(section) : '/releases/packages'
+	return [base, encodeURIComponent(slug), ...(version ? [encodeURIComponent(version)] : [])].join('/')
 }
 
 export const getPackageChangelogs = cache(async () => {
@@ -45,6 +61,31 @@ export const getPackageChangelogs = cache(async () => {
 	}
 	return changelogs
 })
+
+export const getDocsReleaseSections = cache(async () => {
+	const [releases, changelogs] = await Promise.all([getReleases(), getPackageChangelogs()])
+	return new Map<string, { batches: Release[]; packages: Map<string, PackageRelease[]> }>(
+		docsReleaseSections.map((section) => {
+			const packages = new Map([...changelogs].filter(([slug]) => packageSection(slug) === section))
+			const batches = releases.flatMap((release) => {
+				const sectionPackages = release.packages.filter(({ name }) => packages.has(packageSlug(name)))
+				return sectionPackages.length ? [{ ...release, packages: sectionPackages }] : []
+			})
+			return [section, { batches, packages }] as const
+		}),
+	)
+})
+
+export const getDocsReleaseParams = cache(async () =>
+	Array.from(await getDocsReleaseSections()).flatMap(([section, { batches, packages }]) => [
+		{ section, entry: [] as string[] },
+		...batches.map(({ id }) => ({ section, entry: [id] })),
+		...Array.from(packages).flatMap(([slug, history]) => [
+			{ section, entry: [slug] },
+			...history.map(({ version }) => ({ section, entry: [slug, version] })),
+		]),
+	]),
+)
 
 const releaseDate = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' })
 
