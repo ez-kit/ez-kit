@@ -81,9 +81,9 @@
 		margin-inline-start: 1.5rem;
 	}
 
-	.container :global([data-header-body] > button[data-search-full]) {
+	.container :global([data-header-body] > [data-site-search]) {
 		order: 2;
-		width: min(100%, 15rem);
+		width: min(100%, 20rem);
 		margin-inline-start: auto;
 	}
 

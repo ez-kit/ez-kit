@@ -1,9 +1,12 @@
+import { FullSearchWithReleases, SearchWithReleases } from '@/components/search-with-releases'
+
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared'
 
 export function baseOptions(): BaseLayoutProps {
 	return {
 		githubUrl: 'https://github.com/ez-kit/ez-kit',
 		nav: { title: 'ez-kit' },
+		slots: { searchTrigger: { full: FullSearchWithReleases, sm: SearchWithReleases } },
 		links: [
 			{ text: 'Data Grid', url: '/docs/data-grid', active: 'nested-url' },
 			{ text: 'Form', url: '/docs/form', active: 'nested-url' },
