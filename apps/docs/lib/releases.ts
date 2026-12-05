@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { cache } from 'react'
 
-type Release = {
+export type Release = {
 	id: string
 	pullRequest?: string
 	publishedAt: string
