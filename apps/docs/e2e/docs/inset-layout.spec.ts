@@ -86,8 +86,10 @@ test('dark examples match the inset surface', async ({ page }) => {
 	await expect
 		.poll(() => layout.evaluate((element) => getComputedStyle(element, '::before').backgroundColor))
 		.toBe('rgb(23, 23, 23)')
-	const iframe = page.locator('iframe[title="shadcn example: base-plain"]')
-	await iframe.scrollIntoViewIfNeeded()
+	// The Suspense fallback's iframe can be replaced during hydration.
+	await page.getByRole('heading', { name: /render the minimal example/i }).evaluate((heading) => {
+		heading.scrollIntoView({ block: 'start' })
+	})
 	const frame = page.frameLocator('iframe[title="shadcn example: base-plain"]')
 	await expect(frame.getByText('User 1', { exact: true })).toBeVisible()
 	await expect(frame.locator('html')).toHaveCSS('background-color', 'rgb(23, 23, 23)')
