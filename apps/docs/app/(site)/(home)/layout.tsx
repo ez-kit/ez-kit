@@ -1,5 +1,7 @@
 import { HomeLayout } from 'fumadocs-ui/layouts/home'
 
+import { LandingHeader } from '@/components/landing/LandingHeader'
+
 import { baseOptions } from '../../../lib/layout.shared'
 
 import type { ReactNode } from 'react'
@@ -9,5 +11,14 @@ type HomeGroupLayoutProps = {
 }
 
 export default function HomeGroupLayout({ children }: HomeGroupLayoutProps) {
-	return <HomeLayout {...baseOptions()}>{children}</HomeLayout>
+	const options = baseOptions()
+	return (
+		<HomeLayout
+			{...options}
+			nav={{ ...options.nav, transparentMode: 'always' }}
+			slots={{ ...options.slots, header: LandingHeader }}
+		>
+			{children}
+		</HomeLayout>
+	)
 }

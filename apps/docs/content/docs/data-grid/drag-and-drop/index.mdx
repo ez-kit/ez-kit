@@ -28,7 +28,7 @@ npx shadcn@latest add https://ez-kit-docs.vercel.app/r/data-grid-dnd.json
 If you already have the grid from the plain command, this is still the command to run: it copies
 the one file it owns and leaves the rest alone.
 
-```tsx title="src/lib/data-grid.tsx"
+```tsx title="Data Grid setup"
 import { allDataGridFeatures } from '@ez-kit/data-grid-core/features/all'
 import { createDataGrid } from '@ez-kit/data-grid-react'
 
@@ -56,7 +56,7 @@ is installed. Unused, the adapter costs no bundle bytes either way.
 pnpm add @dnd-kit/react@^0.5.3 @dnd-kit/dom@^0.5.3
 ```
 
-```tsx title="src/lib/data-grid.tsx"
+```tsx title="Data Grid setup"
 import { allDataGridFeatures } from '@ez-kit/data-grid-core/features/all'
 import { allComponents, cellTypes } from '@ez-kit/data-grid-heroui'
 import { adapter } from '@ez-kit/data-grid-heroui/dnd'

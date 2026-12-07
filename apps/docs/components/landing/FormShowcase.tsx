@@ -1,6 +1,5 @@
 'use client'
 
-import { motion, useReducedMotion } from 'framer-motion'
 import Link from 'next/link'
 import { useState } from 'react'
 
@@ -40,27 +39,36 @@ const JSON_CODE = `{
 
 export function FormShowcase() {
 	const [mode, setMode] = useState<'jsx' | 'json'>('jsx')
-	const reduced = useReducedMotion()
 	return (
 		<section className='border-t border-violet-100 bg-white px-6 py-20 dark:border-zinc-800 dark:bg-zinc-950 sm:py-28'>
-			<motion.div
-				initial={reduced ? false : { opacity: 0, y: 24 }}
-				whileInView={{ opacity: 1, y: 0 }}
-				viewport={{ once: true, amount: 0.1 }}
-				transition={{ duration: 0.55 }}
-				className='mx-auto max-w-[1200px]'
-			>
+			<div className='mx-auto max-w-[1200px]'>
 				<div className='max-w-2xl'>
-					<p className='text-xs font-bold tracking-[0.16em] text-violet-700 uppercase dark:text-violet-400'>
+					<p
+						data-reveal='scroll'
+						className='text-xs font-bold tracking-[0.16em] text-violet-700 uppercase dark:text-violet-400'
+					>
 						02 / Forms
 					</p>
-					<h2 className='mt-4 text-3xl font-bold tracking-[-0.04em] sm:text-4xl'>One form. Two ways to build it.</h2>
-					<p className='mt-4 text-base leading-7 text-zinc-600 dark:text-zinc-400'>
+					<h2
+						data-reveal='scroll'
+						data-reveal-step={1}
+						className='mt-4 text-3xl font-bold tracking-[-0.04em] sm:text-4xl'
+					>
+						One form. Two ways to build it.
+					</h2>
+					<p
+						data-reveal='scroll'
+						data-reveal-step={2}
+						className='mt-4 text-base leading-7 text-zinc-600 dark:text-zinc-400'
+					>
 						Compose fields in JSX or describe them as data. Switch the view to see the same form rendered from each
 						approach.
 					</p>
 				</div>
-				<div className='mt-10 overflow-hidden rounded-2xl border border-zinc-200 shadow-xl shadow-violet-950/5 dark:border-zinc-800'>
+				<div
+					data-reveal='scroll'
+					className='mt-10 overflow-hidden rounded-2xl border border-zinc-200 shadow-xl shadow-violet-950/5 dark:border-zinc-800'
+				>
 					<div className='flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900'>
 						<span className='text-sm font-semibold'>Create your workspace</span>
 						<div
@@ -116,7 +124,10 @@ export function FormShowcase() {
 						</div>
 					</div>
 				</div>
-				<p className='mt-4 text-sm text-zinc-500'>
+				<p
+					data-reveal='scroll'
+					className='mt-4 text-sm text-zinc-500'
+				>
 					Switching representations resets this example.{' '}
 					<Link
 						href='/docs/form'
@@ -125,7 +136,7 @@ export function FormShowcase() {
 						Explore forms →
 					</Link>
 				</p>
-			</motion.div>
+			</div>
 		</section>
 	)
 }

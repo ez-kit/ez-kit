@@ -16,7 +16,7 @@ Every rule a flavor ships is scoped to one class, so none of it reaches outside 
 The grid's own tokens are declared on that class, so override them there rather than on `:root`:
 
 ```css
-/* in your app's CSS, after importing the flavor's styles.css */
+/* In your app's CSS, after importing the flavor's stylesheet. */
 .ez-shadcn-data-grid {
 	--dg-pin-shadow-color: oklch(0 0 0 / 0.2);
 	--dg-pin-cell-background: var(--card);
@@ -25,10 +25,10 @@ The grid's own tokens are declared on that class, so override them there rather 
 
 ## Where to look
 
-| Flavor | Token source                                                                                                                                  | Selectors                                                                                               |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| shadcn | [`packages/data-grid/react/shadcn/src/styles.css`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/shadcn/src/styles.css) | `.ez-shadcn-data-grid` plus `[data-slot="table"]`, `[data-slot="tr"]`, `[data-pinned]`, `[data-sticky]` |
-| HeroUI | [`packages/data-grid/react/heroui/src/styles.css`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/heroui/src/styles.css) | `.ez-heroui-data-grid` plus the same `data-*` attributes; HeroUI tokens.                                |
+| Flavor | Theme tokens             | Selectors                                                                                               |
+| ------ | ------------------------ | ------------------------------------------------------------------------------------------------------- |
+| shadcn | Your app's shadcn tokens | `.ez-shadcn-data-grid` plus `[data-slot="table"]`, `[data-slot="tr"]`, `[data-pinned]`, `[data-sticky]` |
+| HeroUI | Your app's HeroUI tokens | `.ez-heroui-data-grid` plus the same `data-*` attributes                                                |
 
 ## Rules
 
@@ -38,8 +38,3 @@ The grid's own tokens are declared on that class, so override them there rather 
 ## See also
 
 - [Architecture](/docs/data-grid/architecture) — the three-layer model that makes this contract possible
-
-## Source
-
-- shadcn — [`packages/data-grid/react/shadcn/src/styles.css`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/shadcn/src/styles.css)
-- HeroUI — [`packages/data-grid/react/heroui/src/styles.css`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/heroui/src/styles.css)

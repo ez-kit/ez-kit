@@ -95,7 +95,7 @@ const RATING_CELL_TYPES = {
 
 Or once for a whole grid module, in your [bundle file](/docs/data-grid/getting-started#the-two-shapes) — the usual choice in an app, since every grid built from that bundle inherits the types. The kit imports below are the shadcn flavor's copied source; on HeroUI they come from `@ez-kit/data-grid-heroui`:
 
-```tsx title="src/lib/data-grid.ts"
+```tsx title="Data Grid setup"
 import { allDataGridFeatures } from '@ez-kit/data-grid-core/features/all'
 import { createDataGrid } from '@ez-kit/data-grid-react'
 
@@ -161,7 +161,3 @@ See [Custom Cell Types](/docs/data-grid/columns/custom-cell-types) for the full 
 | `opts.editing` / `opts.creating`                       | `object \| false`     | Passed through unchanged — `{ component, description }`, exactly as on a plain `ColumnDef`.      |
 
 `cell.type` is what the builders set for you; `meta.cell.type` is the derived internal field the engine reads at render time, not something you author.
-
-## Source
-
-- `@ez-kit/data-grid-core` — [`packages/data-grid/core/src/column/create-column-helper/create-column-helper.ts`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/core/src/column/create-column-helper/create-column-helper.ts)

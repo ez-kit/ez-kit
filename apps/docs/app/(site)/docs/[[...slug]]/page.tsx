@@ -10,7 +10,6 @@ import { createRelativeLink } from 'fumadocs-ui/mdx'
 import { notFound } from 'next/navigation'
 
 import { getMDXComponents } from '@/components/mdx'
-import { docsContentDir, gitConfig } from '@/lib/shared'
 import { getPageImage, getPageMarkdownUrl, source } from '@/lib/source'
 
 import type { Metadata } from 'next'
@@ -44,10 +43,7 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
 			<DocsDescription className='mb-0'>{page.data.description}</DocsDescription>
 			<div className='flex flex-row gap-2 items-center border-b pb-6'>
 				<MarkdownCopyButton markdownUrl={markdownUrl} />
-				<ViewOptionsPopover
-					markdownUrl={markdownUrl}
-					githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/${docsContentDir}/${page.path}`}
-				/>
+				<ViewOptionsPopover markdownUrl={markdownUrl} />
 			</div>
 			<DocsBody>
 				<MDX

@@ -1,9 +1,10 @@
 import { DocsLayout } from 'fumadocs-ui/layouts/notebook'
 
+import { DocsPackageMenu } from '@/components/docs-package-menu'
 import { SidebarHighlight } from '@/components/sidebar-highlight'
 import { getDocsReleaseParams } from '@/lib/releases'
 
-import { baseOptions } from '../../../lib/layout.shared'
+import { baseOptions, packageLinks } from '../../../lib/layout.shared'
 import { source } from '../../../lib/source'
 
 import styles from './styles.module.css'
@@ -39,6 +40,10 @@ export default async function DocsGroupLayout({ children }: DocsGroupLayoutProps
 		<DocsLayout
 			tree={tree}
 			{...options}
+			links={[
+				...packageLinks.map((link) => ({ ...link, on: 'nav' as const })),
+				{ type: 'custom', on: 'menu', children: <DocsPackageMenu /> },
+			]}
 			nav={{ ...options.nav, mode: 'top' }}
 			sidebar={{
 				className: '',

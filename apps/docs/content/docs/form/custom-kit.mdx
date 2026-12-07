@@ -61,7 +61,7 @@ Rendered outside that root, `FieldError` has nothing to read and `Label` has not
 
 ## The contract
 
-A kit hands the factory three things: the `<form>` element (`FormElement`), the field kinds (`fields`) and the form-aware components (`components`). The twelve field kinds and the array frame — which carries its entry view as `ArrayField.Item` — go to `fields`; the three components the form needs around them — the submit button and the two layout primitives — go to `components`. Seventeen pieces in all, written in two files. The first, `src/sets.ts`, gathers them into the two bags:
+A kit hands the factory three things: the `<form>` element (`FormElement`), the field kinds (`fields`) and the form-aware components (`components`). The twelve field kinds and the array frame, which carries its entry view as `ArrayField.Item`, go into `fields`. The submit button and the two layout primitives go into `components`:
 
 ```tsx
 import type { AllFormComponents, AllFormFieldSlots } from '@ez-kit/form-react'
@@ -85,7 +85,7 @@ export const allFormFields = {
 export const allFormComponents = { SubmitButton, Section, Grid } satisfies AllFormComponents
 ```
 
-The second, `src/form.tsx`, holds only the prebuilt bundle:
+Pass the two sets to the factories to create the prebuilt bundles:
 
 ```tsx
 import { createForm, createSchemaForm } from '@ez-kit/form-react'
@@ -111,7 +111,7 @@ export const withForm: KitFormBundle['withForm'] = (options) => kit.withForm(opt
 // …`withFieldGroup`, `Form` and `SchemaForm` delegate the same way
 ```
 
-Both calls are annotated `/* @__PURE__ */` with flat, spread-free arguments, and every export **delegates inside a function body** instead of reading a property of the bundle at the top level. That is what lets a bundler drop the whole bundle for an app that imports a single field: `export const Form = kit.Form` would be a top-level property read, anchor the bundle, and with it every component it registers. The kit's root also exports every component directly from its own file, never through `form.tsx`, for the same reason.
+Both calls are annotated `/* @__PURE__ */` with flat, spread-free arguments, and every export **delegates inside a function body** instead of reading a property of the bundle at the top level. That is what lets a bundler drop the whole bundle for an app that imports a single field: `export const Form = kit.Form` would be a top-level property read, anchor the bundle, and with it every component it registers. The kit also exports each component independently so a single import can be tree-shaken.
 
 ### Two levels of contract
 
@@ -146,7 +146,7 @@ A key that equals a member the form instance already owns (`Subscribe`, `state`,
 
 Every custom entry in `fields` is checked against what the generic binder hands it. A component registered without `defineFieldType` has to take the default `CustomFieldRenderProps`; typing its value is what [`defineFieldType`](/docs/form/custom-fields) is for. A misspelt built-in key (`TextFeild`) is a compile error, not a custom field.
 
-Neither shipped kit's `form.tsx` is anything beyond the file above, and both export `allFormFields` and `allFormComponents` beside each component and the bundle. That is what lets an app spread the kit's sets beside a field of its own and call `createForm` itself — see [Custom fields](/docs/form/custom-fields).
+Both kits export `allFormFields` and `allFormComponents` alongside their components and prebuilt bundles. An app can spread those sets alongside its own field and pass them to `createForm`. See [Custom fields](/docs/form/custom-fields).
 
 ### Fields
 
@@ -329,12 +329,3 @@ The contract declares optional inputs as `T | undefined` rather than `?:`, so no
 ```tsx
 <Primitive {...(disabled !== undefined ? { disabled } : {})} />
 ```
-
-## Worked examples
-
-The two shipped kits are the reference implementations, and they deliberately solve the problem differently:
-
-- [`packages/form/react/shadcn/src/blocks`](https://github.com/ez-kit/ez-kit/tree/main/packages/form/react/shadcn/src/blocks) — one shared `FieldShell` over Radix-based primitives.
-- [`packages/form/react/heroui/src/blocks`](https://github.com/ez-kit/ez-kit/tree/main/packages/form/react/heroui/src/blocks) — React Aria compositions, chrome nested inside the field root.
-
-Reading both is the fastest way to see which parts of the contract are load-bearing.

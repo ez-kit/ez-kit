@@ -66,15 +66,11 @@ Every control the grid renders without a visible label is named from the diction
 grid renders the control it writes `aria-label`; where the control is a kit component it renders
 a visually hidden `<label>`, which every kit component respects.
 
-## What is checked, and where
+## What is checked
 
-- `packages/data-grid/react/react/src/data-grid/aria-state.test.tsx` — the shared layer writes the
-  attributes above.
-- `apps/docs/e2e/packages/data-grid/a11y/names.spec.ts` — axe, rule-scoped, both kits.
-- `apps/docs/e2e/packages/data-grid/a11y/state-semantics.spec.ts` — the attributes **survive the
-  kit**, in a browser. Axe cannot cover this: it checks that an attribute is allowed, never that it
-  is there.
-- `apps/docs/e2e/packages/data-grid/a11y/keyboard-navigation.spec.ts` — the focus model.
+- The shared layer emits the attributes listed above.
+- Browser tests check that both kits preserve the state attributes and keyboard focus model.
+- Axe checks accessible names in both kits. The browser tests also check that the state attributes are present.
 
 ## Known gaps
 

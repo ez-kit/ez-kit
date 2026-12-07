@@ -59,7 +59,6 @@ Components are registered as a **nested, feature-grouped** object. `satisfies Fu
 is what turns a forgotten component into a compile error rather than a blank space at runtime:
 
 ```tsx
-// my-flavor/src/data-grid.tsx
 import { createDataGrid } from '@ez-kit/data-grid-react'
 
 import { Button, Checkbox, Input, Menu, Modal, NumberInput, Toolbar } from './blocks/core'
@@ -223,16 +222,10 @@ on the element itself, as its accessible name, so what is lost is the hint alone
   **semantic `data-*` attributes**, and classes it was _given_ (`layout.classNames`,
   `column.cellClassName`, `rowProps().className`) passed through untouched (constitution
   Principle II).
-- Public API is exported exclusively from `src/index.ts`.
+- Import public APIs from the package exports.
 
 ## See also
 
 - [Architecture](/docs/data-grid/architecture)
 - [Core (advanced)](/docs/data-grid/advanced/core)
 - [Theming](/docs/data-grid/theming) — what flavors actually style
-
-## Source
-
-- [`packages/data-grid/react/react/src/index.ts`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/react/src/index.ts)
-- shadcn reference flavor — [`packages/data-grid/react/shadcn/src/index.ts`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/shadcn/src/index.ts)
-- HeroUI reference flavor — [`packages/data-grid/react/heroui/src/index.ts`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/heroui/src/index.ts)

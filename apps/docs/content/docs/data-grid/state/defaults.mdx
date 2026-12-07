@@ -233,10 +233,3 @@ no business performing it.
 > Every one of these lives in the exported `DATA_GRID_DEFAULTS`, under the very path the option has — `DATA_GRID_DEFAULTS.pagination.items` defaults `pagination.items` — so a grid that wants to extend a default rather than restate it can read it. The table above and that constant are the same list, and both are complete: a default that exists only as a literal at its use site is one nobody can read, extend, or document. Values core resolves (`DEFAULT_PAGE_SIZE`, `DEFAULT_VALIDATE_DEBOUNCE_MS`, `DEFAULT_ROW_ESTIMATE_SIZE`, `DEFAULT_ROW_OVERSCAN`) are re-exported from `@ez-kit/data-grid-core` rather than restated, so the layers cannot drift.
 
 > `layout.maxHeight` is the one row applied by the structural stylesheet rather than by JS — it is the fallback baked into `--dg-table-max-height` / `--dg-virtual-height`.
-
-## Source
-
-- `@ez-kit/data-grid-core` — [`packages/data-grid/core/src/defaults.ts`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/core/src/defaults.ts)
-- `@ez-kit/data-grid-react` — [`packages/data-grid/react/react/src/defaults.ts`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/react/src/defaults.ts)
-- `@ez-kit/data-grid-react` — [`packages/data-grid/react/react/src/data-grid-options-context.tsx`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/react/src/data-grid-options-context.tsx)
-- `@ez-kit/data-grid-react` — [`packages/data-grid/react/react/src/create-data-grid.tsx`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/react/react/src/create-data-grid.tsx)

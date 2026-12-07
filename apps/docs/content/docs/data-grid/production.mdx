@@ -10,9 +10,8 @@ answers with one page plus a total, and mutations go back over the same wire.
 
 Use it to see how the features behave together, and copy the wiring rather than the feature list.
 
-The sets themselves — `consoleFeatures` here, `deferredApplyFeatures` and `feedFeatures` further
-down — live in one `features.ts` beside the examples, and the source panel below carries it as a
-tab. Each is written out member by member rather than reaching for
+The examples use three feature sets: `consoleFeatures` here, then `deferredApplyFeatures` and
+`feedFeatures`. Each lists its members explicitly rather than reaching for
 [`allDataGridFeatures`](/docs/data-grid/feature-set#alldatagridfeatures), for the reason that page
 gives: what you copy off a docs page is what lands in your bundle.
 
@@ -41,13 +40,13 @@ Things worth trying in the live preview above:
 
 ## How the server side is wired
 
-Three files, each with one job:
+The example has three parts:
 
-- **`server.ts`** — the fake API. It owns the dataset, applies filters, sorting and paging itself,
+- **The simulated API** owns the dataset, applies filters, sorting and paging,
   and answers after a delay. The grid only ever receives one page.
-- **`use-orders.ts`** — owns the query state (page, sort, filters, search) and re-queries whenever
+- **The orders hook** owns the query state (page, sort, filters, search) and re-queries whenever
   any of it changes. Mutations write, then refetch.
-- **`ProductionExample.tsx`** — the grid. Every server-owned slice is passed back down through
+- **The grid** receives every server-owned slice through
   `state`, so the grid renders what the server confirmed rather than a local guess.
 
 ### Manual mode is per feature
@@ -85,8 +84,7 @@ Per-feature `onChange` is the convenience layer. Underneath there is a single ch
 partial `TableState` to `state` and read every update back through one `onStateChange`, exactly as
 [Controlled state](/docs/data-grid/state/controlled) describes. Below is the grid from the top of
 this page — same features, same modals, same bulk delete — with only the state plumbing changed:
-`use-orders-state.ts` holds the state, the query and the mutations, and the component holds nothing
-but the grid.
+the orders hook holds the state, query, and mutations, and the component renders the grid.
 
 <DataGridDocsExample exampleId='production-one-handler' />
 
@@ -165,7 +163,6 @@ Put the defaults in their own component and mount it as high as the grids go —
 route, the section:
 
 ```tsx
-// DataGridOptions.tsx
 export function DataGridOptions({ children }: { children: ReactNode }) {
 	return (
 		<DataGridOptionsProvider<Order>
