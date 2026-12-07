@@ -39,22 +39,35 @@ export function PackageCards() {
 			className='scroll-mt-20 px-6 py-20 sm:py-28'
 		>
 			<div className='mx-auto max-w-[1200px]'>
-				<p className='text-xs font-bold tracking-[0.16em] text-violet-700 uppercase dark:text-violet-400'>
+				<p
+					data-reveal='scroll'
+					className='text-xs font-bold tracking-[0.16em] text-violet-700 uppercase dark:text-violet-400'
+				>
 					More from ez-kit
 				</p>
 				<div className='mt-4 flex flex-wrap items-end justify-between gap-4'>
-					<h2 className='max-w-2xl text-3xl font-bold tracking-[-0.04em] text-zinc-950 sm:text-4xl dark:text-white'>
+					<h2
+						data-reveal='scroll'
+						data-reveal-step={1}
+						className='max-w-2xl text-3xl font-bold tracking-[-0.04em] text-zinc-950 sm:text-4xl dark:text-white'
+					>
 						Small tools. A smoother workflow.
 					</h2>
-					<p className='max-w-xs text-sm leading-6 text-zinc-500 dark:text-zinc-400'>
+					<p
+						data-reveal='scroll'
+						data-reveal-step={2}
+						className='max-w-xs text-sm leading-6 text-zinc-500 dark:text-zinc-400'
+					>
 						State, data fetching, and styling utilities that fit into the stack you already use.
 					</p>
 				</div>
 				<div className='mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-					{PRODUCTS.map((product) => (
+					{PRODUCTS.map((product, index) => (
 						<article
 							key={product.name}
-							className='group flex min-h-52 flex-col rounded-2xl border border-zinc-200 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-violet-400 hover:shadow-xl hover:shadow-violet-950/10 motion-reduce:transform-none motion-reduce:transition-none dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-violet-500'
+							data-reveal='scroll'
+							data-reveal-step={index}
+							className='group flex min-h-52 flex-col rounded-2xl border border-zinc-200 bg-white p-6 transition-[border-color,box-shadow,translate] duration-300 hover:-translate-y-1 hover:border-violet-400 hover:shadow-xl hover:shadow-violet-950/10 motion-reduce:transform-none motion-reduce:transition-none dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-violet-500'
 						>
 							<div className='flex justify-between text-xs font-semibold tracking-wider text-violet-700 dark:text-violet-400'>
 								<span>{product.tag}</span>

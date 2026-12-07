@@ -13,7 +13,7 @@ through a client boundary. A Client Component can still render HTML on the serve
 
 Start with shared browser-safe options:
 
-```tsx title='lib/device-queries.ts'
+```tsx title='Shared query options'
 import { queryOptions } from '@tanstack/react-query'
 
 export type Device = { id: string; name: string }
@@ -34,7 +34,7 @@ export const deviceQueries = {
 
 Create a fresh client when rendering on the server and reuse one client in the browser:
 
-```tsx title='app/providers.tsx'
+```tsx title='Query provider'
 'use client'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -61,7 +61,7 @@ The page creates its own request-scoped client and preloads the query. Here
 the same `Device[]` shape as `/api/devices`. Override the query function on the server so the
 relative browser URL is never fetched from Node:
 
-```tsx title='app/devices/page.tsx'
+```tsx title='Server page'
 import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query'
 
 import { deviceQueries } from '@/lib/device-queries'
@@ -83,7 +83,7 @@ export default async function Page() {
 }
 ```
 
-```tsx title='app/devices/device-list.tsx'
+```tsx title='Client list'
 'use client'
 
 import { Query } from '@ez-kit/query-react'

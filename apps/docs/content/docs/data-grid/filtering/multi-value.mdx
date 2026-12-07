@@ -66,8 +66,3 @@ A `count` the list already carries is kept: faceted counts only fill the options
 | `items`           | `FilterItem[]` — `{ value, label, count? }` | Explicit value list — overrides `cell.config.items` and faceted values for the filter input.       |
 | `useItems`        | `(params) => { items, isLoading?, error? }` | The same list from a hook. A `count` on an item wins over the faceted one.                         |
 | `faceted`         | `boolean`                                   | Per-column override for the table-level `filtering.faceted` flag.                                  |
-
-## Source
-
-- `@ez-kit/data-grid-core` — [`packages/data-grid/core/src/features/operators/operators.ts`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/core/src/features/operators/operators.ts)
-- `@ez-kit/data-grid-core` — [`packages/data-grid/core/src/column/types.ts`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/core/src/column/types.ts)

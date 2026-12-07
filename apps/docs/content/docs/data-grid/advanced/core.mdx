@@ -29,7 +29,7 @@ description: The headless engine — what @ez-kit/data-grid-core exposes, what i
 
 - This package MUST NOT import React, JSX, or any UI library (constitution Principle I).
 - All updates return new objects (constitution: Additional Constraints — Immutability).
-- Public API is exported exclusively from `src/index.ts`.
+- Import public APIs from the package exports.
 
 ## Reading and writing state
 
@@ -53,8 +53,3 @@ set omits does not exist.
 - [Feature set](/docs/data-grid/feature-set) — what `features` must contain
 - [Architecture](/docs/data-grid/architecture)
 - [React adapter](/docs/data-grid/advanced/react)
-
-## Source
-
-- [`packages/data-grid/core/src/index.ts`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/core/src/index.ts)
-- [`packages/data-grid/core/README.md`](https://github.com/ez-kit/ez-kit/blob/main/packages/data-grid/core/README.md)

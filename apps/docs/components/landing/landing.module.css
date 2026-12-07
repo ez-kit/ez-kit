@@ -1,3 +1,70 @@
+.header {
+	pointer-events: none;
+}
+.header > div {
+	width: min(100%, var(--fd-layout-width));
+	margin-inline: auto;
+	border: 0;
+	border-radius: 0;
+	background-color: transparent;
+	backdrop-filter: none;
+	pointer-events: auto;
+	transition:
+		width 240ms ease-out,
+		transform 240ms ease-out,
+		border-radius 240ms ease-out,
+		background-color 240ms ease-out,
+		box-shadow 240ms ease-out;
+}
+.header[data-scrolled] > div {
+	width: min(calc(100% - clamp(1rem, 5vw, 4rem)), 72rem);
+	transform: translateY(0.75rem);
+	border-radius: var(--radius-xl);
+	box-shadow:
+		inset 0 0 0 1px var(--color-fd-border),
+		0 8px 24px rgb(0 0 0 / 0.1);
+}
+.header[data-scrolled] > div,
+.header > div:has(nav button[aria-expanded='true']) {
+	background-color: color-mix(in srgb, var(--color-fd-background) 90%, transparent);
+	backdrop-filter: blur(16px);
+}
+.hero {
+	margin-block-start: -3.5rem;
+	padding-block-start: 3.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.reveals [data-reveal-state='pending']:not(:focus-within) {
+		opacity: 0;
+	}
+	.reveals :is([data-reveal-state='entered'], [data-reveal='load']) {
+		animation: reveal-up 480ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+		animation-delay: var(--reveal-delay, 0ms);
+	}
+	.reveals :is([data-reveal-state='entered'], [data-reveal='load']):focus-within {
+		animation-duration: 0ms;
+		animation-delay: 0ms;
+	}
+	.reveals [data-reveal-step='1'] {
+		--reveal-delay: 70ms;
+	}
+	.reveals [data-reveal-step='2'] {
+		--reveal-delay: 140ms;
+	}
+	.reveals [data-reveal-step='3'] {
+		--reveal-delay: 210ms;
+	}
+}
+@keyframes reveal-up {
+	from {
+		opacity: 0;
+		transform: translateY(18px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
 .aurora {
 	position: absolute;
 	inset: -25% -15% 5% 0;
@@ -76,6 +143,9 @@
 	}
 }
 @media (prefers-reduced-motion: reduce) {
+	.header > div {
+		transition: none;
+	}
 	.aurora,
 	.gridGlow,
 	.techText:hover .techOutline text {

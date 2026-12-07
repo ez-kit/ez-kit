@@ -93,7 +93,7 @@ export function SidebarHighlight() {
 		<motion.div
 			aria-hidden='true'
 			data-sidebar-highlight=''
-			className='pointer-events-none absolute top-0 left-0 z-0 rounded-lg bg-black/[0.045] dark:bg-white/[0.08]'
+			className='bg-fd-primary/6 pointer-events-none absolute top-0 left-0 z-0 rounded-lg'
 			initial={{ x: highlight.x, y: highlight.y, width: highlight.width, height: highlight.height, opacity: 0 }}
 			animate={{
 				x: highlight.x,

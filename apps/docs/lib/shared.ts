@@ -34,12 +34,3 @@ export const siteUrl = resolveSiteUrl()
 export const docsRoute = '/docs'
 export const docsImageRoute = '/og/docs'
 export const docsContentRoute = '/llms.mdx/docs'
-
-/** Path of the docs content directory relative to the repository root. */
-export const docsContentDir = 'apps/docs/content/docs'
-
-export const gitConfig = {
-	user: 'ez-kit',
-	repo: 'ez-kit',
-	branch: 'main',
-}

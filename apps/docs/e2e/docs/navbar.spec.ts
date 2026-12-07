@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 const packages = [
 	{ name: 'Data Grid', href: '/docs/data-grid' },
 	{ name: 'Form', href: '/docs/form' },
+	{ name: 'qc-react', href: '/docs/qc-react' },
 	{ name: 'Query', href: '/docs/query-react' },
 	{ name: 'zu-store', href: '/docs/zu-store' },
 	{ name: 'va-store', href: '/docs/va-store' },
@@ -42,12 +43,23 @@ test('package navigation remains available on mobile', async ({ page }) => {
 	await page.goto('/docs/data-grid/getting-started')
 	await expect(page.getByRole('link', { name: 'Releases', exact: true })).toBeVisible()
 	await page.locator('#nd-subnav').getByRole('button', { name: 'Open Sidebar' }).click()
-	await expect(page.getByRole('link', { name: 'Form', exact: true })).toBeVisible()
-	await expect(page.locator('#nd-sidebar-mobile > div:first-child > button[aria-haspopup="dialog"]')).toBeHidden()
-	await page.getByRole('link', { name: 'Form', exact: true }).click()
+	const sidebar = page.locator('#nd-sidebar-mobile')
+	const switcher = sidebar.getByRole('combobox', { name: 'Documentation package' })
+	await expect(switcher).toHaveText('Data Grid')
+	await expect(sidebar.getByRole('link', { name: 'Data Grid', exact: true })).toHaveCount(1)
+	await expect(sidebar.getByRole('link', { name: 'Getting Started', exact: true })).toBeVisible()
+	await expect(sidebar.getByRole('link', { name: 'Form', exact: true })).toBeHidden()
+	await expect(sidebar.locator('> div:first-child > button[aria-haspopup="dialog"]')).toBeHidden()
+	await switcher.click()
+	const packageList = page.getByRole('listbox')
+	await expect(packageList.getByRole('option')).toHaveText(packages.map((item) => item.name))
+	await expect(packageList.getByRole('option', { name: 'Data Grid' })).toHaveAttribute('aria-selected', 'true')
+	await packageList.getByRole('option', { name: 'Form' }).click()
 	await expect(page).toHaveURL(/\/docs\/form$/)
 	await page.locator('#nd-subnav').getByRole('button', { name: 'Open Sidebar' }).click()
-	await expect(page.locator('#nd-sidebar-mobile').getByRole('link', { name: 'Basic concepts' })).toBeVisible()
+	await expect(switcher).toHaveText('Form')
+	await expect(sidebar.getByRole('link').and(sidebar.locator('a[href="/docs/form"]'))).toHaveCount(1)
+	await expect(sidebar.getByRole('link', { name: 'Basic concepts' })).toBeVisible()
 })
 
 test('wide docs header reaches the inset content edge', async ({ page }) => {

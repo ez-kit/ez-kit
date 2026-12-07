@@ -28,7 +28,10 @@ export function GridPreview() {
 	const [kit, setKit] = useState<Kit>('shadcn')
 
 	return (
-		<div className='min-w-0 overflow-hidden rounded-2xl border border-violet-200/80 bg-white shadow-[0_20px_70px_-25px_rgba(72,45,130,0.25)] dark:border-white/10 dark:bg-zinc-950'>
+		<div
+			data-reveal='scroll'
+			className='min-w-0 overflow-hidden rounded-2xl border border-violet-200/80 bg-white shadow-[0_20px_70px_-25px_rgba(72,45,130,0.25)] dark:border-white/10 dark:bg-zinc-950'
+		>
 			<div className='flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800'>
 				<div>
 					<p className='text-sm font-semibold text-zinc-900 dark:text-white'>Market watch · Data Grid</p>

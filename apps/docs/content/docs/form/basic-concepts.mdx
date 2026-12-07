@@ -84,7 +84,7 @@ That checking is what dictates the shape of `<Form>` in its uncontrolled mode:
 </Form>
 ```
 
-`children` is a render prop, not plain JSX under a context provider, because **React context cannot carry the `TFormData` generic**. A `createContext` call fixes its value type at module scope; the form's data type is only known at the call site. An instance handed down through context would arrive with `TFormData` erased, degrading every `name` back to `string` and every `value` to `unknown`. The reason is written down beside the type itself, in `packages/form/react/react/src/form-props.ts`.
+`children` is a render prop, not plain JSX under a context provider, because **React context cannot carry the `TFormData` generic**. A `createContext` call fixes its value type at module scope; the form's data type is only known at the call site. An instance handed down through context would arrive with `TFormData` erased, degrading every `name` back to `string` and every `value` to `unknown`.
 
 In the controlled mode you call `useForm` yourself, so you already hold the typed instance and `children` is ordinary JSX. Which mode to pick is a lifetime question, answered in [Getting started](/docs/form/getting-started#controlled-when-the-instance-is-needed-outside).
 
