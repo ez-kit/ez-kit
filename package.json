@@ -35,7 +35,7 @@
 		"@commitlint/cli": "^21.2.4",
 		"@commitlint/config-conventional": "^21.2.4",
 		"@eslint/js": "^9.39.5",
-		"@next/eslint-plugin-next": "^16.4.4",
+		"@next/eslint-plugin-next": "16.4.5",
 		"@size-limit/preset-small-lib": "^14.3.0",
 		"@testing-library/jest-dom": "^7.0.1",
 		"@testing-library/react": "^16.3.3",
@@ -74,6 +74,7 @@
 			"brace-expansion@1": "^1.1.21",
 			"brace-expansion@5": "^5.0.12",
 			"browserslist": "^4.28.7",
+			"cross-spawn@7": "^7.1.1",
 			"fast-uri": "^3.1.9",
 			"fflate": "^0.8.3",
 			"hono": "^4.13.16",
@@ -87,8 +88,9 @@
 			"undici": "^7.30.1",
 			"vite": "^8.3.5",
 			"source-map-js": "^1.2.2",
-			"rimraf>glob": "^14.0.2",
-			"minimatch@10": "^11.0.1"
+			"rimraf>glob": "^14.0.6",
+			"minimatch@10": "^11.0.8",
+			"minimatch@11": "^11.0.8"
 		}
 	}
 }
