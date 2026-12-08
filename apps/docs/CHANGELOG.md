@@ -29,7 +29,7 @@
 - Updated dependencies [80b6f61]
 - Updated dependencies [6a80f60]
   - @ez-kit/query-react@0.3.0
-  - @ez-kit/qc-react@0.2.0
+  - @ez-kit/qc-react@0.1.0
   - @ez-kit/data-grid-core@0.17.0
   - @ez-kit/data-grid-react@0.20.0
   - @ez-kit/data-grid-heroui@0.16.0
