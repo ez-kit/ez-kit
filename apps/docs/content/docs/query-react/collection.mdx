@@ -3,25 +3,29 @@ title: Collections
 description: Read and mutate a collection with application-owned criteria and pagination.
 ---
 
-Use `@ez-kit/query-react/collection` to connect a list to TanStack Query. A collection source defines the resource key, one read and optional writes. Each view owns its criteria and chooses the pagination mode.
+Use `@ez-kit/query-react/collection` for a custom list, card view or other UI backed by TanStack
+Query. Define the resource once and let each view choose its search criteria and pagination.
 
-## A complete CRUD list
-
-<LivePreview
-	path='query-react/collection-list'
-	title='Ordinary list CRUD'
-/>
-
-The [step-by-step list guide](/docs/qc-react/lists) builds this example from the first read.
+`createCollectionSource(config)` returns a typed description of the resource. It builds query
+keys, query functions, response selectors and optional mutation functions. Mount
+`useCollectionQuery` under your `QueryClientProvider` to observe the source and let TanStack Query
+decide when to fetch.
+For a DataGrid, [create a grid source](/docs/qc-react) to get the grid's applied criteria and action types.
 
 ## Create a collection
+
+In this example, `fetchUsers` takes `{ search, offset, limit }` and a request context with an
+abort signal. The API returns `{ items, total, nextOffset }`. The same response supports
+numbered pages and, through `nextOffset`, infinite loading.
 
 ```ts
 import { createCollectionSource, type CollectionReadInput } from '@ez-kit/query-react/collection'
 
+import { deleteUser, fetchUsers } from './users-api'
+
 type Criteria = { search: string }
 
-const usersSource = createCollectionSource({
+export const usersSource = createCollectionSource({
 	key: ['users'],
 	read: {
 		fetcher: fetchUsers,
@@ -48,19 +52,79 @@ Use application-specific criteria such as search, team ID or status. The fetcher
 
 ## Observe a page
 
-```ts
-const users = useCollectionQuery({
-	source: usersSource,
-	params: { search },
-	pagination: { mode: 'pages', pageIndex, pageSize: 20 },
-})
+Keep the input and page in your component. The list below resets to the first page when
+the search changes and uses the server total to enable Next.
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+import { useCollectionQuery } from '@ez-kit/query-react/collection'
+
+import { usersSource } from './users-source'
+
+const pageSize = 20
+
+export function UserList() {
+	const [search, setSearch] = useState('')
+	const [pageIndex, setPageIndex] = useState(0)
+	const users = useCollectionQuery({
+		source: usersSource,
+		params: { search },
+		pagination: { mode: 'pages', pageIndex, pageSize },
+	})
+
+	return (
+		<>
+			<input
+				aria-label='Search users'
+				value={search}
+				onChange={(event) => {
+					setSearch(event.target.value)
+					setPageIndex(0)
+				}}
+			/>
+			{users.query.isPending && <p role='status'>Loading users…</p>}
+			{users.query.isError && <p role='alert'>{users.query.error.message}</p>}
+			<ul>
+				{users.items.map((user) => (
+					<li key={user.id}>{user.name}</li>
+				))}
+			</ul>
+			<button
+				type='button'
+				disabled={pageIndex === 0}
+				onClick={() => setPageIndex((page) => page - 1)}
+			>
+				Previous
+			</button>
+			<button
+				type='button'
+				disabled={users.total === undefined || (pageIndex + 1) * pageSize >= users.total}
+				onClick={() => setPageIndex((page) => page + 1)}
+			>
+				Next
+			</button>
+		</>
+	)
+}
 ```
 
-Render `items`, read `total` and use the native `query` for status. The caller owns page changes and resets. In infinite mode pass `pagination: { mode: 'infinite', pageSize: 20 }`, then use `query.fetchNextPage()` to request more.
+For `search = 'Ada'` and `pageIndex = 2`, the hook uses the generated page query and the
+fetcher receives `{ search: 'Ada', limit: 20, offset: 40 }` plus an abort signal. Render
+`users.items`, use `users.total` for pagination and read `users.query` for loading and errors.
+Reset `pageIndex` to zero when the user changes search.
+
+In infinite mode pass `pagination: { mode: 'infinite', pageSize: 20 }` and call
+`users.query.fetchNextPage()` when the user requests more.
 
 ## Mutations
 
 Configured operations expose native TanStack Query mutation results, including `mutate`, `mutateAsync`, pending state and errors. `prepareArgs` runs inside the mutation function. Lifecycle callbacks receive the original input.
+
+For example, await `users.delete.mutateAsync({ id: '42' })` before closing a confirmation dialog.
+The mutation runs `prepareArgs({ id: '42' })` and calls `deleteUser('42')`. Rejections from that
+call are available on `users.delete.error`.
 
 On success the default policy invalidates both read families under the base key. Use `invalidate.additional` for further filters, `replace` to select the entire policy, or `false` to disable it. Active observers refresh in the background.
 
@@ -79,3 +143,13 @@ Pass observer settings such as `queryOptions: { enabled, staleTime: 30_000, refe
 Use `createCollectionSourceFactory` to share `read` defaults and operation preparation between resources. See the [factory example](/docs/qc-react/reuse#reuse-a-factory-in-ordinary-lists).
 
 `createDataGridSource` uses the same collection model with the grid's applied criteria and action contexts. Pass its source directly to `withQuery`'s connected DataGrid, or observe it with this hook by supplying compatible inputs.
+
+## A complete CRUD list
+
+Try creating, editing and deleting a user. Change the search or page to see how each view input
+changes the read. The [step-by-step list guide](/docs/qc-react/lists) builds the same example.
+
+<LivePreview
+	path='query-react/collection-list'
+	title='Ordinary list CRUD'
+/>
