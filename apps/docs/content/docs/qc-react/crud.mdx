@@ -3,7 +3,12 @@ title: Create, edit and delete in a DataGrid
 description: Connect grid CRUD actions to your API and follow the resulting cache invalidation.
 ---
 
-Start with the [connected grid](/docs/qc-react). This guide adds create, edit, single delete and bulk delete. Each operation has a fetcher and a `prepareArgs` callback that turns the grid's input into the argument your API expects.
+Start with a [connected grid](/docs/qc-react). This guide wires up create, edit, single delete
+and bulk delete. The grid supplies the draft or selected records. You tell it how to turn that
+input into an API call.
+
+If your app already uses RTK Query or another request library, see
+[Connect CRUD to an ordinary grid](/docs/qc-react/headless#connect-crud-to-an-ordinary-grid).
 
 ## 1. Keep the list read and add mutations
 
@@ -50,7 +55,14 @@ const dataSource = createDataGridSource({
 
 Create gets the draft `values`. Update also gets the original `row` when it is available and the grid's `rowId`. Delete gets the original row, so you can use the API identifier on the record. Bulk delete gets the selected records that the grid can resolve for the action and calls `deleteUsers` once with their IDs. If your API reports partial success, decide in your application how to display those results and refresh affected data.
 
-`prepareArgs` returns the whole request argument. For example, `updateUser` might put `id` in the URL and JSON-encode `body`. The [Orval recipe](/docs/qc-react/orval) shows that mapping with generated fetchers.
+### Follow one edit from the grid to the API
+
+1. A user edits the name on row `42`. The grid passes `{ rowId, row, values, signal }` to its update handler.
+2. The connector passes the action input to the mutation. In this example, `prepareArgs` picks the record ID from `row` and makes `{ id: '42', body: { name: 'Ada' } }`.
+3. `updateUser` receives that object as its argument. It can put `id` in the URL and send `body` as JSON.
+
+`prepareArgs` can stay inline. Extract it only when you need the same mapping elsewhere.
+The [Orval guide](/docs/qc-react/orval) shows a mapping against generated API functions.
 
 ## 2. Enable the actions
 
@@ -112,3 +124,5 @@ Save and Cancel are disabled while validation or submission runs. Use the close 
 <DataGridDocsExample exampleId='query-modal' />
 
 For the same operations in a custom UI, follow [Build an ordinary list](/docs/qc-react/lists).
+
+Next, [render your own UI with the connected table](/docs/qc-react/headless#use-the-connected-table) or [reuse the source in a list and a grid](/docs/qc-react/reuse).

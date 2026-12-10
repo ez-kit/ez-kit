@@ -57,15 +57,5 @@ Use the [native source contract](/docs/qc-react/api#native-sources) to keep appl
 
 ## I need the table object
 
-The first guide renders from `dataSource` directly. For imperative table methods or a custom composition, use the connected hook and render its table.
-
-```tsx
-const { DataGrid, useDataGrid } = withQuery(gridBundle)
-
-function Users() {
-	const table = useDataGrid({ dataSource, columns, pagination: { mode: 'pages', pageSize: 20 } })
-	return <DataGrid table={table} />
-}
-```
-
-See the [API reference](/docs/qc-react/api) for the full options and source contracts.
+Use the connected `useDataGrid` hook for custom rendering, or the ordinary hook when your
+application supplies rows and writes. The [headless guide](/docs/qc-react/headless) shows both.
