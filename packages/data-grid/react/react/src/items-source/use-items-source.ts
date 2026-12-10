@@ -15,8 +15,7 @@ const NO_META: ItemsMeta = {}
  * The same list the grid's own controls read, resolved by the same inheritance (`creating →
  * editing → cell`, `filtering → cell`), and the same source: calling this for a column whose list
  * comes from `useItems` keeps that one hook running for as long as the component is mounted, and
- * shares its result with the grid rather than calling the hook a second time. A field from
- * `filtering.fields` is read by its id the same way.
+ * shares its result with the grid rather than calling the hook a second time.
  *
  * `undefined` when the column states no list for that place. Only a `select` / `badge` column has a
  * base list (`cell.config.items` / `useItems`), so on any other cell type the `'cell'` slot is
@@ -36,8 +35,6 @@ export function useItemsSource(columnId: string, slot: ItemsSourceSlot): ItemsSo
 }
 
 function metaOf(table: DataTable<GridFeatures, ErasedRow>, id: string): ItemsMeta {
-	const field = table.grid.filtering.fields.find((candidate) => candidate.id === id)
-	if (field) return { cell: field.cell, filtering: field.filtering }
 	const column = table.getAllLeafColumns().find((candidate) => candidate.id === id)
 	return (column?.columnDef.meta as ItemsMeta | undefined) ?? NO_META
 }

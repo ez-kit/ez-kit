@@ -17,10 +17,9 @@ import { warnOnce } from '../utils/warn-once'
 
 import { memoizeColumnValue } from './column-cache'
 import { withGatedFilteredRowModel } from './gate-column-filters'
-import { resolveFilterFields } from './resolve-filter-fields'
 import { withScalarRangeFilters } from './scalar-range-filters'
 
-import type { ColumnDef, ResolvedFilterField, SystemColumnDef } from '../column/types'
+import type { ColumnDef, SystemColumnDef } from '../column/types'
 import type { ColumnInvariants, ColumnStateApi } from '../column-state'
 import type { DraftApplyHandlers } from '../features/deferred-apply'
 import type { OperatorsConfig } from '../features/operators'
@@ -459,11 +458,6 @@ export type GridOptions<TRow extends object> = {
 	groupingMode?: GroupingModeValue
 	/** The grid's text direction, declared once at the root. */
 	direction: GridDirectionValue
-	/**
-	 * `filtering.fields`, checked and resolved by the rule columns are resolved by. Absent when the
-	 * table declares none, or when they are not offered because `filtering.manual` is not `true`.
-	 */
-	filterFields?: ResolvedFilterField[]
 	/**
 	 * The column invariants of this table — which columns the config pins or keeps visible — as
 	 * `enforce` / `strip` over a state. Every input path runs `enforce`; `extractState` runs
@@ -1133,18 +1127,6 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 		() => extractPinningState(allColumns),
 	)
 
-	// After the system columns are in, so a field cannot take `__select__` or `__drag__` either.
-	const filterFields = memoizeColumnValue(
-		externals?.columnCache,
-		'fields',
-		[filteringCfg?.fields, allColumns, filteringCfg?.manual === true, operators, tableOperators],
-		() =>
-			resolveFilterFields(filteringCfg?.fields, allColumns, filteringCfg?.manual === true, {
-				operators,
-				tableOperators,
-			}),
-	)
-
 	// ── build TanStack options ────────────────────────────────────────────────
 	const defaultPageSize = paginationCfg?.pageSize ?? DEFAULT_PAGE_SIZE
 
@@ -1639,7 +1621,6 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 		// on — unlike `columnResizeDirection`, which is an option of the resizing feature.
 		...(hasGrouping ? { groupingMode: groupingCfg?.mode ?? GroupingMode.Single } : {}),
 		direction: config.direction ?? GridDirection.Ltr,
-		...(filterFields.length > 0 ? { filterFields } : {}),
 		columnState: memoizeColumnValue(externals?.columnCache, 'state', [columnInvariants], () =>
 			createColumnStateApi(columnInvariants),
 		),

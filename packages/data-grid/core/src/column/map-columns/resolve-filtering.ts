@@ -20,14 +20,6 @@ const DATE_CELL_TYPE = 'date'
 /** The cell type a column without `cell.type` has. */
 const DEFAULT_CELL_TYPE = 'text'
 
-/** What a development warning calls the filter's owner. */
-export const FilterSubject = {
-	Column: 'Column',
-	Field: 'Filter field',
-} as const
-
-export type FilterSubject = (typeof FilterSubject)[keyof typeof FilterSubject]
-
 /** The operator dispatcher a filter with operators filters rows by. */
 export type OperatorFilterFn = ReturnType<typeof createOperatorFilterFn>
 
@@ -47,15 +39,9 @@ export type ResolveFilteringOptions = {
 	 * inherits the table's `operators: true`.
 	 */
 	isGroup?: boolean | undefined
-	/**
-	 * What the target is called in development warnings — {@link FilterSubject.Column} by default,
-	 * {@link FilterSubject.Field} for a table-level filter field, so a misconfigured field is not
-	 * reported as a column.
-	 */
-	subject?: FilterSubject | undefined
 }
 
-/** The resolved filter of one column or field. */
+/** The resolved filter of one column. */
 export type ResolvedFiltering = {
 	/**
 	 * The meta to store under `filtering`: `false` when the filter is switched off, `undefined`
@@ -240,10 +226,7 @@ function resolveOperators(
 /**
  * Resolves a `filtering` config and its `cell.type` into the filter meta a control reads and the
  * operator dispatcher rows are filtered by.
- *
- * The one place this rule lives, for columns and for table-level filter fields alike, so the two
- * cannot drift apart at the first new operator. Everything resolved lands under the name of the
- * option it came from — see {@link ColumnFilteringMeta}.
+ * Everything resolved lands under the name of its option — see {@link ColumnFilteringMeta}.
  */
 export function resolveFiltering(
 	id: string,
@@ -252,7 +235,7 @@ export function resolveFiltering(
 	options: ResolveFilteringOptions = {},
 ): ResolvedFiltering {
 	const filteringCfg = filtering === false ? undefined : filtering
-	const who = `${options.subject ?? FilterSubject.Column} "${id}"`
+	const who = `Column "${id}"`
 	const meta: ColumnFilteringMeta = {}
 	setIfDefined(meta, 'component', filteringCfg?.component)
 	setIfDefined(meta, 'debounce', filteringCfg?.debounce)

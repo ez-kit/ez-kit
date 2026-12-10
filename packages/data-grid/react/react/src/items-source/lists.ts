@@ -10,7 +10,7 @@ import type {
 	ColumnFilteringMeta,
 } from '@ez-kit/data-grid-core'
 
-/** The parts of a column's meta (or a filter field's) that state value lists. */
+/** The parts of a column's meta that state value lists. */
 export type ItemsMeta = {
 	cell?: ColumnCellMeta | undefined
 	filtering?: false | ColumnFilteringMeta | undefined

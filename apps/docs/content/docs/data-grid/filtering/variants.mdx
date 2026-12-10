@@ -176,20 +176,17 @@ bottom bar — is the `FilterPanelLayout` preset; see
 [Presets](/docs/data-grid/layout/presets#filterpanellayout). The
 [task board](/docs/data-grid/examples#task-board) is it in full.
 
-The panel renders nothing when the grid has nothing to filter — no filtered row model, no
-filterable column and no [filter field](/docs/data-grid/filtering/fields) — so a hand-placed panel
-is safe on a grid whose filtering a defaults layer switched off. Fields get a chip after the
-columns, in the order they were declared.
+The panel renders nothing when filtering is off or there are no filterable columns.
 
 ### One filter at a time
 
 `<DataGrid.Filter id='status' />` renders a single filter's chip — same control, same popover —
 wherever the layout wants it, so a grid can place two filters in its toolbar and leave the rest
-out. `id` names a column or a [filter field](/docs/data-grid/filtering/fields) alike. Its children
+out. `id` names the column. Its children
 take a render function over the same per-filter shape the panel hands over (`id`, `label`,
 `valueDisplay`, `hasValue`, `input`, `onClear`, `filter`, `source`).
 
-It renders nothing for an id that names no filterable column and no offered field, so no guard is
+It renders nothing for an id that names no filterable column, so no guard is
 needed around it.
 
 ## Both at once
@@ -217,7 +214,7 @@ A column's two controls are two inputs bound to one value: type in either and th
 A design system often ships a filter component of its own — chips, an "add filter" menu, a draft
 with **Apply** and **Reset**. The panel can be built on it without rebuilding what the grid
 already knows about each filter: `useFilters()`, or the `<DataGrid.FilterPanel>` render function,
-hands over every filterable column's and field's **filter model** and the panel's whole value.
+hands over each filterable column's **filter model** and the panel's whole value.
 
 <DataGridDocsExample exampleId='custom-filter-panel' />
 
@@ -259,17 +256,17 @@ and returns `undefined` when the grid filters nothing.
 
 ### `UseFiltersResult`
 
-| Option            | Type                                    | Description                                                                                                                   |
-| ----------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `filters`         | `DataGridFilterTarget[]`                | Every filterable column, then every field: `id`, `label`, `valueDisplay`, `hasValue`, `input`, `onClear`, `filter`, `source`. |
-| `hasActiveFilter` | `boolean`                               | `true` while any column or field holds a filter.                                                                              |
-| `value`           | `Record<string, StructuredFilterValue>` | Every filter with operators that holds one, keyed by its id. A new object each render — compare by value.                     |
-| `setValue`        | `(next: FiltersValue) => void`          | Writes the whole value in one state change. See the rules below.                                                              |
+| Option            | Type                                    | Description                                                                                                                  |
+| ----------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `filters`         | `DataGridFilterTarget[]`                | Every filterable column, in column order: `id`, `label`, `valueDisplay`, `hasValue`, `input`, `onClear`, `filter`, `source`. |
+| `hasActiveFilter` | `boolean`                               | `true` while any column holds a filter.                                                                                      |
+| `value`           | `Record<string, StructuredFilterValue>` | Every filter with operators that holds one, keyed by its id. A new object each render — compare by value.                    |
+| `setValue`        | `(next: FiltersValue) => void`          | Writes the whole value in one state change. See the rules below.                                                             |
 
 `setValue` is what **Apply** calls. It writes every filter at once, so `filtering.onChange` fires
-**once** — the counter in the example above moves by one per Apply, however many fields changed.
+**once** — the counter in the example above moves by one per Apply, however many column filters changed.
 
-- A column or field with operators that `next` does not name loses its filter.
+- A column with operators that `next` does not name loses its filter.
 - An empty value — no value, `''`, `[]`, a range with neither bound — counts as not named, so an
   empty pinned field never reaches `onChange` or the server as a filter. `isEmpty` and
   `isNotEmpty` take no value and are kept.
@@ -277,14 +274,12 @@ and returns `undefined` when the grid filters nothing.
   so it is not part of the panel's value and is written through its own `filter.setValue`. For a
   grid driven by a panel like this, turn operators on for every column with
   `filtering: { operators: true }`.
-- A key that names no column or offered field with operators is ignored, with a warning in
-  development — a field outside `filtering.manual: true` included.
+- A key that names no column with operators is ignored, with a warning in development.
 - Under [`draft`](/docs/data-grid/production#or-let-the-user-compose-the-query-then-send-it-once) the write lands in the grid's draft and
   `onChange` waits for `table.draft.apply()`. A panel that keeps its own draft does not need the
   grid's as well — leave `draft` off rather than running two.
 
-`source` says where an entry comes from — `{ kind: 'column', column }` or `{ kind: 'field' }`. A
-panel that only reads `filter` and `id` never needs it.
+`source` contains the column as `{ kind: 'column', column }`.
 
 ### `OperatorFilterModel`
 

@@ -4,11 +4,11 @@ import { useGridComponents } from '../components-context'
 import { ItemsSourceSlot, resolveItem, useItemsListsFor } from '../items-source'
 import { FilterChipKind, FilterChipsPosition } from '../types'
 
-import { collectFilterTargets, columnFilterTarget } from './filter-target'
+import { columnFilterTarget } from './filter-target'
 import { toOperatorOptions } from './operator-input'
 import { useDataGridState, useDataGridTable } from './table-context'
 
-import type { ItemsMeta, ListSnapshot } from '../items-source'
+import type { ListSnapshot } from '../items-source'
 import type { FilterOperatorOption } from '../types'
 import type { FilterTarget } from './filter-target'
 import type { ReactNode } from 'react'
@@ -23,8 +23,6 @@ import type { ReactNode } from 'react'
  * that is now purely its own.
  */
 const DEFAULT_CHIPS_POSITION = FilterChipsPosition.Above
-
-const NO_META: ItemsMeta = {}
 
 export type DataGridActiveFiltersBarProps = {
 	/**
@@ -131,27 +129,16 @@ export function ActiveFiltersBar({ position: positionProp }: DataGridActiveFilte
 
 	const chips: ChipDescriptor[] = []
 
-	// Chips are built per filter target, so a field's entry gets one too. An entry no target names is
-	// still a column's when the column exists — a filter seeded on a column the surfaces do not offer
-	// keeps the chip it always had — and is otherwise skipped, as an entry of a removed column was.
-	const targets = new Map(collectFilterTargets(table).map((target) => [target.id, target]))
-	const activeTargets = columnFilters.map((cf) => {
-		const column = targets.has(cf.id) ? undefined : table.getColumn(cf.id)
-		return targets.get(cf.id) ?? (column ? columnFilterTarget(column) : undefined)
+	// Seeded filters on existing columns still get a chip even when the panel omits the column.
+	const activeTargets = columnFilters.flatMap((filter) => {
+		const column = table.getColumn(filter.id)
+		return column ? [{ filter, target: columnFilterTarget(column) }] : []
 	})
-	// Only the filters that are set have a chip, so only their lists are read — and only the one
-	// that labels a value: a chip offers nothing.
 	const lists = useItemsListsFor(
-		activeTargets.map((target, i) => ({
-			id: target?.id ?? columnFilters[i]?.id ?? '',
-			meta: target?.meta ?? NO_META,
-			slot: ItemsSourceSlot.Filtering,
-		})),
+		activeTargets.map(({ target }) => ({ id: target.id, meta: target.meta, slot: ItemsSourceSlot.Filtering })),
 	)
 
-	columnFilters.forEach((cf, index) => {
-		const target = activeTargets[index]
-		if (!target) return
+	activeTargets.forEach(({ filter: cf, target }, index) => {
 		// Chips name the operator by the label the control shows — the definition's, else the
 		// dictionary's — or by the raw id for one the column does not offer.
 		const defs = target.meta.filtering?.operators
@@ -171,8 +158,6 @@ export function ActiveFiltersBar({ position: positionProp }: DataGridActiveFilte
 			onRemove: () => {
 				target.setValue(undefined)
 			},
-			// A field's chip is a `columnFilters` entry like a column's — `kind` tells that slice from
-			// global search, which is the difference the kits style.
 			kind: FilterChipKind.Column,
 			isDraft: isDrafting && !sameFilterValue(appliedFilter?.value, cf.value),
 		})

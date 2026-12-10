@@ -141,19 +141,19 @@ describe('filter commands supersede pending edits', () => {
 		expect(table.getColumn('name')?.getFilterValue()).toBe('Bob')
 	})
 
-	it('batch writes columns and fields synchronously, removes omitted operator targets, and preserves plain filters', () => {
+	it('batch writes columns synchronously, removes omitted operator targets, and preserves plain filters', () => {
 		const onChange = vi.fn()
 		const { table } = renderGrid(
 			{
 				columns: createColumns<TestRow>([
 					{ accessorKey: 'name', header: 'Name', filtering: { operators: true } },
 					{ accessorKey: 'age', header: 'Age' },
+					{ id: 'region', accessorFn: () => 'North', header: 'Region', filtering: { operators: true } },
 				]),
 				filtering: {
 					manual: true,
 					debounce: 800,
 					onChange,
-					fields: [{ id: 'region', header: 'Region', filtering: { operators: true } }],
 				},
 			},
 			<DataGrid.FilterPanel>

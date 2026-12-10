@@ -350,7 +350,7 @@ export type GridMessages = {
 		/** Accessible name of a header's filter trigger. */
 		trigger: string
 		/**
-		 * A filter's accessible name, and its visible placeholder unless the column or field sets
+		 * A filter's accessible name, and its visible placeholder unless the column sets
 		 * its own `filtering.placeholder` hint.
 		 */
 		placeholder: (ctx: FilterPlaceholderContext) => string

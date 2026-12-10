@@ -46,7 +46,7 @@ function configProp(config: Record<string, unknown> | undefined): { config?: Rec
 }
 
 export type RenderFilterInputArgs<TRow extends object = ErasedRow> = {
-	/** The column or field whose filter control this is. */
+	/** The column whose filter control this is. */
 	target: FilterTarget
 	Input: ComponentType<InputProps>
 	cellTypes: CellTypeRegistry
@@ -84,7 +84,7 @@ export type RenderFilterInputArgs<TRow extends object = ErasedRow> = {
 }
 
 /**
- * Renders the input(s) for a filter target — a column or a field — from its resolved filter model.
+ * Renders the input(s) for a column filter from its resolved filter model.
  * Two paths:
  *
  * 1. Operator-aware path — when the target has operators, dispatches on the model's `editor`
@@ -123,7 +123,7 @@ function LiveFilterInput(args: RenderFilterInputArgs & { table: DataTable<GridFe
 		args.table,
 		() => ({
 			value: target.getValue(),
-			facets: target.meta.filtering?.faceted === true ? target.facetedValues?.() : undefined,
+			facets: target.meta.filtering?.faceted === true ? target.facetedValues() : undefined,
 			index: target.facetedIndex?.(),
 		}),
 		{ compare: shallow },
