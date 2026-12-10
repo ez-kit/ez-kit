@@ -133,3 +133,6 @@
  * `@source '…/node_modules/@ez-kit/form-shadcn/dist/**\/*.js'` instead. */
 @source '../../../../shared/form/examples/components/**/*.{ts,tsx}';
 @source '../../../../../../packages/form/react/shadcn/src/**/*.{ts,tsx}';
+
+@source '../../../../shared/examples/overlay-react/**/*.{ts,tsx}';
+@source '../shadcn/overlay/**/*.{ts,tsx}';

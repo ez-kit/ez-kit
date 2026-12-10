@@ -164,6 +164,9 @@ importers:
       '@ez-kit/form-shadcn':
         specifier: workspace:*
         version: link:../../packages/form/react/shadcn
+      '@ez-kit/overlay-react':
+        specifier: workspace:*
+        version: link:../../packages/overlay/react
       '@ez-kit/qc-react':
         specifier: workspace:*
         version: link:../../packages/qc/react
@@ -664,6 +667,55 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+
+  packages/overlay/react:
+    dependencies:
+      '@ez-kit/zu-store':
+        specifier: workspace:^
+        version: link:../../zu-store
+    devDependencies:
+      '@ez-kit/react18-env':
+        specifier: workspace:*
+        version: link:../../../tools/react18-env
+      '@heroui/react':
+        specifier: ~3.2.7
+        version: 3.2.7(@internationalized/date@3.12.4)(@react-aria/ssr@3.10.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@react-aria/utils@3.34.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@react-spectrum/provider@3.11.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-aria-components@1.22.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.53.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)(tailwindcss@4.3.4)
+      '@heroui/styles':
+        specifier: ^3.2.7
+        version: 3.2.7(tailwind-merge@3.7.0)(tailwindcss@4.3.4)
+      '@internationalized/date':
+        specifier: ^3.12.4
+        version: 3.12.4
+      '@react-aria/ssr':
+        specifier: ^3.10.1
+        version: 3.10.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@react-aria/utils':
+        specifier: ^3.34.1
+        version: 3.34.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      radix-ui:
+        specifier: ^1.8.1
+        version: 1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-aria:
+        specifier: ^3.53.1
+        version: 3.53.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-aria-components:
+        specifier: ^1.22.1
+        version: 1.22.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      zustand:
+        specifier: ^5.0.16
+        version: 5.0.16(@types/react@19.3.0)(immer@11.1.8)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
 
   packages/qc/react:
     dependencies:

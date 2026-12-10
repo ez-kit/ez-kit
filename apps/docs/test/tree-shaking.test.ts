@@ -45,6 +45,15 @@ type Package = {
 
 const PACKAGES: readonly Package[] = [
 	{
+		name: '@ez-kit/overlay-react',
+		entry: entryOf('overlay/react'),
+		shakeable: ['@ez-kit/store-core', '@ez-kit/zu-store'],
+		cases: [
+			{ imports: ['defineOverlay'], pulls: ['@ez-kit/overlay-react'] },
+			{ imports: ['OverlayProvider'], pulls: ['@ez-kit/overlay-react', '@ez-kit/store-core', '@ez-kit/zu-store'] },
+		],
+	},
+	{
 		name: '@ez-kit/zu-store',
 		entry: entryOf('zu-store'),
 		shakeable: ['@ez-kit/store-core/cache', '@ez-kit/store-core/history'],
@@ -787,6 +796,13 @@ describe.each(FORM_KITS)('$name root', ({ entry, calendar, combobox }) => {
 
 		expect(narrow.length).toBeLessThan(everything.length * ONE_FIELD_SHARE)
 	})
+})
+
+it('keeps the overlay root independent of kit adapters', async () => {
+	const entry = entryOf('overlay/react')
+	expect(await entryPointsPulledBy(entry)).toEqual(['@ez-kit/overlay-react', '@ez-kit/store-core', '@ez-kit/zu-store'])
+	const code = await bundledCodeOf(entry)
+	expect(code).not.toMatch(/@heroui\/react|radix-ui|useOverlay(?:Modal|Drawer|Dialog)Props/)
 })
 
 describe.each(PACKAGES)('$name', ({ entry, shakeable, cases }) => {

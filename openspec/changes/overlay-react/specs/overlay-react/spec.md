@@ -27,13 +27,25 @@ The package SHALL use createContextStore from @ez-kit/zu-store as its state and 
 
 ### Requirement: Typed reusable and inline opening
 
-The API SHALL support open(definition, props, options?), open(renderCallback, options?) and open({ data, render, ...options }). defineOverlay SHALL return an opaque definition linking props and result types. Render callbacks SHALL be pure JSX factories without hooks.
+The API SHALL support open(component, props, options?), open(definition, props, options?), open(renderCallback), open({ render, ...options }) and open({ data, render, ...options }). defineOverlay SHALL return an opaque definition linking props and result types. Render callbacks SHALL be pure JSX factories without hooks.
+
+#### Scenario: Direct React component
+
+- **WHEN** open receives a React component and its props
+- **THEN** React renders the component under the current-instance context and the handle exposes typed prop updates
+- **AND** useOverlayControls supplies close and resolve without passing them through props, while the result value starts as unknown.
 
 #### Scenario: Reusable definition inference
 
 - **WHEN** a definition requires itemId and returns Item
 - **THEN** open requires valid itemId props and result narrows to Item after status is resolved
 - **AND** invalid props, update fields and resolve values fail type checking.
+
+#### Scenario: Controls inferred inside the rendered window
+
+- **WHEN** a component rendered from a definition calls useOverlayControls with that definition
+- **THEN** its close and resolve commands target the current instance, and resolve accepts the definition's result type
+- **AND** passing a different definition fails before the hook returns a resolver.
 
 #### Scenario: Inline callback
 
@@ -122,13 +134,13 @@ Provider disposal SHALL settle outstanding results with provider-unmounted, pres
 
 ### Requirement: Kit adapters hide lifecycle wiring
 
-shadcn and HeroUI SHALL have modal and sheet/drawer shell integrations using the same headless contract. They SHALL own UI markup, styling, accessibility, portal behavior and exit integration. The headless package SHALL NOT import either kit.
+shadcn and HeroUI SHALL expose lifecycle prop hooks for modal and sheet/drawer composition using the same headless contract. Applications SHALL compose the native kit components and own their markup and styling. The hooks SHALL merge app-owned refs and native open-change handlers with lifecycle handling. The headless package SHALL NOT import either kit.
 
 #### Scenario: Shared window body
 
-- **WHEN** the same overlay definition is rendered with either supported kit shell
+- **WHEN** the same overlay definition is rendered with either supported kit
 - **THEN** its data and result contract are unchanged
-- **AND** callers do not pass open, onOpenChange or onExited to the shell.
+- **AND** the adapter supplies controlled visibility and native exit tracking through props.
 
 #### Scenario: Business submission
 

@@ -35,108 +35,105 @@ One open call creates one new ID and instance, including repeated calls with the
 
 ## D2 — Typed definitions and inline opening (Durable)
 
-Consumer exports: OverlayProvider, useOverlay, defineOverlay and their types.
-Adapter extension: useOverlayControls exposes current-instance lifecycle, without an untyped business-result resolver.
+Consumer exports include OverlayProvider, useOverlay, defineOverlay and useOverlayControls. Calling useOverlayControls with a definition infers its result type and checks that the current instance was opened from that exact definition. The zero-argument overload exposes lifecycle controls and a resolver at the unknown result boundary. Direct component opening infers props from the React component and exposes an unknown result value.
 
-Proposed declaration contract (opaque branding is illustrative, not implementation):
+Declaration contract (opaque branding is illustrative, not implementation):
 
 ```ts
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 type CloseReason = 'cancel' | 'escape' | 'outside' | 'programmatic'
 
 type OverlayResult<Result> =
-  | { status: 'resolved'; value: Result }
-  | {
-      status: 'dismissed'
-      reason: CloseReason | 'provider-unmounted' | 'render-error'
-    }
+	| { status: 'resolved'; value: Result }
+	| {
+			status: 'dismissed'
+			reason: CloseReason | 'provider-unmounted' | 'render-error'
+	  }
 
 type ReturnFocus = () => HTMLElement | null
 
 type OpenOptions = {
-  returnFocus?: ReturnFocus
-  exitTimeoutMs?: number
+	returnFocus?: ReturnFocus
+	exitTimeoutMs?: number
 }
 
 type OverlayProviderProps = {
-  children?: ReactNode
-  returnFocus?: ReturnFocus
+	children?: ReactNode
+	returnFocus?: ReturnFocus
 }
 
 type OverlayControls<Result> = {
-  isOpen: boolean
-  close(reason?: CloseReason): void
-  resolve(value: Result): void
-  onExited(): void
+	isOpen: boolean
+	close(reason?: CloseReason): void
+	resolve(value: Result): void
+	onExited(): void
 }
 
 type OverlayAdapterControls = {
-  isOpen: boolean
-  close(reason?: CloseReason): void
-  onExited(): void
+	isOpen: boolean
+	close(reason?: CloseReason): void
+	onExited(): void
 }
 
-type Patch<Data> =
-  | Partial<Data>
-  | ((previous: Readonly<Data>) => Partial<Data>)
+type Patch<Data> = Partial<Data> | ((previous: Readonly<Data>) => Partial<Data>)
 
 type OverlaySession<Result> = {
-  readonly id: string
-  close(reason?: CloseReason): void
-  readonly result: Promise<OverlayResult<Result>>
-  readonly closed: Promise<void>
+	readonly id: string
+	close(reason?: CloseReason): void
+	readonly result: Promise<OverlayResult<Result>>
+	readonly closed: Promise<void>
 }
 
 type OverlayHandle<Data, Result> = OverlaySession<Result> & {
-  update(patch: Patch<Data>): void
+	update(patch: Patch<Data>): void
 }
 
 declare const definitionBrand: unique symbol
 type OverlayDefinition<Props extends object, Result> = {
-  readonly [definitionBrand]: {
-    props: (value: Props) => Props
-    result: (value: Result) => Result
-  }
+	readonly [definitionBrand]: {
+		props: (value: Props) => Props
+		result: (value: Result) => Result
+	}
 }
 
 declare function defineOverlay<Props extends object, Result = void>(
-  render: (
-    props: Readonly<Props>,
-    controls: OverlayControls<Result>,
-  ) => ReactNode,
+	render: (props: Readonly<Props>, controls: OverlayControls<Result>) => ReactNode,
 ): OverlayDefinition<Props, Result>
 
 type InlineOptions<Data extends object, Result> = OpenOptions & {
-  data: Data
-  render(
-    controls: OverlayControls<Result> & { data: Readonly<Data> },
-  ): ReactNode
+	data: Data
+	render(controls: OverlayControls<Result> & { data: Readonly<Data> }): ReactNode
 }
 
 type OverlayApi = {
-  open<Props extends object, Result>(
-    definition: OverlayDefinition<Props, Result>,
-    props: Props,
-    options?: OpenOptions,
-  ): OverlayHandle<Props, Result>
+	open<Props extends object, Result>(
+		definition: OverlayDefinition<Props, Result>,
+		props: Props,
+		options?: OpenOptions,
+	): OverlayHandle<Props, Result>
 
-  open<Result = void>(
-    render: (controls: OverlayControls<Result>) => ReactNode,
-    options?: OpenOptions,
-  ): OverlaySession<Result>
+	open<Props extends object>(
+		component: ComponentType<Props>,
+		props: NoInfer<Props>,
+		options?: OpenOptions,
+	): OverlayHandle<Props, unknown>
 
-  open<Data extends object, Result = void>(
-    options: InlineOptions<Data, Result>,
-  ): OverlayHandle<Data, Result>
+	open<Result = void>(render: (controls: OverlayControls<Result>) => ReactNode): OverlaySession<Result>
 
-  closeAll(reason?: CloseReason): void
+	open<Result = void>(
+		options: OpenOptions & { render: (controls: OverlayControls<Result>) => ReactNode },
+	): OverlaySession<Result>
+
+	open<Data extends object, Result = void>(options: InlineOptions<Data, Result>): OverlayHandle<Data, Result>
+
+	closeAll(reason?: CloseReason): void
 }
 ```
 
 The definition is an opaque branded descriptor, not a callable component, so overload selection is unambiguous. It neither creates a store nor registers a global modal. Runtime branding and type variance must be checked with type tests; callers must not be able to widen a definition's required props or result through inference from other arguments.
 
-All render callbacks are pure JSX factories. They may execute repeatedly. Hooks belong in components returned by these factories, not in the callbacks themselves. Define reusable descriptors at module scope.
+The second argument to a component open is its props. Inline render callbacks with lifecycle options use the object form. All render callbacks are pure JSX factories. They may execute repeatedly. Hooks belong in components returned by these factories, not in the callbacks themselves. Define reusable descriptors at module scope.
 
 The callback-only overload deliberately returns a session without update: it has no explicit updateable data. Use the object overload when an inline overlay needs update. Captured values are opening-time closures, not live subscriptions. This avoids an untyped update API for arbitrary JSX.
 
@@ -168,9 +165,9 @@ Public destroy/remove/reopen and a thenable handle are excluded. Use await handl
 
 Support shadcn/Radix and HeroUI modal and sheet/drawer presentations. No popover support and no parentId. The manager does not author portal markup, visual styling, ARIA, focus traps, scroll locks or CSS durations.
 
-Each kit supplies OverlayModal and OverlaySheet shells that read useOverlayControls from the current-instance context. Call sites do not pass open/onOpenChange/onExited. Business wiring such as onSaved=resolve is made once in the overlay definition. A form may remain independent of the manager.
+Each kit supplies hooks that read current-instance controls and return lifecycle props for its native components. Applications own the JSX and can pass additional refs and native open-change handlers to the hook for composition. Business wiring such as onSaved=resolve is made once in the overlay definition. A form may remain independent of the manager.
 
-Modal and sheet adapters have the same lifecycle contract; their UI anatomy and placement differ. Do not assume a HeroUI Drawer export exists in a supported version: confirm supported primitives and implement the sheet presentation in the kit adapter. Do not introduce a type enum into manager state for visual choice.
+Modal and sheet adapters share the headless lifecycle contract. Compose HeroUI Drawer for the sheet and use Radix Dialog for both shadcn presentations. Placement remains an application prop on the native components.
 
 ### Presence completion
 
@@ -182,7 +179,7 @@ A finite fallback bounds cleanup when an adapter fails to report completion. Tim
 
 ### shadcn/Radix
 
-Radix Presence owns exit retention. The current vendored DialogContent creates its backdrop internally, so it cannot expose both lifecycle refs without additional composition. Build a separate adapter from appropriate Radix primitives with shadcn styling where necessary; do not modify vendored components/ui files. Observe overlay and content separately. Use the same approach for Sheet with its slide presentation.
+Radix Presence owns exit retention. The current vendored DialogContent creates its backdrop internally, so it cannot expose both lifecycle refs without additional composition. Spread the lifecycle props onto separate Radix overlay and content primitives or app components that expose equivalent refs. The app supplies shadcn styling and positioning for its chosen presentation.
 
 Use Content.onCloseAutoFocus to prevent the default Trigger-based restoration for managed windows without a Dialog.Trigger. The adapter's shared focus helper restores to a valid target at a safe time. Escape/outside handlers may annotate dismissal when reliable, without defeating the primitive's event handling.
 
@@ -196,7 +193,7 @@ The inspected HeroUI upstream also has its own exit hold. Recheck the exact inst
 
 ### Adapter packaging
 
-The headless root must not import either kit or styling. Keep kit-specific shells/helpers in separate integration modules, with consumers able to install only the chosen kit. Follow repository conventions for shadcn copy/registry distribution and HeroUI peer dependencies. Final adapter package/registry locations and exported style/size/placement props are packaging work to settle before scaffolding, not permission to change data-grid or its FullGridComponents contract. Tentative internal helper names are not public API commitments.
+The headless root must not import either kit or styling. Publish kit-specific lifecycle hooks at @ez-kit/overlay-react/adapters/heroui and @ez-kit/overlay-react/adapters/shadcn. Declare @heroui/react and radix-ui as optional peers so a headless installation can omit both. The public adapter API supplies lifecycle props. Style, size and placement props belong to native kit components. Tentative internal helper names are not public API commitments.
 
 ## D5 — Focus and context are explicit (Durable)
 
@@ -217,33 +214,33 @@ These examples refer to application shells/forms; they are not new framework pro
 ```tsx
 type EditProps = { itemId: string; title: string }
 
-const EditItemModal = defineOverlay<EditProps, Item>(
-  ({ itemId, title }, { resolve, close }) => (
-    <OverlayModal title={title}>
-      <EditItemForm
-        itemId={itemId}
-        onSaved={resolve}
-        onCancel={() => close('cancel')}
-      />
-    </OverlayModal>
-  ),
-)
+const EditItemModal = defineOverlay<EditProps, Item>(({ itemId, title }, { resolve, close }) => (
+	<OverlayModal title={title}>
+		<EditItemForm
+			itemId={itemId}
+			onSaved={resolve}
+			onCancel={() => close('cancel')}
+		/>
+	</OverlayModal>
+))
 
 function OverlayModal(props: ModalShellProps) {
-  const kit = useUiKit()
-  return kit === 'heroui'
-    ? <HeroOverlayModal {...props} />
-    : <ShadcnOverlayModal {...props} />
+	const kit = useUiKit()
+	return kit === 'heroui' ? <HeroOverlayModal {...props} /> : <ShadcnOverlayModal {...props} />
 }
 
 // The provider selecting the UI kit is above OverlayProvider.
 const overlay = useOverlay()
-const editor = overlay.open(EditItemModal, {
-  itemId: item.id,
-  title: 'Edit item',
-}, {
-  returnFocus: () => findEditButton(item.id) ?? listHeadingRef.current,
-})
+const editor = overlay.open(
+	EditItemModal,
+	{
+		itemId: item.id,
+		title: 'Edit item',
+	},
+	{
+		returnFocus: () => findEditButton(item.id) ?? listHeadingRef.current,
+	},
+)
 
 editor.update({ title: 'Edit warehouse item' })
 editor.update((previous) => ({ title: previous.title + ' — updated' }))
@@ -261,17 +258,17 @@ Replacing OverlayModal with OverlaySheet uses the same definition/control contra
 
 ```tsx
 const confirmation = overlay.open<boolean>(({ resolve, close }) => (
-  <OverlayModal title="Delete item?">
-    <p>Delete {item.name}?</p>
-    <button onClick={() => close('cancel')}>Cancel</button>
-    <button onClick={() => resolve(true)}>Delete</button>
-  </OverlayModal>
+	<OverlayModal title='Delete item?'>
+		<p>Delete {item.name}?</p>
+		<button onClick={() => close('cancel')}>Cancel</button>
+		<button onClick={() => resolve(true)}>Delete</button>
+	</OverlayModal>
 ))
 
 const answer = await confirmation.result
 if (answer.status === 'resolved' && answer.value) {
-  await confirmation.closed
-  await deleteItem(item.id)
+	await confirmation.closed
+	await deleteItem(item.id)
 }
 ```
 
@@ -281,12 +278,12 @@ If deletion removes the focused row, the application must choose the next focus 
 
 ```tsx
 const details = overlay.open({
-  data: { title: 'Details', message: 'Loading…' },
-  render: ({ data }) => (
-    <OverlayModal title={data.title}>
-      <p>{data.message}</p>
-    </OverlayModal>
-  ),
+	data: { title: 'Details', message: 'Loading…' },
+	render: ({ data }) => (
+		<OverlayModal title={data.title}>
+			<p>{data.message}</p>
+		</OverlayModal>
+	),
 })
 details.update({ message: 'Loaded' })
 details.close()
@@ -311,6 +308,7 @@ Target React 18 and 19 for the headless package with the repo's React 18 test ha
 Repository references: AGENTS.md, ADR 0021 (feature-framework naming), ADR 0002 (immutable shadcn primitives), packages/zu-store/src/create-context-store/index.tsx, and existing shared modal hosts in data-grid. No existing ADR is superseded.
 
 Upstream references:
+
 - https://github.com/emilkowalski/sonner/blob/main/src/state.ts
 - https://github.com/eBay/nice-modal-react/blob/main/src/index.tsx
 - https://github.com/ant-design/ant-design/blob/master/components/modal/useModal/index.tsx
