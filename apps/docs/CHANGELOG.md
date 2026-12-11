@@ -1,5 +1,18 @@
 # @ez-kit/docs
 
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies [80d6842]
+- Updated dependencies [b3d4acb]
+  - @ez-kit/overlay-react@0.1.0
+  - @ez-kit/data-grid-core@0.18.0
+  - @ez-kit/data-grid-react@0.21.0
+  - @ez-kit/data-grid-heroui@0.16.1
+  - @ez-kit/data-grid-shadcn@0.2.0
+  - @ez-kit/qc-react@0.1.1
+
 ## 0.3.4
 
 ### Patch Changes
