@@ -34,6 +34,9 @@ const SHADCN_PKG = resolve(__dirname, '../../../packages/data-grid/react/shadcn/
 
 const GRID_ITEM = 'data-grid'
 const DND_ITEM = 'data-grid-dnd'
+const OVERLAY_ITEM = 'overlay-react'
+const BASEUI_OVERLAY_ITEM = 'overlay-react-baseui'
+const ARIA_OVERLAY_ITEM = 'overlay-react-react-aria'
 
 type RegistryFile = { path: string; type: string; target: string; content?: string }
 type Payload = {
@@ -81,7 +84,13 @@ describe('the shadcn registry index', () => {
 		 * browsing the registry, while still being installable by URL, so the inconsistency would not
 		 * announce itself.
 		 */
-		expect(readIndex().items.map((item) => item.name)).toEqual([GRID_ITEM, DND_ITEM])
+		expect(readIndex().items.map((item) => item.name)).toEqual([
+			GRID_ITEM,
+			DND_ITEM,
+			OVERLAY_ITEM,
+			BASEUI_OVERLAY_ITEM,
+			ARIA_OVERLAY_ITEM,
+		])
 	})
 })
 
@@ -249,5 +258,30 @@ describe('shared adapter delivery', () => {
 		expect(payload.files).toHaveLength(1)
 		expect(payload.files[0]?.content).toContain("from '@ez-kit/data-grid-react/dnd-kit'")
 		expect(payload.files[0]?.content).not.toContain('useSortable(')
+	})
+})
+
+describe.each([
+	{ item: OVERLAY_ITEM, base: 'radix' },
+	{ item: BASEUI_OVERLAY_ITEM, base: 'baseui' },
+	{ item: ARIA_OVERLAY_ITEM, base: 'react-aria' },
+])('the $item registry payload', ({ item, base }) => {
+	it('ships adapters that use the project UI and style without copying either', () => {
+		const { dependencies, registryDependencies, files } = readPayload(item)
+		expect(dependencyNames(dependencies).sort()).toEqual(['@ez-kit/overlay-react', 'zustand'])
+		expect(registryDependencies).toEqual([])
+		const entry = base === 'radix' ? 'overlay.tsx' : `${base}/overlay.tsx`
+		const shared = ['shared/project-presence.ts']
+		if (base !== 'radix') shared.push('shared/base-presence.ts')
+		expect(files.map(({ target }) => target)).toEqual(
+			[entry, ...shared].map((file) => `components/overlay-react/${file}`),
+		)
+		for (const primitive of ['dialog', 'alert-dialog', 'drawer', 'sheet']) {
+			expect(files[0]?.content).toContain(`from '@/components/ui/${primitive}'`)
+		}
+		const presenceImport =
+			base === 'radix' ? '@/components/overlay-react/shared/project-presence' : '../shared/project-presence'
+		expect(files[0]?.content).toContain(`from '${presenceImport}'`)
+		expect(files[1]?.content).toContain("from '@ez-kit/overlay-react/adapters/hooks'")
 	})
 })

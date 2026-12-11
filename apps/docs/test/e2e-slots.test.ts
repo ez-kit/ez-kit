@@ -13,7 +13,7 @@ import { readAuthoredSlots, readSpecSlots, stripComments } from './e2e-slots/slo
  * packages, touched no spec, and the stale selector matched nothing from the moment it landed —
  * red in `e2e (shadcn)` and `e2e (heroui)`, invisible everywhere a browser did not run.
  *
- * A slot is legal here if some package writes that literal onto an element. That is the whole
+ * A slot is legal here if a source under test writes that literal onto an element. That is the whole
  * relationship: the JSX attribute is the DOM attribute the selector matches. It is a weaker
  * guarantee than `docs-option-names.test.ts` gives documented option names — this cannot say
  * *which* kit renders a slot, or whether the element is reachable in the state the spec drives
@@ -25,10 +25,11 @@ const REPO_ROOT = resolve(__dirname, '../../..')
 const E2E_ROOT = resolve(__dirname, '../e2e')
 
 /**
- * The React packages the browser suite drives — a data grid and a form, each as a shared layer
- * plus its two kits. A spec may address any kit's slots.
+ * The browser suite drives DataGrid and Form packages, plus the project shadcn components
+ * used by the Overlay examples.
  */
 const SLOT_AUTHORS = [
+	'apps/docs/components/ui',
 	'packages/data-grid/react/react/src',
 	'packages/data-grid/react/shadcn/src',
 	'packages/data-grid/react/heroui/src',
@@ -41,7 +42,7 @@ const authored = readAuthoredSlots(SLOT_AUTHORS)
 const usages = readSpecSlots(E2E_ROOT, REPO_ROOT)
 
 describe('e2e data-slot locators', () => {
-	it('addresses only slots a package writes onto an element', () => {
+	it('addresses only slots that source under test writes onto an element', () => {
 		const unknown = usages.filter((usage) => !authored.has(usage.slot))
 
 		expect(unknown.map((usage) => `${usage.at}  [data-slot="${usage.slot}"]`)).toEqual([])

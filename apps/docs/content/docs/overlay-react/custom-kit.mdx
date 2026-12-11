@@ -1,0 +1,109 @@
+---
+title: Custom kit
+description: Connect a modal primitive to Overlay React through lifecycle hooks.
+---
+
+Choose the lifecycle hooks when you need your own markup or a kit without a ready-to-use adapter. The returned refs track when the backdrop and content are removed. Spread them onto the corresponding primitives. Supply a separate ref only if your application needs DOM access.
+
+For HeroUI, `useOverlayModalProps()` returns `backdropProps` and `containerProps`. `useOverlayDrawerProps()` also supplies `dialogProps` for `Drawer.Dialog`. Those hooks accept optional consumer refs and callbacks and compose them with lifecycle wiring.
+
+## Connect a different modal primitive
+
+Import `useOverlayPresence` from `@ez-kit/overlay-react/adapters/hooks`. The hook needs three connections:
+
+- Use `isOpen` as the controlled state and send native open-change events to `onOpenChange`.
+- Attach `backdropRef` and `contentRef` to the mounted DOM surfaces. Let the kit keep those nodes mounted through its exit animation, then remove them. For a primitive with a single surface, attach only `contentRef`.
+- Keep the kit's focus trap and dismissal behavior. If the kit supplies a dismissal event ahead of its open-change event, call `markReason` to preserve the reason. Use `isFrontmost()` to guard the native dismissal event when the kit allows events to reach lower windows.
+
+The timeout is a fallback in milliseconds for a missing unmount signal. The normal path settles `closed` as soon as the surfaces have been removed. The following example uses Radix primitives directly to show where those connections go.
+
+```tsx
+'use client'
+
+import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
+import { useOverlayPresence } from '@ez-kit/overlay-react/adapters/hooks'
+import { Dialog } from 'radix-ui'
+
+import type { ReactNode } from 'react'
+
+function CustomModal({ children }: { children: ReactNode }) {
+	const lifecycle = useOverlayPresence(1000)
+
+	return (
+		<Dialog.Root
+			open={lifecycle.isOpen}
+			onOpenChange={lifecycle.onOpenChange}
+		>
+			<Dialog.Portal>
+				<Dialog.Overlay
+					ref={lifecycle.backdropRef}
+					className='fixed inset-0 bg-black/50'
+				/>
+				<Dialog.Content
+					ref={lifecycle.contentRef}
+					className='fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-background p-6'
+					onCloseAutoFocus={(event) => event.preventDefault()}
+					onEscapeKeyDown={(event) => {
+						if (lifecycle.isFrontmost()) lifecycle.markReason('escape')
+						else event.preventDefault()
+					}}
+					onPointerDownOutside={(event) => {
+						if (lifecycle.isFrontmost()) lifecycle.markReason('outside')
+						else event.preventDefault()
+					}}
+				>
+					{children}
+				</Dialog.Content>
+			</Dialog.Portal>
+		</Dialog.Root>
+	)
+}
+
+function Inventory() {
+	const overlay = useOverlay()
+
+	function ask() {
+		const session = overlay.open<Record<string, never>, boolean>(({ close, resolve }) => (
+			<CustomModal>
+				<Dialog.Title>Delete draft?</Dialog.Title>
+				<Dialog.Description>This action cannot be undone.</Dialog.Description>
+				<button
+					type='button'
+					onClick={() => close('cancel')}
+				>
+					Cancel
+				</button>
+				<button
+					type='button'
+					onClick={() => resolve(true)}
+				>
+					Delete
+				</button>
+			</CustomModal>
+		))
+
+		void session.result.then((answer) => {
+			if (answer.status === 'resolved') console.log('Deletion confirmed')
+		})
+	}
+
+	return (
+		<button
+			type='button'
+			onClick={ask}
+		>
+			Delete draft
+		</button>
+	)
+}
+
+export default function App() {
+	return (
+		<OverlayProvider>
+			<Inventory />
+		</OverlayProvider>
+	)
+}
+```
+
+Radix's `onCloseAutoFocus` is prevented here because Overlay React restores the opener. If your kit restores focus on its own, the lifecycle hook can supply the fallback when focus is lost. For kits with an explicit exit event and no tracked DOM surfaces, use [the headless exit controls](/docs/overlay-react#focus-and-exit).

@@ -13,3 +13,5 @@
  * app uses `@source '…/node_modules/@ez-kit/form-heroui/dist/**\/*.js'` instead. */
 @source '../../../../shared/form/examples/components/**/*.{ts,tsx}';
 @source '../../../../../../packages/form/react/heroui/src/**/*.{ts,tsx}';
+
+@source '../../../../shared/examples/overlay-react/**/*.{ts,tsx}';

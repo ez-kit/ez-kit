@@ -1,0 +1,90 @@
+---
+title: Overlay React
+description: Open provider-scoped dialogs and sheets with typed results and data.
+---
+
+import { OverlayAdapterExample } from '@/components/overlay-adapter-example'
+
+Use ordinary component state for a simple dialog with one opener. Add an `OverlayProvider` when several callers share windows or when a window should outlive a caller, such as a virtualized row.
+
+```bash
+pnpm add @ez-kit/overlay-react zustand
+```
+
+The root import works without any UI kit. Use the HeroUI package adapter or install the shadcn components through the registry.
+
+- [HeroUI](/docs/overlay-react/heroui) provides ready-to-use Modal, AlertDialog, and Drawer components.
+- [shadcn](/docs/overlay-react/shadcn) installs Dialog, AlertDialog, Sheet, and Drawer source through the shadcn registry.
+- [Custom kits](/docs/overlay-react/custom-kit) explains how to wire a kit through lifecycle hooks.
+
+## Open a React component
+
+Call `open(View, initialProps)` with a named or inline React component. The view always receives `{ props, close, resolve }`. If the view takes no application props, call `open(View)` and it receives an empty `props` object.
+
+```tsx
+import type { OverlayViewProps } from '@ez-kit/overlay-react'
+
+type ConfirmProps = { name: string }
+
+function ConfirmDialog({ props, close, resolve }: OverlayViewProps<ConfirmProps, true>) {
+	return (
+		<Dialog content={{ 'aria-describedby': undefined }}>
+			<Dialog.Title>Confirm {props.name}?</Dialog.Title>
+			<button onClick={() => close('cancel')}>Cancel</button>
+			<button onClick={() => resolve(true)}>Confirm</button>
+		</Dialog>
+	)
+}
+
+const session = overlay.open(ConfirmDialog, { name: 'Draft' })
+session.update({ name: 'Updated draft' })
+const answer = await session.result
+```
+
+`OverlayViewProps<ConfirmProps, true>` checks the props and the value passed to `resolve`. The caller gets the same result type. Try opening the same HeroUI dialog with different props. [Open a reusable component](/docs/overlay-react/heroui#open-a-reusable-component)
+
+## Update props in an inline component
+
+Pass an inline React component and its initial props to keep the JSX at the call site. You can use React hooks inside the view. Open the dialog and press **Refresh details** to watch the props change.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='session-update'
+/>
+
+`session.update()` accepts a shallow props patch or a function that receives the current props. It preserves local component state and ignores updates once the session starts closing. Each call to `open` creates a separate session.
+
+## Inline confirmation
+
+This shadcn example has a boolean result and uses no application props. Both named and inline views accept lifecycle options as the third argument, `open(View, initialProps, options)`. Use `undefined` for the second argument when the view has no initial props.
+
+```tsx
+const confirmation = overlay.open<Record<string, never>, boolean>(({ resolve, close }) => (
+	<Dialog content={{ 'aria-describedby': undefined }}>
+		<Dialog.Title>Delete draft?</Dialog.Title>
+		<button onClick={() => close('cancel')}>Cancel</button>
+		<button onClick={() => resolve(true)}>Delete</button>
+	</Dialog>
+))
+const answer = await confirmation.result
+await confirmation.closed
+```
+
+`closeAll` closes the nearest provider's current instances, most recently opened first.
+
+## Open without a hook
+
+Create an instance in a client module and pass it to one mounted `OverlayProvider`. Other client modules can import the same instance and call `overlay.open(View, props)` or `overlay.closeAll()` from ordinary functions. The provider renders the windows using its React context. Calls before mounting or after unmounting throw.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='imported-overlay'
+/>
+
+Create a separate instance for each independent provider. `useOverlay()` inside a provider still targets that provider’s windows, including windows opened from imported commands.
+
+## Focus and exit
+
+A per-open `returnFocus` getter can find a replacement for a disconnected opener. The provider's `returnFocus` can point to a stable fallback such as a heading with `tabIndex={-1}`. HeroUI lets React Aria restore focus first and uses the configured chain when native restoration leaves focus lost.
+
+`result` settles when an outcome is chosen. `closed` waits for the host to commit removal after native exit. The hooks observe both backdrop and content. `exitTimeoutMs` is an optional per-open watchdog override. Use zero for immediate removal. A headless renderer without a kit hook can acknowledge a configured exit through `onExited`.

@@ -1,0 +1,57 @@
+---
+title: HeroUI
+description: Open a managed HeroUI Modal, AlertDialog, or Drawer.
+---
+
+import { OverlayAdapterExample } from '@/components/overlay-adapter-example'
+
+Use HeroUI 3.2 and React 19 with the [standard HeroUI style setup](https://www.heroui.com/docs/react/getting-started). Import the overlay components from `@ez-kit/overlay-react/adapters/heroui`.
+
+Compose each overlay with the same parts as HeroUI. Set options directly on the part that uses them, such as `size` on `Modal.Container` or `placement` on `Drawer.Content`. The adapter controls the backdrop and attaches the refs for you. Open the overlay from an application button by calling `overlay.open`.
+
+## Modal
+
+This example uses `Modal.CloseTrigger` for standard dismissal and `resolve(true)` to return a confirmation to the caller.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='modal'
+/>
+
+## AlertDialog
+
+Use `AlertDialog` to ask for confirmation before an irreversible action. It keeps HeroUI's alert semantics and dismissal defaults.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='alert-dialog'
+/>
+
+## Drawer
+
+Set the side on `Drawer.Content`. This example opens a drawer from the right with its native handle and close button.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='drawer'
+/>
+
+## Open a reusable component
+
+Both buttons open the same `DraftDialog` with different `title` and `description` values. The view reads them from `props` in its `{ props, close, resolve }` argument.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='component-props'
+/>
+
+## Update an open modal
+
+Open the draft and press **Refresh details**. Each click calls `session.update()` with the next revision and status. The inline view reads the updated values from `props` while the modal stays open.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='session-update'
+/>
+
+For a dialog opened from an ordinary client function, [see the importable overlay example](/docs/overlay-react#open-without-a-hook).

@@ -1,0 +1,105 @@
+{
+	"name": "@ez-kit/overlay-react",
+	"version": "0.0.0",
+	"description": "Provider-scoped overlay lifecycle for React.",
+	"keywords": [
+		"react",
+		"overlay",
+		"dialog",
+		"modal",
+		"sheet",
+		"zustand"
+	],
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/ez-kit/ez-kit",
+		"directory": "packages/overlay/react"
+	},
+	"homepage": "https://github.com/ez-kit/ez-kit/tree/main/packages/overlay/react#readme",
+	"bugs": {
+		"url": "https://github.com/ez-kit/ez-kit/issues"
+	},
+	"type": "module",
+	"sideEffects": false,
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./adapters/heroui": {
+			"types": "./dist/adapters/heroui.d.ts",
+			"import": "./dist/adapters/heroui.js",
+			"default": "./dist/adapters/heroui.js"
+		},
+		"./adapters/hooks": {
+			"types": "./dist/adapters/hooks.d.ts",
+			"import": "./dist/adapters/hooks.js",
+			"default": "./dist/adapters/hooks.js"
+		}
+	},
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"scripts": {
+		"build": "tsup",
+		"lint": "eslint . --max-warnings=0",
+		"lint:fix": "eslint . --max-warnings=0 --fix",
+		"typecheck": "tsc --project tsconfig.json --noEmit",
+		"test": "vitest run",
+		"test:coverage": "vitest run --coverage",
+		"size": "size-limit",
+		"clean": "rimraf dist coverage",
+		"test:react18": "vitest run --config vitest.react18.config.ts"
+	},
+	"size-limit": [
+		{
+			"path": "dist/index.js",
+			"limit": "2.4 KB",
+			"ignore": [
+				"@ez-kit/zu-store"
+			]
+		},
+		{
+			"path": "dist/adapters/heroui.js",
+			"limit": "2.1 KB",
+			"ignore": [
+				"@ez-kit/zu-store"
+			]
+		}
+	],
+	"devDependencies": {
+		"@ez-kit/react18-env": "workspace:*",
+		"@heroui/react": "~3.2.7",
+		"@heroui/styles": "^3.2.7",
+		"@internationalized/date": "^3.12.4",
+		"@react-aria/ssr": "^3.10.1",
+		"@react-aria/utils": "^3.34.1",
+		"@types/react": "^19.3.0",
+		"@types/react-dom": "^19.3.0",
+		"react": "^19.3.1",
+		"react-aria": "^3.53.1",
+		"react-aria-components": "^1.22.1",
+		"react-dom": "^19.3.1",
+		"zustand": "^5.0.16"
+	},
+	"peerDependencies": {
+		"@heroui/react": "~3.2.7",
+		"react": "^18.0.0 || ^19.0.0",
+		"zustand": "^5.0.0"
+	},
+	"peerDependenciesMeta": {
+		"@heroui/react": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=20"
+	},
+	"dependencies": {
+		"@ez-kit/zu-store": "workspace:^"
+	}
+}
