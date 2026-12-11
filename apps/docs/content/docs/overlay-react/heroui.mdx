@@ -1,0 +1,75 @@
+---
+title: HeroUI
+description: Open a managed HeroUI Modal, AlertDialog, or Drawer.
+---
+
+Use HeroUI 3.2 and React 19 with the [standard HeroUI style setup](https://www.heroui.com/docs/react/getting-started). Import the overlay components from `@ez-kit/overlay-react/adapters/heroui`.
+
+| Component     | Available parts                                 | Configuration                     |
+| ------------- | ----------------------------------------------- | --------------------------------- |
+| `Modal`       | `Header`, `Heading`, `Body`, `Footer`, `Icon`   | `backdrop`, `container`, `dialog` |
+| `AlertDialog` | `Header`, `Heading`, `Body`, `Footer`, `Icon`   | `backdrop`, `container`, `dialog` |
+| `Drawer`      | `Header`, `Heading`, `Body`, `Footer`, `Handle` | `backdrop`, `content`, `dialog`   |
+
+The components attach the refs for you. Provide the heading, body, and actions as children. A side sheet uses `<Drawer content={{ placement: 'right' }}>`. The alert dialog keeps HeroUI's alert semantics and dismissal defaults.
+
+## Open a confirmation
+
+```tsx
+'use client'
+
+import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
+import { Modal } from '@ez-kit/overlay-react/adapters/heroui'
+import { Button } from '@heroui/react'
+import { useState } from 'react'
+
+function Inventory() {
+	const overlay = useOverlay()
+	const [message, setMessage] = useState('')
+
+	async function ask() {
+		const session = overlay.open<boolean>(({ close, resolve }) => (
+			<Modal container={{ size: 'sm' }}>
+				<Modal.Header>
+					<Modal.Heading>Delete draft?</Modal.Heading>
+				</Modal.Header>
+				<Modal.Body>This action cannot be undone.</Modal.Body>
+				<Modal.Footer>
+					<Button
+						variant='secondary'
+						onPress={() => close('cancel')}
+					>
+						Cancel
+					</Button>
+					<Button
+						variant='danger'
+						onPress={() => resolve(true)}
+					>
+						Delete
+					</Button>
+				</Modal.Footer>
+			</Modal>
+		))
+
+		const answer = await session.result
+		if (answer.status === 'resolved' && answer.value) setMessage('Deletion confirmed')
+	}
+
+	return (
+		<>
+			<Button onPress={ask}>Delete draft</Button>
+			<output>{message}</output>
+		</>
+	)
+}
+
+export default function App() {
+	return (
+		<OverlayProvider>
+			<Inventory />
+		</OverlayProvider>
+	)
+}
+```
+
+[Try the HeroUI demo](/examples/heroui/overlay).

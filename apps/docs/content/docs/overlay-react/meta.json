@@ -3,5 +3,5 @@
 	"description": "Provider-scoped dialog and sheet sessions for React",
 	"icon": "Layers",
 	"root": true,
-	"pages": ["index"]
+	"pages": ["index", "heroui", "shadcn", "custom-kit"]
 }

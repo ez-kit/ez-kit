@@ -95,9 +95,13 @@ function focusScope(doc: Document) {
 
 function restoreFocus(doc: Document, { preferred, opener, fallback }: FocusTargets) {
 	const active = doc.activeElement
-	if (active?.isConnected && active !== doc.body && active !== doc.documentElement) return
-
 	const scope = focusScope(doc)
+	// A kit can focus its dialog container while handing focus back to the remaining window.
+	const focusedContainer =
+		active === scope ||
+		(scope?.contains(active) && active?.matches('[role="dialog"][tabindex="-1"], [role="alertdialog"][tabindex="-1"]'))
+	if (active?.isConnected && active !== doc.body && active !== doc.documentElement && !focusedContainer) return
+
 	for (const getTarget of [preferred, () => opener ?? null, fallback]) {
 		const target = getTarget?.()
 		if (!target || !canFocus(target, doc) || (scope && !scope.contains(target))) continue

@@ -11,211 +11,32 @@ pnpm add @ez-kit/overlay-react zustand
 
 The root import works without any UI kit. Each adapter is an optional subpath of the same package. Install the peer for the UI kit you choose.
 
-Try the same editor in [HeroUI](/examples/heroui/overlay) and [shadcn](/examples/shadcn/overlay).
+- [HeroUI](/docs/overlay-react/heroui) provides ready-to-use Modal, AlertDialog, and Drawer components.
+- [shadcn](/docs/overlay-react/shadcn) provides Dialog, AlertDialog, Sheet, and Drawer components.
+- [Custom kits](/docs/overlay-react/custom-kit) explains how to wire a kit through lifecycle hooks.
 
 ## Open a React component
 
-Pass the component and its props directly to `open`. Inside the component, `useOverlayControls()` reads `close` and `resolve` from the current instance. Place any contexts the dialog needs above `OverlayProvider`. In both examples, the application writes the heading, body, footer and buttons using its own components. The adapter supplies the controlled open state, dismissal handlers and refs that track exit.
-
-### HeroUI modal
-
-Use the standard styles setup for HeroUI 3.2 and React 19. Pass app-owned refs and your open-change callback to the hook and spread the returned props onto the matching parts.
-
-```bash
-pnpm add @heroui/react@~3.2.7
-```
+An overlay can also render a React component with its props. The component reads its current session from `useOverlayControls()`.
 
 ```tsx
-'use client'
-
-import { OverlayProvider, useOverlay, useOverlayControls } from '@ez-kit/overlay-react'
-import { useOverlayModalProps } from '@ez-kit/overlay-react/adapters/heroui'
-import { Button, Modal } from '@heroui/react'
-import { useRef, useState } from 'react'
-
-type ConfirmProps = { name: string }
-
-function ConfirmDialogView({ name }: ConfirmProps) {
-	const { close, resolve } = useOverlayControls()
-	const panel = useRef<HTMLDivElement>(null)
-	const { backdropProps, containerProps } = useOverlayModalProps({
-		backdrop: { onOpenChange: (open) => console.log('HeroUI requested open:', open) },
-		container: { ref: panel },
-	})
-
-	return (
-		<Modal.Backdrop {...backdropProps}>
-			<Modal.Container
-				{...containerProps}
-				size='sm'
-			>
-				<Modal.Dialog>
-					<Modal.Header>
-						<p>Inventory</p>
-						<Modal.Heading>Delete {name}?</Modal.Heading>
-					</Modal.Header>
-					<Modal.Body>This action cannot be undone.</Modal.Body>
-					<Modal.Footer>
-						<Button
-							variant='secondary'
-							onPress={() => close('cancel')}
-						>
-							Cancel
-						</Button>
-						<Button
-							variant='danger'
-							onPress={() => resolve(true)}
-						>
-							Delete
-						</Button>
-					</Modal.Footer>
-				</Modal.Dialog>
-			</Modal.Container>
-		</Modal.Backdrop>
-	)
-}
-
-function Inventory() {
-	const overlay = useOverlay()
-	const [message, setMessage] = useState('')
-
-	async function ask() {
-		const session = overlay.open(ConfirmDialogView, { name: 'Draft' })
-		const answer = await session.result
-		await session.closed
-		setMessage(answer.status === 'resolved' && answer.value === true ? 'Deletion confirmed' : 'Deletion dismissed')
-	}
-
-	return (
-		<>
-			<Button onPress={ask}>Delete draft</Button>
-			<output>{message}</output>
-		</>
-	)
-}
-
-export default function App() {
-	return (
-		<OverlayProvider>
-			<Inventory />
-		</OverlayProvider>
-	)
-}
+const session = overlay.open(EditDialog, { name: 'Draft' })
+const answer = await session.result
 ```
 
-For a drawer, use `useOverlayDrawerProps()` and spread `backdropProps`, `contentProps`, and `dialogProps` onto `Drawer.Backdrop`, `Drawer.Content`, and `Drawer.Dialog`. Choose the placement on `Drawer.Content`.
-
-### shadcn dialog
-
-Import the hook from `@ez-kit/overlay-react/adapters/shadcn`. The example uses Radix primitives underneath shadcn. Its animation classes use `tw-animate-css`, included in the standard shadcn setup.
-
-```bash
-pnpm add radix-ui
-```
-
-The standard shadcn `DialogContent` renders its backdrop internally. Compose the portal and parts explicitly as shown here, or expose both lifecycle refs from your own shadcn components. Use the same hook for a sheet and change the content's placement and exit animation.
-
-```tsx
-'use client'
-
-import { OverlayProvider, useOverlay, useOverlayControls } from '@ez-kit/overlay-react'
-import { useOverlayDialogProps } from '@ez-kit/overlay-react/adapters/shadcn'
-import { Dialog } from 'radix-ui'
-import { useRef, useState } from 'react'
-
-import { Button } from '@/components/ui/button'
-
-type ConfirmProps = { name: string }
-
-function ConfirmDialogView({ name }: ConfirmProps) {
-	const { close, resolve } = useOverlayControls()
-	const panel = useRef<HTMLDivElement>(null)
-	const { rootProps, overlayProps, contentProps } = useOverlayDialogProps({
-		root: { onOpenChange: (open) => console.log('Radix requested open:', open) },
-		content: { ref: panel },
-	})
-
-	return (
-		<Dialog.Root {...rootProps}>
-			<Dialog.Portal>
-				<Dialog.Overlay
-					{...overlayProps}
-					className='fixed inset-0 z-50 bg-black/50 motion-safe:data-[state=closed]:animate-out data-[state=closed]:fade-out-0'
-				/>
-				<Dialog.Content
-					{...contentProps}
-					className='fixed top-1/2 left-1/2 z-50 grid w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 shadow-lg motion-safe:data-[state=closed]:animate-out data-[state=closed]:zoom-out-95'
-				>
-					<header>
-						<p>Inventory</p>
-						<Dialog.Title className='text-lg font-semibold'>Delete {name}?</Dialog.Title>
-					</header>
-					<Dialog.Description>This action cannot be undone.</Dialog.Description>
-					<footer className='flex justify-end gap-2'>
-						<Button
-							variant='outline'
-							onClick={() => close('cancel')}
-						>
-							Cancel
-						</Button>
-						<Button
-							variant='destructive'
-							onClick={() => resolve(true)}
-						>
-							Delete
-						</Button>
-					</footer>
-				</Dialog.Content>
-			</Dialog.Portal>
-		</Dialog.Root>
-	)
-}
-
-function Inventory() {
-	const overlay = useOverlay()
-	const [message, setMessage] = useState('')
-
-	async function ask() {
-		const session = overlay.open(ConfirmDialogView, { name: 'Draft' })
-		const answer = await session.result
-		await session.closed
-		setMessage(answer.status === 'resolved' && answer.value === true ? 'Deletion confirmed' : 'Deletion dismissed')
-	}
-
-	return (
-		<>
-			<Button onClick={ask}>Delete draft</Button>
-			<output>{message}</output>
-		</>
-	)
-}
-
-export default function App() {
-	return (
-		<OverlayProvider>
-			<Inventory />
-		</OverlayProvider>
-	)
-}
-```
-
-### Combining lifecycle props
-
-Supply app-owned refs and handlers in the hook options. The hook combines them with its own refs and handlers. A native `onOpenChange` callback observes requests from the kit after the hook processes them. Calling `close` or `resolve` directly changes the controlled state and does not synthesize a native callback. For Radix, pass `onEscapeKeyDown` or `onPointerDownOutside` in `content` and call `preventDefault()` to veto that native dismissal. HeroUI accepts `shouldCloseOnInteractOutside` in `backdrop`.
-
-Open the same component multiple times to get independent sessions. TypeScript checks the component's props, and the resolved value starts as `unknown`. Narrow it after checking the result status, or use `defineOverlay<Props, Result>` with `useOverlayControls(definition)` for a shared, checked result type.
+TypeScript checks the component's props. Its resolved value starts as `unknown`, so check the value after checking the result status. To share a checked result type, use `defineOverlay<Props, Result>` with `useOverlayControls(definition)`.
 
 ## Inline confirmation and data
 
-Inline sessions receive typed controls in the render callback. Use `open({ render, exitTimeoutMs, returnFocus })` when you need options for an inline callback. Use an application component that accepts the actions as props when opening an inline session.
+Inline sessions receive typed controls in the render callback. This example uses `Dialog` from the shadcn adapter. Use `open({ render, exitTimeoutMs, returnFocus })` when you need options for an inline callback. Place the ready-to-use dialog directly in the callback.
 
 ```tsx
 const confirmation = overlay.open<boolean>(({ resolve, close }) => (
-	<InlineConfirmDialog
-		name='Draft'
-		cancel={() => close('cancel')}
-		confirm={() => resolve(true)}
-	/>
+	<Dialog content={{ 'aria-describedby': undefined }}>
+		<Dialog.Title>Delete draft?</Dialog.Title>
+		<button onClick={() => close('cancel')}>Cancel</button>
+		<button onClick={() => resolve(true)}>Delete</button>
+	</Dialog>
 ))
 const answer = await confirmation.result
 await confirmation.closed

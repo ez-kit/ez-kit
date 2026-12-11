@@ -5,7 +5,7 @@
 
 ## Decision
 
-Keep the overlay root free of UI kit dependencies. Export the HeroUI and shadcn lifecycle hooks from explicit subpaths of the overlay package and declare their UI kits as optional peers. Applications compose native kit parts. The hooks combine app-owned refs and open-change handlers with the lifecycle wiring, observe backdrop and content, and complete exit when both are gone.
+Keep the overlay root free of UI kit dependencies. Export ready-to-use HeroUI and shadcn modal wrappers and lifecycle hooks from explicit subpaths and declare their UI kits as optional peers. Wrappers attach refs and manage visibility. Applications supply their own dialog content. The hooks combine app-owned refs and open-change handlers with the lifecycle wiring, observe backdrop and content, and complete exit when both are gone.
 
 ## Context
 

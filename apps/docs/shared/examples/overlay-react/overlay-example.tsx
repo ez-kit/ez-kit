@@ -7,7 +7,12 @@ import type { OverlayHandle, OverlaySession } from '@ez-kit/overlay-react'
 import type { ComponentType, ReactNode } from 'react'
 
 type ShellProps = { title: ReactNode; description?: ReactNode; children: ReactNode }
-type Shells = { Modal: ComponentType<ShellProps>; Sheet: ComponentType<ShellProps> }
+type Shells = {
+	Modal: ComponentType<ShellProps>
+	Sheet: ComponentType<ShellProps>
+	Alert: ComponentType<ShellProps>
+	Drawer?: ComponentType<ShellProps>
+}
 type EditProps = {
 	name: string
 	sheet: boolean
@@ -128,7 +133,27 @@ function Actions({
 	returnFocus: () => HTMLElement | null
 }) {
 	const overlay = useOverlay()
-	const { Modal } = useShells()
+	const { Modal, Alert, Drawer } = useShells()
+
+	function show(Surface: ComponentType<ShellProps>, title: string) {
+		track(
+			overlay.open<boolean>(({ resolve }) => (
+				<Surface
+					title={title}
+					description='Confirm your choice.'
+				>
+					<button
+						type='button'
+						onClick={() => {
+							resolve(true)
+						}}
+					>
+						Confirm
+					</button>
+				</Surface>
+			)),
+		)
+	}
 
 	return (
 		<div className='flex flex-wrap gap-4'>
@@ -178,7 +203,9 @@ function Actions({
 								<p>{data.message}</p>
 								<button
 									type='button'
-									onClick={() => { details.update({ message: 'Inventory loaded' }); }}
+									onClick={() => {
+										details.update({ message: 'Inventory loaded' })
+									}}
 								>
 									Update details
 								</button>
@@ -190,11 +217,29 @@ function Actions({
 			>
 				View details
 			</button>
+			<button
+				type='button'
+				onClick={() => {
+					show(Alert, 'Confirm alert')
+				}}
+			>
+				Show alert
+			</button>
+			{Drawer && (
+				<button
+					type='button'
+					onClick={() => {
+						show(Drawer, 'Confirm drawer')
+					}}
+				>
+					Show drawer
+				</button>
+			)}
 		</div>
 	)
 }
 
-export function OverlayExample({ Modal, Sheet }: Shells) {
+export function OverlayExample(shells: Shells) {
 	const [mounted, setMounted] = useState(true)
 	const [showOpener, setShowOpener] = useState(true)
 	const [result, setResult] = useState('Ready')
@@ -232,7 +277,7 @@ export function OverlayExample({ Modal, Sheet }: Shells) {
 					Restore opener
 				</button>
 			)}
-			<ShellContext.Provider value={{ Modal, Sheet }}>
+			<ShellContext.Provider value={shells}>
 				{mounted && (
 					<OverlayProvider returnFocus={() => heading.current}>
 						<Actions

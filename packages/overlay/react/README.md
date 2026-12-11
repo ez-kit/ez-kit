@@ -25,11 +25,11 @@ For a shared result type, call `useOverlayControls(definition)` for that instanc
 
 ## UI kit adapters
 
-The root import works with React and Zustand. The same package provides lifecycle props for optional UI kits. Applications compose the kit's native components and supply their own layout and styling.
+| Import                                  | Ready-to-use components                    | Primitives                       |
+| --------------------------------------- | ------------------------------------------ | -------------------------------- |
+| `@ez-kit/overlay-react/adapters/heroui` | `Modal`, `AlertDialog`, `Drawer`           | HeroUI 3.2 on React 19           |
+| `@ez-kit/overlay-react/adapters/shadcn` | `Dialog`, `AlertDialog`, `Sheet`, `Drawer` | Radix and Vaul on React 18 or 19 |
 
-| Import                                  | Hooks                                           | UI kit                         |
-| --------------------------------------- | ----------------------------------------------- | ------------------------------ |
-| `@ez-kit/overlay-react/adapters/heroui` | `useOverlayModalProps`, `useOverlayDrawerProps` | HeroUI 3.2 on React 19         |
-| `@ez-kit/overlay-react/adapters/shadcn` | `useOverlayDialogProps`                         | Radix Dialog on React 18 or 19 |
+Render these components directly in an `overlay.open` callback. They manage visibility and exit refs and leave the dialog body and actions to your app. For shadcn, import `@ez-kit/overlay-react/adapters/shadcn/styles.css` once.
 
-Pass app-owned refs and open-change handlers to the hook so it can combine them with its lifecycle tracking. Spread the returned props onto the matching native parts. See the complete [HeroUI](https://ez-kit-docs.vercel.app/docs/overlay-react#heroui-modal) and [shadcn](https://ez-kit-docs.vercel.app/docs/overlay-react#shadcn-dialog) examples.
+Use `@ez-kit/overlay-react/adapters/hooks` to connect your own modal primitive. See the [HeroUI](https://ez-kit-docs.vercel.app/docs/overlay-react/heroui), [shadcn](https://ez-kit-docs.vercel.app/docs/overlay-react/shadcn), and [custom kit](https://ez-kit-docs.vercel.app/docs/overlay-react/custom-kit) guides for complete examples.

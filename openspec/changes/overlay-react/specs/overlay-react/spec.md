@@ -134,7 +134,7 @@ Provider disposal SHALL settle outstanding results with provider-unmounted, pres
 
 ### Requirement: Kit adapters hide lifecycle wiring
 
-shadcn and HeroUI SHALL expose lifecycle prop hooks for modal and sheet/drawer composition using the same headless contract. Applications SHALL compose the native kit components and own their markup and styling. The hooks SHALL merge app-owned refs and native open-change handlers with lifecycle handling. The headless package SHALL NOT import either kit.
+shadcn and HeroUI SHALL expose lifecycle prop hooks for modal and sheet/drawer composition using the same headless contract. Ready-to-use wrappers SHALL attach lifecycle refs to their native surfaces. Applications SHALL own the content of each window and MAY compose native kit parts directly through the lifecycle hooks. The hooks SHALL merge app-owned refs and native open-change handlers with lifecycle handling. The headless package SHALL NOT import either kit.
 
 #### Scenario: Shared window body
 

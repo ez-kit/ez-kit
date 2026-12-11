@@ -802,7 +802,7 @@ it('keeps the overlay root independent of kit adapters', async () => {
 	const entry = entryOf('overlay/react')
 	expect(await entryPointsPulledBy(entry)).toEqual(['@ez-kit/overlay-react', '@ez-kit/store-core', '@ez-kit/zu-store'])
 	const code = await bundledCodeOf(entry)
-	expect(code).not.toMatch(/@heroui\/react|radix-ui|useOverlay(?:Modal|Drawer|Dialog)Props/)
+	expect(code).not.toMatch(/@heroui\/react|radix-ui|vaul|useOverlay(?:Modal|Drawer|Dialog)Props/)
 })
 
 describe.each(PACKAGES)('$name', ({ entry, shakeable, cases }) => {

@@ -1,12 +1,13 @@
 import { OverlayExample } from '@/shared/examples/overlay-react/overlay-example'
 
-import { ExampleModal, ExampleSheet } from './modal'
+import { ExampleAlert, ExampleModal, ExampleSheet } from './modal'
 
 export default function OverlayExamplePage() {
 	return (
 		<OverlayExample
 			Modal={ExampleModal}
 			Sheet={ExampleSheet}
+			Alert={ExampleAlert}
 		/>
 	)
 }
