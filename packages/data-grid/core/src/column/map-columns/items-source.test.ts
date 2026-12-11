@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { resolveFilterFields } from '../../create-table/resolve-filter-fields'
-
 import { mapColumns } from './map-columns'
 
 import type { ColumnDef, ColumnFilteringMeta, MappedColumnDef, SelectItem } from '../types'
@@ -103,17 +101,5 @@ describe('mapColumns — value lists', () => {
 		mapOne({ id: `both-${level}`, accessorKey: 'status', ...def })
 
 		expect(String(warn.mock.calls[0]?.[0])).toContain(`\`${level}.useItems\``)
-	})
-
-	it('lifts a filter field’s list hook out of its cell config', () => {
-		const [field] = resolveFilterFields(
-			[{ id: 'warehouse', header: 'Warehouse', cell: { type: 'select', config: { useItems: useWarehouses } } }],
-			[],
-			true,
-			{},
-		)
-
-		expect(field?.cell.useItems).toBe(useWarehouses)
-		expect(field?.cell.config).toEqual({})
 	})
 })

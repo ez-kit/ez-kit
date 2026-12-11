@@ -144,16 +144,6 @@ MUST браться из базового списка, иначе из `getItem
 - **WHEN** хук `editing.useItems` возвращает `error`
 - **THEN** select редактора получает этот `error` и показывает его
 
-### Requirement: Поле фильтра со списком из хука
-
-Поле из `filtering.fields` MUST принимать `filtering.useItems` по тем же правилам, что и колонка.
-У поля нет строк, поэтому `getItem` и faceted к нему MUST не применяться.
-
-#### Scenario: Поле склада из справочника
-
-- **WHEN** грид объявлен с `filtering: { manual: true, fields: [{ id: 'warehouse', header: 'Склад', cell: 'select', filtering: { useItems } }] }`
-- **THEN** фильтр поля `warehouse` предлагает варианты из результата хука
-
 ### Requirement: Два источника на одном уровне
 
 Если на одном уровне (`cell.config`, `filtering`, `editing` или `creating`) заданы и `items`, и

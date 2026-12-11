@@ -149,7 +149,6 @@ export const DocPage = {
 	GroupingAggregation: 'content/docs/data-grid/grouping/aggregation.mdx',
 	GroupingInteractive: 'content/docs/data-grid/grouping/interactive.mdx',
 	FilteringDateRange: 'content/docs/data-grid/filtering/date-range.mdx',
-	FilteringFields: 'content/docs/data-grid/filtering/fields.mdx',
 	FilteringGlobal: 'content/docs/data-grid/filtering/global.mdx',
 	FilteringIndex: 'content/docs/data-grid/filtering/index.mdx',
 	FilteringMultiValue: 'content/docs/data-grid/filtering/multi-value.mdx',
@@ -290,7 +289,6 @@ export const GRID_TYPE = {
 	ColumnAggregationConfig: { module: TypeModule.Core, name: 'ColumnAggregationConfig' },
 	AggregationConfig: { module: TypeModule.Core, name: 'AggregationConfig' },
 	ColumnFilteringConfig: { module: TypeModule.Core, name: 'ColumnFilteringConfig' },
-	FilterFieldDef: { module: TypeModule.Core, name: 'FilterFieldDef' },
 	ColumnOperatorsConfig: { module: TypeModule.Core, name: 'ColumnOperatorsConfig' },
 	OperatorsConfig: { module: TypeModule.Core, name: 'OperatorsConfig' },
 	BetweenOperatorConfig: { module: TypeModule.Core, name: 'BetweenOperatorConfig' },
@@ -1168,14 +1166,9 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	{
 		page: DocPage.FilteringIndex,
 		optionTables: [
-			{ heading: '`filtering`', roots: [GRID_TYPE.ReactFilteringConfig], expectedCount: 7 },
+			{ heading: '`filtering`', roots: [GRID_TYPE.ReactFilteringConfig], expectedCount: 6 },
 			{ heading: 'Per-column `filtering`', roots: [GRID_TYPE.ColumnFilteringConfig], expectedCount: 9 },
 		],
-		nonOptionTables: [],
-	},
-	{
-		page: DocPage.FilteringFields,
-		optionTables: [{ heading: 'Field options', roots: [GRID_TYPE.FilterFieldDef], expectedCount: 5 }],
 		nonOptionTables: [],
 	},
 	{

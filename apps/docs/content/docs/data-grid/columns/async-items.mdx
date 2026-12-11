@@ -190,9 +190,6 @@ function useWarehouseCounts(): ItemsSourceResult<FilterItem> {
 filtering: { operators: true, defaultOperator: 'in', useItems: useWarehouseCounts },
 ```
 
-A field from `filtering.fields` takes `filtering.useItems` the same way. A field has no rows, so
-`getItem` and faceted values don't apply to it.
-
 ## Options
 
 ### `cell.config` (select / badge)
@@ -226,4 +223,3 @@ such as tags, is out of scope for now: `badge` holds one value per cell.
 
 - [Cell types](/docs/data-grid/columns/cell-types) — the `select` and `badge` types
 - [Multi-value filter](/docs/data-grid/filtering/multi-value) — the `in` / `notIn` filter these lists feed
-- [Filter fields](/docs/data-grid/filtering/fields) — filtering by fields that are not columns
