@@ -10,7 +10,7 @@
 
 ### Requirement: Модель фильтра для каждой цели фильтра
 
-Грид MUST отдавать для каждой цели фильтра — фильтруемой колонки или поля из `filtering.fields` —
+Грид MUST отдавать для каждой фильтруемой колонки
 модель фильтра в поле `filter` у элементов `filters`, которые получают render-функции
 `<DataGrid.FilterPanel>` и `<DataGrid.Filter>`. Поля модели MUST быть данными и функциями, без
 React-элементов (кроме иконок в `operators` и `items` и содержимого `config` — их пишет автор),
@@ -23,11 +23,6 @@ React-элементов (кроме иконок в `operators` и `items` и �
   объявлена с `filtering: { operators: true }`
 - **THEN** элемент `filters` для `status` содержит `filter` с `id: 'status'`, непустым
   `operators` и `setValue`
-
-#### Scenario: Поле получает модель
-
-- **WHEN** грид объявлен с `filtering: { manual: true, fields: [{ id: 'warehouse', header: 'Склад', filtering: { operators: true } }] }`
-- **THEN** элемент `filters` для `warehouse` содержит `filter` с `id: 'warehouse'` и непустым `operators`
 
 #### Scenario: Системная колонка не попадает в модель
 
@@ -263,11 +258,6 @@ The model's `setValue(next)` MUST synchronously write `next` as the target's fil
   `total: { operator: 'between', value: { from: 1 } }`
 - **THEN** `value` равен `{ status: {…}, total: {…} }` с этими же значениями
 
-#### Scenario: Поле в значении панели
-
-- **WHEN** у поля с операторами `warehouse` задан фильтр `{ operator: 'equals', value: 'msk' }`
-- **THEN** `value` содержит ключ `warehouse` с этим значением
-
 #### Scenario: Колонка без операторов не попадает в значение панели
 
 - **WHEN** у колонки без операторов задан простой фильтр `'an'`
@@ -281,11 +271,6 @@ The panel's `setValue(next)` MUST synchronously write all operator-bearing targe
 
 - **WHEN** a non-draft grid has `filtering.onChange` and the panel calls `setValue` with new values for three columns
 - **THEN** `filtering.onChange` fires once with the resulting filter array before the call returns
-
-#### Scenario: Колонки и поля одной записью
-
-- **WHEN** the panel calls `setValue({ status: { ... }, warehouse: { ... } })`, where `warehouse` is a filter field
-- **THEN** the batch contains both entries and produces one callback outside draft mode
 
 #### Scenario: Отсутствующий ключ снимает фильтр
 
@@ -322,18 +307,12 @@ The panel's `setValue(next)` MUST synchronously write all operator-bearing targe
 ### Requirement: Ключи пачки, которые панель не знает
 
 `setValue(next)` уровня панели MUST игнорировать ключи, которые не называют цель фильтра с
-операторами, и в режиме разработки MUST предупреждать о каждом таком ключе. Поле, которое грид не
-предлагает (нет `filtering.manual: true`), MUST считаться неизвестным ключом.
+операторами, и в режиме разработки MUST предупреждать о каждом таком ключе.
 
 #### Scenario: Ключ неизвестной колонки
 
 - **WHEN** в режиме разработки вызывается `setValue({ nope: { operator: 'equals', value: 1 } })`
 - **THEN** состояние фильтров не меняется, и в консоль выводится предупреждение с именем `nope`
-
-#### Scenario: Ключ поля без manual
-
-- **WHEN** у грида объявлено поле `warehouse` без `filtering.manual`, и вызывается `setValue({ warehouse: {…} })`
-- **THEN** состояние фильтров не меняется, и в консоль выводится предупреждение с именем `warehouse`
 
 ### Requirement: Пачечная запись под отложенным применением
 
@@ -350,18 +329,12 @@ The panel's `setValue(next)` MUST synchronously write all operator-bearing targe
 
 `useFilters()` MUST работать в любом компоненте под `<DataGrid>` и возвращать те же `filters`,
 `value`, `setValue` и `hasActiveFilter`, что получает render-функция `<DataGrid.FilterPanel>`. Если
-у грида нет ни одной цели фильтра (нет модели отфильтрованных строк, ни одной фильтруемой колонки
-и ни одного предлагаемого поля), хук MUST возвращать `undefined`.
+фильтрация отключена или нет фильтруемых колонок, хук MUST возвращать `undefined`.
 
 #### Scenario: Панель в тулбаре
 
 - **WHEN** компонент внутри `<DataGrid.Toolbar>` вызывает `useFilters()`
 - **THEN** он получает модели всех целей фильтра и может записать их через `setValue`
-
-#### Scenario: Грид, где фильтруются только поля
-
-- **WHEN** у грида ни одна колонка не фильтруется, но объявлено поле при `filtering.manual: true`
-- **THEN** `useFilters()` возвращает объект с одной целью — этим полем, а `<DataGrid.FilterPanel />` рендерит её чип
 
 #### Scenario: Грид без фильтрации
 
@@ -449,9 +422,8 @@ MUST показывать `0` как число и MUST не делать так
 
 ### Requirement: Источник цели фильтра
 
-Каждый элемент `filters` MUST отдавать `source`: `{ kind: 'column', column }` для колонки и
-`{ kind: 'field' }` для поля. Порядок `filters` MUST быть таким: фильтруемые колонки в порядке
-колонок грида, затем поля в порядке объявления.
+Каждый элемент `filters` MUST отдавать колонку в `source: { kind: 'column', column }`.
+Порядок `filters` MUST совпадать с порядком фильтруемых колонок грида.
 
 #### Scenario: Источник колонки
 
@@ -460,13 +432,13 @@ MUST показывать `0` как число и MUST не делать так
 
 #### Scenario: Порядок целей
 
-- **WHEN** у грида фильтруемые колонки `name`, `status` и поля `warehouse`, `region`
-- **THEN** id элементов `filters` идут в порядке `name`, `status`, `warehouse`, `region`
+- **WHEN** у грида фильтруемые колонки `name`, `status`
+- **THEN** id элементов `filters` идут в порядке `name`, `status`
 
 ### Requirement: Одиночный фильтр по id цели
 
-`<DataGrid.Filter id>` MUST рендерить фильтр цели с этим id — колонки или поля — и MUST рендерить
-ничего, если цели с таким id нет.
+`<DataGrid.Filter id>` MUST рендерить фильтр колонки с этим id и MUST рендерить
+ничего, если id не соответствует фильтруемой колонке.
 
 #### Scenario: Фильтр колонки по id
 
@@ -477,17 +449,6 @@ MUST показывать `0` как число и MUST не делать так
 
 - **WHEN** layout рендерит `<DataGrid.Filter id='nope' />`
 - **THEN** ничего не рендерится
-
-### Requirement: У поля нет фасетных значений
-
-Модель фильтра поля MUST NOT содержать фасетных значений и счётчиков: `items` поля MUST браться из
-`filtering.items`, иначе из `cell.config.items` для `select` / `badge`, иначе быть пустым, даже если
-у таблицы включён `filtering.faceted`.
-
-#### Scenario: faceted таблицы не влияет на поле
-
-- **WHEN** у таблицы `filtering.faceted: true`, а поле `region` типа `text` не задаёт `filtering.items`
-- **THEN** `items` модели поля пуст
 
 ### Requirement: Метки операторов модели берутся из определений
 

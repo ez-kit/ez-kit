@@ -85,18 +85,6 @@ describe('<Filter>', () => {
 		expect(container.querySelector('[data-slot="filter-panel-chip-value"]')?.textContent).toBe('Admin')
 	})
 
-	it('renders a field by its id, the way it renders a column', () => {
-		const { container } = render(
-			<Wrapper table={makeTable({ filtering: { manual: true, fields: [{ id: 'warehouse', header: 'Warehouse' }] } })}>
-				<Filter id='warehouse' />
-			</Wrapper>,
-		)
-
-		const chips = container.querySelectorAll('[data-slot="filter-panel-chip"]')
-		expect(chips).toHaveLength(1)
-		expect(chips[0]?.textContent).toContain('Warehouse')
-	})
-
 	// The panel keeps quiet in these states too, so neither needs a guard around it.
 	it('renders nothing for an unknown column', () => {
 		const { container } = render(

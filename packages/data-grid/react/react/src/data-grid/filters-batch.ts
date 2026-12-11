@@ -60,7 +60,7 @@ function warnUnknownKeys(next: FiltersValue, models: ReadonlyMap<string, Operato
 /**
  * The next `columnFilters` for a panel that writes `next` as its whole value.
  *
- * Every target with operators the panel shows — column or field — takes its entry from `next`, or
+ * Every column with operators the panel shows takes its entry from `next`, or
  * loses it when `next` does not name it; an empty value counts as not named. Every other entry — a
  * plain filter on a column without operators above all — is kept as it was. Existing entries keep their
  * position, so re-applying an unchanged value produces an equal array.

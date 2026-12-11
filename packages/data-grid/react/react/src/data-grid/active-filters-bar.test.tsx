@@ -239,37 +239,55 @@ describe('<ActiveFiltersBar>', () => {
 	})
 })
 
-describe('<ActiveFiltersBar> — fields', () => {
-	const fields = [{ id: 'warehouse', header: 'Warehouse', filtering: { operators: true } }]
+describe('<ActiveFiltersBar> — manual filtering', () => {
+	it('skips restored filter entries without a column', () => {
+		const table = makeTable({
+			filtering: { manual: true },
+			initialState: { columnFilters: [{ id: 'warehouse', value: 'msk' }] },
+		})
 
-	it('renders a chip for a field filter, labelled with the field header', () => {
-		const table = makeTable({ filtering: { manual: true, fields } })
-		table.setColumnFilters([{ id: 'warehouse', value: { operator: 'contains', value: 'msk' } }])
-
-		render(
+		const { container } = render(
 			<Wrapper table={table}>
 				<ActiveFiltersBar />
 			</Wrapper>,
 		)
 
-		expect(screen.getByText('Warehouse')).toBeInTheDocument()
-		expect(screen.getByText('Contains msk')).toBeInTheDocument()
+		expect(container).toBeEmptyDOMElement()
 	})
 
-	it('removing the chip of a field clears its entry and reports it', async () => {
+	it('shows a chip for a hidden column and reports its removal', async () => {
 		const user = userEvent.setup()
 		const onChange = vi.fn()
-		const table = makeTable({ filtering: { manual: true, onChange, fields } })
-		table.setColumnFilters([
-			{ id: 'name', value: { operator: 'contains', value: 'ali' } },
-			{ id: 'warehouse', value: { operator: 'contains', value: 'msk' } },
-		])
+		const table = makeTable({
+			columns: [
+				...COLUMNS,
+				...createColumns<User>([
+					{
+						id: 'warehouse',
+						accessorFn: () => 'msk',
+						header: 'Warehouse',
+						filtering: { operators: true },
+						visibility: { initialHidden: true },
+					},
+				]),
+			],
+			visibility: true,
+			filtering: { manual: true, onChange },
+			initialState: {
+				columnFilters: [
+					{ id: 'name', value: { operator: 'contains', value: 'ali' } },
+					{ id: 'warehouse', value: { operator: 'contains', value: 'msk' } },
+				],
+			},
+		})
 
 		render(
 			<Wrapper table={table}>
 				<ActiveFiltersBar />
 			</Wrapper>,
 		)
+		expect(table.getColumn('warehouse')?.getIsVisible()).toBe(false)
+		expect(screen.getByText('Contains msk')).toBeInTheDocument()
 		await user.click(screen.getByRole('button', { name: /remove warehouse filter/i }))
 
 		expect(table.store.state.columnFilters).toEqual([{ id: 'name', value: { operator: 'contains', value: 'ali' } }])

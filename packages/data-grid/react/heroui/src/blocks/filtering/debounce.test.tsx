@@ -9,6 +9,7 @@ const columns = createColumns<(typeof data)[number]>([
 	{ accessorKey: 'name', header: 'Name', cell: { type: 'text' as const } },
 	{ accessorKey: 'age', header: 'Age', cell: { type: 'number' as const } },
 	{ accessorKey: 'progress', header: 'Progress', cell: { type: 'progress' as const } },
+	{ id: 'limit', accessorFn: () => 0, header: 'Limit', cell: { type: 'number' } },
 ])
 
 beforeEach(() => vi.useFakeTimers())
@@ -20,7 +21,8 @@ function setup(draft = false) {
 			data,
 			columns,
 			draft,
-			filtering: { manual: true, debounce: 800, fields: [{ id: 'limit', header: 'Limit', cell: { type: 'number' } }] },
+			filtering: { manual: true, debounce: 800 },
+			initialState: { columnVisibility: { limit: false } },
 		}),
 	)
 	const table = result.current

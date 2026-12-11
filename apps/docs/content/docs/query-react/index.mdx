@@ -3,35 +3,107 @@ title: '@ez-kit/query-react'
 description: A declarative gate for TanStack Query — render loading, idle, error or data, with the subscription isolated inside the gate.
 ---
 
-For create, update and delete actions, [Mutation](/docs/query-react/mutation) isolates a
-`useMutation` subscription and gives your render function its native result in every state.
+Use `@ez-kit/query-react` when you already use TanStack Query and want reusable React components
+for loading, errors, data and mutations. Keep your existing query options and `QueryClientProvider`.
 
-- [InfiniteQuery](/docs/query-react/infinite-query) — load pages with the same fallbacks and native pagination methods.
-- [Mutation workflows](/docs/query-react/mutation-workflows) — try invalidation, server field errors and optimistic rollback.
-- [SSR and prefetch](/docs/query-react/ssr-prefetch) — server rendering, hydration and warming the browser cache.
+## Choose a starting point
 
-When a component shows the data of several [TanStack Query](https://tanstack.com/query) queries,
-the `useQuery` calls usually sit in a shared parent:
+- **Render one request.** Follow the [quick start](#quick-start), then see [States and fallbacks](/docs/query-react/states).
+- **Save from a form or button.** Start with [Mutation](/docs/query-react/mutation), then try [invalidation and optimistic updates](/docs/query-react/mutation-workflows).
+- **Load more results.** Use [InfiniteQuery](/docs/query-react/infinite-query) for a single infinite query.
+- **Build a searchable or editable list.** Use [Collections](/docs/query-react/collection) to define the read and CRUD actions together.
+- **Connect an ez-kit DataGrid to TanStack Query.** Follow the [qc-react quick start](/docs/qc-react).
+- **Hydrate data from the server.** Follow [SSR and prefetch](/docs/query-react/ssr-prefetch).
 
-```tsx
-function Dashboard() {
-	const devices = useQuery(deviceQueries.list())
-	const stats = useQuery(statsQueries.summary())
+## Install
+
+```bash
+pnpm add @ez-kit/query-react @tanstack/react-query
+```
+
+The package requires React 18 or later and TanStack Query v5. It uses your application's
+`QueryClientProvider` and accepts native query options.
+
+## Quick start
+
+Render `Devices` under your existing `QueryClientProvider`. If your app is new to TanStack Query,
+add this provider once above the screens that should share a cache. Then render `<Devices />`
+inside `<AppQueryProvider>`.
+
+```tsx title="app-query-provider.tsx"
+'use client'
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useState, type PropsWithChildren } from 'react'
+
+export function AppQueryProvider({ children }: PropsWithChildren) {
+	const [client] = useState(() => new QueryClient())
+	return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+```
+
+```tsx title="devices.tsx"
+'use client'
+
+import { Query } from '@ez-kit/query-react'
+import { queryOptions } from '@tanstack/react-query'
+
+type Device = { id: string; name: string }
+
+const devicesQuery = queryOptions({
+	queryKey: ['devices'],
+	queryFn: async ({ signal }): Promise<Device[]> => {
+		const response = await fetch('/api/devices', { signal })
+		if (!response.ok) throw new Error('Could not load devices')
+		return response.json()
+	},
+})
+
+export function Devices() {
 	return (
-		<>
-			<DevicesCard devices={devices} />
-			<StatsCard stats={stats} />
-		</>
+		<Query
+			query={devicesQuery}
+			loading={<p>Loading devices…</p>}
+			error={(error, q) => (
+				<div role='alert'>
+					<p>{error.message}</p>
+					<button
+						type='button'
+						onClick={() => void q.refetch()}
+					>
+						Retry
+					</button>
+				</div>
+			)}
+		>
+			{(devices, q) => (
+				<>
+					{q.isFetching && <p role='status'>Refreshing…</p>}
+					<ul>
+						{devices.map((device) => (
+							<li key={device.id}>{device.name}</li>
+						))}
+					</ul>
+				</>
+			)}
+		</Query>
 	)
 }
 ```
 
-Every change to one query — a load starting, data arriving, a background refetch — re-renders the
-parent and the neighbouring card with it. The usual fix is a wrapper component per query that
-exists only to hold the subscription, and each of those wrappers writes the same
-loading / error / data branch again and narrows `data` from `TData | undefined` by hand.
+- Pass native `useQuery` options to `query`. TypeScript infers the rendered data type from
+  those options, including the result of `select` if you provide it.
+- `children(data, q)` receives the available data and the native query result. Use
+  `q.isFetching` to show a refresh indicator while the list stays visible.
+- `error(error, q)` receives the error and the same query result, so the retry button can call
+  `q.refetch()`.
 
-`<Query>` is that wrapper, written once:
+The optional ez-kit `QueryProvider` supplies [shared fallbacks](/docs/query-react/states#shared-fallbacks-with-queryprovider).
+To reuse the same data deeper in the tree, see [Data under the gate](/docs/query-react/data-under-gate).
+
+## Keep dashboard queries independent
+
+Give each card its own `Query` when a dashboard has independent requests. Each gate calls `useQuery` and renders its own loading, error or data state. The dashboard can compose the cards without subscribing to their query results.
 
 ```tsx
 import { Query } from '@ez-kit/query-react'
@@ -40,7 +112,7 @@ function Dashboard() {
 	return (
 		<>
 			<Query
-				query={deviceQueries.list()}
+				query={devicesQuery}
 				loading={<CardSkeleton />}
 			>
 				{(devices) => <DevicesCard devices={devices} />}
@@ -56,66 +128,9 @@ function Dashboard() {
 }
 ```
 
-The gate calls `useQuery` itself, so only the gate is subscribed: when the devices query changes,
-the devices gate re-renders and nothing else does. The render counters below show it — refetch one
-card and watch which counters move.
+Refetch one card in the demo to see which render counters change.
 
 <LivePreview
 	path='query-react/isolation'
 	title='Two gates, two independent subscriptions'
 />
-
-The isolation comes from where the subscription lives, not from memoization: the dashboard renders
-once and never hears from either query again.
-
-## Install
-
-```bash
-pnpm add @ez-kit/query-react @tanstack/react-query
-```
-
-`react >= 18` and `@tanstack/react-query` v5 are peer dependencies. The gate runs under your own
-`QueryClientProvider` — the package brings no client and changes no query option.
-
-## Quick start
-
-```tsx
-import { Query } from '@ez-kit/query-react'
-import { queryOptions } from '@tanstack/react-query'
-
-const deviceQueries = {
-	list: () => queryOptions({ queryKey: ['devices'], queryFn: fetchDevices }),
-}
-
-export function Devices() {
-	return (
-		<Query
-			query={deviceQueries.list()}
-			loading={<Spinner />}
-			error={(error, q) => (
-				<Retry
-					message={error.message}
-					onRetry={() => q.refetch()}
-				/>
-			)}
-		>
-			{(devices, q) => (
-				<DeviceList
-					devices={devices}
-					refreshing={q.isFetching}
-				/>
-			)}
-		</Query>
-	)
-}
-```
-
-- `query` takes the same options `useQuery` does — pass the result of `queryOptions(...)` as is.
-  `select` goes inside it, and every type is inferred from it.
-- `children(data, q)` gets `data` without `undefined` and `q`, the `useQuery` result unchanged.
-- `error(error, q)` has the same shape. Fields keep their TanStack names: `q.refetch`,
-  `q.isFetching`, `q.failureCount`.
-
-What the gate renders in each state, and where its fallbacks come from, is on
-[States and fallbacks](./query-react/states). Reading the same data further down the tree, without
-passing it through props, is the [Data under the gate](./query-react/data-under-gate) recipe.

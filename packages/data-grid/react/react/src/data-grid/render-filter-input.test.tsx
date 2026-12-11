@@ -296,69 +296,6 @@ describe('renderFilterInput — clearing one column', () => {
 	})
 })
 
-describe('renderFilterInput — field target', () => {
-	it("hands a field's own `filtering.component` the value, onChange and its cell config", () => {
-		const received: InputComponentProps[] = []
-		const config = { items: [{ value: 'msk', label: 'Moscow' }] }
-		function WarehouseFilter(props: InputComponentProps) {
-			received.push(props)
-			return (
-				<button
-					type='button'
-					onClick={() => {
-						props.onChange('msk')
-					}}
-				>
-					pick
-				</button>
-			)
-		}
-		const table = prepareDataGridTable(
-			createTable<GridFeatures, Row>({
-				features: TEST_FEATURES,
-				operators: TEST_OPERATORS,
-				data: DATA,
-				columns: COLUMNS,
-				filtering: {
-					manual: true,
-					fields: [
-						{
-							id: 'warehouse',
-							header: 'Warehouse',
-							cell: { type: 'select', config },
-							filtering: { component: WarehouseFilter },
-						},
-					],
-				},
-			}),
-		)
-		const target = collectFilterTargets(table).find((t) => t.id === 'warehouse')
-		if (!target) throw new Error('no warehouse target')
-		const { core, filtering } = testComponents
-		render(
-			<>
-				{renderFilterInput({
-					target,
-					Input: core.Input,
-					Menu: core.Menu,
-					cellTypes: {},
-					OperatorSelect: filtering.OperatorSelect,
-					ClearFilterButton: filtering.ClearFilterButton,
-					BetweenInput: filtering.BetweenInput,
-					MultiSelectFilter: filtering.MultiSelectFilter,
-					debounce: 0,
-					messages: table.grid.messages,
-				})}
-			</>,
-		)
-
-		expect(received[0]?.value).toBeUndefined()
-		expect(received[0]?.config).toEqual(config)
-		fireEvent.click(screen.getByRole('button', { name: 'pick' }))
-		expect(table.atoms.columnFilters.get()).toEqual([{ id: 'warehouse', value: 'msk' }])
-	})
-})
-
 type HintRow = { id: number; inn: string; amount: number; status: 'open' | 'done' }
 
 const HINT_DATA: HintRow[] = [{ id: 1, inn: '7700000000', amount: 10, status: 'open' }]

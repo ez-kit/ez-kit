@@ -40,8 +40,7 @@ separate — `globalFiltering` keeps searching with column filters off.
 Built-in text and single-number filters show each edit immediately and commit after a 250 ms
 pause. `filtering.debounce` changes that delay, a target's own `filtering.debounce` overrides it,
 and `0` commits every edit immediately. Global search inherits the table delay unless
-`globalFiltering.debounce` overrides it. The same policy applies to headers, panels, standalone
-filters, and [filter fields](/docs/data-grid/filtering/fields).
+`globalFiltering.debounce` overrides it. The same policy applies to headers, panels, and standalone filters.
 
 Keyboard deletion follows the same delay: erasing a number and immediately typing its replacement
 does not commit an intermediate empty filter. Explicit clear buttons, chip removal, and reset
@@ -70,7 +69,6 @@ its input cancels its uncommitted edit; it does not flush on blur or unmount.
 | `operators` | `boolean`                                     | Operator selectors for the whole table: `true` gives every filterable column the operators of its `cell.type` from the grid's operator set, `false` gives none of them one. Omit it to leave the decision to each column — see [Operators](/docs/data-grid/filtering/operators). |
 | `faceted`   | `boolean`                                     | Enable faceted row models (unique values + counts) for multi-select filters. Default `false`.                                                                                                                                                                                    |
 | `debounce`  | `number`                                      | Commit debounce (ms) shared by built-in text and single-number inputs, including global search. Default `250`. `0` commits every keystroke.                                                                                                                                      |
-| `fields`    | `FilterFieldDef[]`                            | Filterable fields of the server query that are not columns. Offered only with `manual: true` — see [Filter fields](/docs/data-grid/filtering/fields).                                                                                                                            |
 | `onChange`  | `(columnFilters: ColumnFiltersState) => void` | Called when any column filter changes.                                                                                                                                                                                                                                           |
 | `enabled`   | `boolean`                                     | Explicit off-switch for a config that came from a defaults layer — the settings survive, the feature does not. Default `true`.                                                                                                                                                   |
 
@@ -107,8 +105,7 @@ above sets a hint on Name and Email.
 The hint reaches the text input, the multi-select trigger, a cell type's own filter component (as
 `FieldState.placeholder`; both kits show it in their text and number filters) and a
 `filtering.component` (as `props.placeholder`). The `between` range keeps its own "From" / "To",
-and the date, select and boolean controls have no free-text field to show it in. A
-[filter field](/docs/data-grid/filtering/fields) takes the same option.
+and the date, select and boolean controls have no free-text field to show it in.
 
 ## Passing your own props to a filter
 

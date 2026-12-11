@@ -3,7 +3,17 @@ title: Connect a DataGrid
 description: Connect a DataGrid to your API with TanStack Query and try the complete example.
 ---
 
-Start with a table that reads users from an API. You will set up the Query provider, describe the response and pass the resulting source to your grid.
+Connect an ez-kit DataGrid to the TanStack Query cache. This guide loads a list of users into a grid.
+Start here if you have an API function and want the grid to manage its requests.
+
+## How the pieces fit together
+
+- `gridBundle` comes from `createDataGrid`. It holds the grid component, hook, column helpers and the UI kit configuration.
+- `dataSource` comes from `createDataGridSource`. It describes how to read one resource and, optionally, how to create, update or delete records.
+- `withQuery(gridBundle)` gives the component and hook a `dataSource` option. The connector reads the grid's filters and page, passes the source to TanStack Query and feeds the result back to the grid.
+- TanStack Query owns the requests and cache. Use your existing `QueryClientProvider`, or add one in step 2.
+
+For a **custom list**, start with [Collections](/docs/query-react/collection). For **your own grid rendering or an existing RTK Query API**, see [Connect a headless grid](/docs/qc-react/headless).
 
 ## 1. Install the connector
 
@@ -110,6 +120,7 @@ If the root already wraps the screen in a provider, render `<UsersGrid />` there
 
 ## Where to go next
 
+- [Use the table object or bring RTK Query](/docs/qc-react/headless) for custom rendering or application-owned requests.
 - <span id='pages-and-infinite-reads' /> [Add numbered pages or infinite scrolling](/docs/qc-react/pagination).
 - <span id='cache-and-invalidation' /> <span id='mutations-and-handlers' /> <span id='pending-forms' /> [Add grid CRUD
   and see how invalidation works](/docs/qc-react/crud).

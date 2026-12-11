@@ -1,23 +1,19 @@
 # data-grid-filter-input Specification
 
 ## Purpose
+
 Define consistent commit timing and cancellation for built-in data-grid filter inputs, so visible input, table drafts, and explicit filter commands remain coordinated across UI kits and filter surfaces.
 
 ## Requirements
 
 ### Requirement: Built-in scalar inputs share one timing policy
 
-Built-in inputs resolved as `text` or single-value `number`, and global search, MUST follow the same commit policy in both shadcn and HeroUI. This MUST cover header filters, filter panels, standalone filters, and `filtering.fields`, whether a scalar editor comes from the standard registry or the fallback input.
+Built-in inputs resolved as `text` or single-value `number`, and global search, MUST follow the same commit policy in both shadcn and HeroUI. This MUST cover header filters, filter panels, and standalone filters, whether a scalar editor comes from the standard registry or the fallback input.
 
 #### Scenario: Registered text editor respects timing
 
 - **WHEN** a standard text filter is rendered by either kit with `filtering.debounce: 300` and the user types `Ann`
 - **THEN** the input displays `Ann` immediately and the non-draft filter is committed only after the configured pause
-
-#### Scenario: Filter field follows its column counterpart
-
-- **WHEN** a server-only text filter field is rendered in a standalone filter or panel
-- **THEN** its commit timing follows the same policy as a text column filter with the same configuration
 
 ### Requirement: Non-draft typing uses the configured trailing delay
 
