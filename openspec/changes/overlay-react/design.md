@@ -164,7 +164,7 @@ The inspected HeroUI upstream also has its own exit hold. Recheck the exact inst
 
 ### Adapter packaging
 
-The headless root must not import either kit or styling. Publish kit-specific lifecycle hooks at @ez-kit/overlay-react/adapters/heroui and @ez-kit/overlay-react/adapters/shadcn. Declare @heroui/react, radix-ui, and vaul as optional peers so a headless installation can omit all kits. Ship ready-to-use wrappers for HeroUI Modal, AlertDialog, and Drawer, and for shadcn Dialog, AlertDialog, Sheet, and Vaul Drawer. Custom adapters can use the lifecycle hooks subpath. The public adapter API supplies lifecycle props. Style, size and placement props belong to native kit components. Tentative internal helper names are not public API commitments.
+The headless root must not import either kit or styling. Publish HeroUI Modal, AlertDialog and Drawer at @ez-kit/overlay-react/adapters/heroui with HeroUI as an optional peer. Ship shadcn Dialog, AlertDialog, Sheet and Vaul Drawer as editable source and CSS in the overlay-react registry item. The item declares Radix, Vaul and the overlay runtime as installation dependencies. Custom adapters can use the lifecycle hooks subpath. The public adapter API supplies lifecycle props. Style, size and placement props belong to native kit components. Tentative internal helper names are not public API commitments.
 
 ## D5 — Focus and context are explicit (Durable)
 

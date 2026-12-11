@@ -21,9 +21,7 @@
 		"url": "https://github.com/ez-kit/ez-kit/issues"
 	},
 	"type": "module",
-	"sideEffects": [
-		"**/*.css"
-	],
+	"sideEffects": false,
 	"files": [
 		"dist"
 	],
@@ -38,22 +36,16 @@
 			"import": "./dist/adapters/heroui.js",
 			"default": "./dist/adapters/heroui.js"
 		},
-		"./adapters/shadcn": {
-			"types": "./dist/adapters/shadcn.d.ts",
-			"import": "./dist/adapters/shadcn.js",
-			"default": "./dist/adapters/shadcn.js"
-		},
 		"./adapters/hooks": {
 			"types": "./dist/adapters/hooks.d.ts",
 			"import": "./dist/adapters/hooks.js",
 			"default": "./dist/adapters/hooks.js"
-		},
-		"./adapters/shadcn/styles.css": "./dist/adapters/shadcn.css"
+		}
 	},
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
 	"scripts": {
-		"build": "tsup && cp src/adapters/shadcn.css dist/adapters/shadcn.css",
+		"build": "tsup",
 		"lint": "eslint . --max-warnings=0",
 		"lint:fix": "eslint . --max-warnings=0 --fix",
 		"typecheck": "tsc --project tsconfig.json --noEmit",
@@ -77,13 +69,6 @@
 			"ignore": [
 				"@ez-kit/zu-store"
 			]
-		},
-		{
-			"path": "dist/adapters/shadcn.js",
-			"limit": "2.12 KB",
-			"ignore": [
-				"@ez-kit/zu-store"
-			]
 		}
 	],
 	"devDependencies": {
@@ -95,29 +80,19 @@
 		"@react-aria/utils": "^3.34.1",
 		"@types/react": "^19.3.0",
 		"@types/react-dom": "^19.3.0",
-		"radix-ui": "^1.8.1",
 		"react": "^19.3.1",
 		"react-aria": "^3.53.1",
 		"react-aria-components": "^1.22.1",
 		"react-dom": "^19.3.1",
-		"vaul": "^1.1.2",
 		"zustand": "^5.0.16"
 	},
 	"peerDependencies": {
 		"@heroui/react": "~3.2.7",
-		"radix-ui": "^1.8.1",
 		"react": "^18.0.0 || ^19.0.0",
-		"zustand": "^5.0.0",
-		"vaul": "^1.1.2"
+		"zustand": "^5.0.0"
 	},
 	"peerDependenciesMeta": {
 		"@heroui/react": {
-			"optional": true
-		},
-		"radix-ui": {
-			"optional": true
-		},
-		"vaul": {
 			"optional": true
 		}
 	},

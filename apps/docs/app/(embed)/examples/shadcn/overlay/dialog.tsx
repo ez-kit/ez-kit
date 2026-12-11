@@ -1,7 +1,8 @@
 'use client'
 
 import { useOverlayControls } from '@ez-kit/overlay-react'
-import { AlertDialog, Dialog, Drawer, Sheet } from '@ez-kit/overlay-react/adapters/shadcn'
+
+import { AlertDialog, Dialog, Drawer, Sheet } from '@/components/overlay-react/overlay'
 
 import type { ReactNode } from 'react'
 

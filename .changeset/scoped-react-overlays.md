@@ -2,4 +2,4 @@
 '@ez-kit/overlay-react': minor
 ---
 
-Add provider-scoped modal and sheet sessions for React, with direct component opening, typed definitions, updateable data, result and removal promises, and lifecycle hooks for composing HeroUI and shadcn dialogs and sheets in the application.
+Add provider-scoped React overlays with typed view props and results, live prop updates, an importable controller, and distinct result and removal promises. The HeroUI adapter ships with the package. The shadcn registry copies editable wrappers and styles into the application.

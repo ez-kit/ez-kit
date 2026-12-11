@@ -5,7 +5,7 @@ description: Connect a modal primitive to Overlay React through lifecycle hooks.
 
 Choose the lifecycle hooks when you need your own markup or a kit without a ready-to-use adapter. The returned refs track when the backdrop and content are removed. Spread them onto the corresponding primitives. Supply a separate ref only if your application needs DOM access.
 
-For HeroUI, `useOverlayModalProps()` returns `backdropProps` and `containerProps`. `useOverlayDrawerProps()` also supplies `dialogProps` for `Drawer.Dialog`. For Radix Dialog, `useOverlayDialogProps()` returns `rootProps`, `overlayProps`, and `contentProps`. Those hooks accept optional consumer refs and callbacks and compose them with lifecycle wiring.
+For HeroUI, `useOverlayModalProps()` returns `backdropProps` and `containerProps`. `useOverlayDrawerProps()` also supplies `dialogProps` for `Drawer.Dialog`. For Radix Dialog, the copied [shadcn registry component](/docs/overlay-react/shadcn#install-from-the-shadcn-registry) exports `useOverlayDialogProps()`, which returns `rootProps`, `overlayProps`, and `contentProps`. Those hooks accept optional consumer refs and callbacks and compose them with lifecycle wiring.
 
 ## Connect a different modal primitive
 

@@ -27,7 +27,7 @@ const outputDir = `${docsDir}/public/r`
  * second item compiled into `public/r` but never post-processed, which is precisely the defect
  * below. So the names are read back out of the manifest the config just generated.
  */
-const PACKAGES = [{ dir: 'packages/data-grid/react/shadcn' }]
+const PACKAGES = [{ dir: 'packages/data-grid/react/shadcn' }, { dir: 'apps/docs' }]
 
 function packageAliasPrefix(pkgAbsDir) {
 	const componentsJsonPath = `${pkgAbsDir}/components.json`

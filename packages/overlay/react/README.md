@@ -67,8 +67,14 @@ Other client modules can import the instance and call `overlay.open(View, props)
 | Import                                  | Ready-to-use components                    | Primitives                       |
 | --------------------------------------- | ------------------------------------------ | -------------------------------- |
 | `@ez-kit/overlay-react/adapters/heroui` | `Modal`, `AlertDialog`, `Drawer`           | HeroUI 3.2 on React 19           |
-| `@ez-kit/overlay-react/adapters/shadcn` | `Dialog`, `AlertDialog`, `Sheet`, `Drawer` | Radix and Vaul on React 18 or 19 |
+| shadcn registry item                    | `Dialog`, `AlertDialog`, `Sheet`, `Drawer` | Radix and Vaul on React 18 or 19 |
 
-Render these components directly in an `overlay.open` callback. They manage visibility and exit refs and leave the dialog body and actions to your app. With HeroUI, compose `Modal.Backdrop`, `Modal.Container` and `Modal.Dialog` explicitly. `AlertDialog` follows the same structure and `Drawer` uses `Drawer.Content` in place of a container. Set options on their native parts, for example `<Modal.Container size="sm">`. For shadcn, import `@ez-kit/overlay-react/adapters/shadcn/styles.css` once.
+Render these components directly in an `overlay.open` callback. They manage visibility and exit refs and leave the dialog body and actions to your app. With HeroUI, compose `Modal.Backdrop`, `Modal.Container` and `Modal.Dialog` explicitly. `AlertDialog` follows the same structure and `Drawer` uses `Drawer.Content` in place of a container. Set options on their native parts, for example `<Modal.Container size="sm">`. The shadcn registry copies its wrappers and styles into your app. It installs this package as the runtime dependency.
+
+```bash
+npx shadcn@latest add https://ez-kit-docs.vercel.app/r/overlay-react.json
+```
+
+Import the wrappers from `@/components/overlay-react/overlay` and import `@/components/overlay-react/styles.css` once from your app entry point.
 
 Use `@ez-kit/overlay-react/adapters/hooks` to connect your own modal primitive. See the [HeroUI](https://ez-kit-docs.vercel.app/docs/overlay-react/heroui), [shadcn](https://ez-kit-docs.vercel.app/docs/overlay-react/shadcn), and [custom kit](https://ez-kit-docs.vercel.app/docs/overlay-react/custom-kit) guides for complete examples.

@@ -1,9 +1,9 @@
 'use client'
 
 import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
-import { AlertDialog } from '@ez-kit/overlay-react/adapters/shadcn'
 import { useState } from 'react'
 
+import { AlertDialog } from '@/components/overlay-react/overlay'
 import { Button } from '@/components/ui/button'
 
 function Example() {

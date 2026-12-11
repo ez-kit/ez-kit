@@ -129,6 +129,11 @@ Provider disposal SHALL settle outstanding results with provider-unmounted, pres
 
 shadcn and HeroUI SHALL expose lifecycle prop hooks for modal and sheet/drawer composition using the same headless contract. Ready-to-use wrappers SHALL attach lifecycle refs to their native surfaces. Applications SHALL own the content of each window and MAY compose native kit parts directly through the lifecycle hooks. The hooks SHALL merge app-owned refs and native open-change handlers with lifecycle handling. The headless package SHALL NOT import either kit.
 
+#### Scenario: Install shadcn overlays
+
+- **WHEN** a caller installs the overlay-react shadcn registry item
+- **THEN** it copies editable overlay wrappers and styles into their app and installs the runtime, Radix and Vaul dependencies.
+
 #### Scenario: Shared window body
 
 - **WHEN** the same overlay view is rendered with either supported kit

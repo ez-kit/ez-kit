@@ -6,7 +6,7 @@ Status: implemented on the feature branch. The remaining items track release and
 
 - [x] Verify supported shadcn/Radix, HeroUI, React Aria and React versions from the implementation checkout.
 - [x] Confirm modal/sheet primitives, native presence, refs and focus restoration ordering in a small browser fixture.
-- [x] Ship kit adapters as separate imports from @ez-kit/overlay-react with optional kit peers.
+- [x] Ship HeroUI through an optional package adapter and shadcn through the source registry.
 - [x] Finalize the internal adapter exit-policy/focus bridge and runtime branding while preserving the public API in design.md.
 - [x] Re-read applicable AGENTS.md files and relevant ADRs before editing packages/docs.
 

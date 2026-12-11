@@ -34,6 +34,7 @@ const SHADCN_PKG = resolve(__dirname, '../../../packages/data-grid/react/shadcn/
 
 const GRID_ITEM = 'data-grid'
 const DND_ITEM = 'data-grid-dnd'
+const OVERLAY_ITEM = 'overlay-react'
 
 type RegistryFile = { path: string; type: string; target: string; content?: string }
 type Payload = {
@@ -81,7 +82,7 @@ describe('the shadcn registry index', () => {
 		 * browsing the registry, while still being installable by URL, so the inconsistency would not
 		 * announce itself.
 		 */
-		expect(readIndex().items.map((item) => item.name)).toEqual([GRID_ITEM, DND_ITEM])
+		expect(readIndex().items.map((item) => item.name)).toEqual([GRID_ITEM, DND_ITEM, OVERLAY_ITEM])
 	})
 })
 
@@ -249,5 +250,25 @@ describe('shared adapter delivery', () => {
 		expect(payload.files).toHaveLength(1)
 		expect(payload.files[0]?.content).toContain("from '@ez-kit/data-grid-react/dnd-kit'")
 		expect(payload.files[0]?.content).not.toContain('useSortable(')
+	})
+})
+
+describe('the overlay-react registry payload', () => {
+	it('copies the overlay components and stylesheet and declares the runtime dependencies', () => {
+		const payload = readPayload(OVERLAY_ITEM)
+		expect(dependencyNames(payload.dependencies).sort()).toEqual([
+			'@ez-kit/overlay-react',
+			'radix-ui',
+			'vaul',
+			'zustand',
+		])
+		expect(payload.registryDependencies).toEqual([])
+		expect(payload.files.map(({ target }) => target)).toEqual([
+			'components/overlay-react/overlay.tsx',
+			'components/overlay-react/styles.css',
+		])
+		expect(payload.files[0]?.content).toContain('@ez-kit/overlay-react/adapters/hooks')
+		expect(payload.files[0]?.content).not.toContain('@ez-kit/overlay-react/adapters/shadcn')
+		expect(payload.files[1]?.content).toContain('data-ez-shadcn-panel')
 	})
 })

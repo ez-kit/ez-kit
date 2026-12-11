@@ -5,13 +5,23 @@ description: Open a managed shadcn Dialog, AlertDialog, Sheet, or Drawer.
 
 import { OverlayAdapterExample } from '@/components/overlay-adapter-example'
 
-Install Radix and Vaul for the ready-to-use shadcn adapter.
+## Install from the shadcn registry
+
+Add the item to an existing shadcn project. The CLI copies the wrappers and stylesheet into `components/overlay-react/` and adds the runtime dependencies to your project, including `@ez-kit/overlay-react`, Radix and Vaul.
 
 ```bash
-pnpm add radix-ui vaul
+npx shadcn@latest add https://ez-kit-docs.vercel.app/r/overlay-react.json
 ```
 
-Import `@ez-kit/overlay-react/adapters/shadcn/styles.css` once from your app's global CSS or root layout. The stylesheet uses shadcn theme variables with fallbacks. You can apply your own classes to `overlay` and `content`.
+The install command requires the published `@ez-kit/overlay-react` runtime. Branch previews use the workspace version, so their demos can run before the first npm release.
+
+Import the copied stylesheet once from your app entry point. The stylesheet uses your shadcn theme variables with fallbacks. You can edit the copied source or pass classes to `overlay` and `content`.
+
+```tsx
+import '@/components/overlay-react/styles.css'
+```
+
+Import the wrappers from `@/components/overlay-react/overlay` and render them under `OverlayProvider` from `@ez-kit/overlay-react`. The examples below use the same source that the registry installs.
 
 | Component     | Available parts                  | Configuration                          |
 | ------------- | -------------------------------- | -------------------------------------- |

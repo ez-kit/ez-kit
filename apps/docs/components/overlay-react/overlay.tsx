@@ -1,7 +1,8 @@
+'use client'
+
+import { useOverlayOpenChange, useOverlayPresence, useOverlayRef } from '@ez-kit/overlay-react/adapters/hooks'
 import { AlertDialog as RadixAlertDialog, Dialog as RadixDialog } from 'radix-ui'
 import { Drawer as VaulDrawer } from 'vaul'
-
-import { useOverlayOpenChange, useOverlayPresence, useOverlayRef } from '../adapter'
 
 import type { ComponentProps, ReactNode } from 'react'
 
