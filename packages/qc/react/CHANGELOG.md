@@ -1,5 +1,12 @@
 # @ez-kit/qc-react
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [b3d4acb]
+  - @ez-kit/data-grid-react@0.21.0
+
 ## 0.1.0
 
 ### Minor Changes

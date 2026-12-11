@@ -1,5 +1,13 @@
 # @ez-kit/data-grid-heroui
 
+## 0.16.1
+
+### Patch Changes
+
+- Updated dependencies [b3d4acb]
+  - @ez-kit/data-grid-core@0.18.0
+  - @ez-kit/data-grid-react@0.21.0
+
 ## 0.16.0
 
 ### Minor Changes

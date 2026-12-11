@@ -1,6 +1,6 @@
 {
 	"name": "@ez-kit/overlay-react",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Provider-scoped overlay lifecycle for React.",
 	"keywords": [
 		"react",
