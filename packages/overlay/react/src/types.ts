@@ -1,3 +1,4 @@
+import type { OverlayInstance } from './controller'
 import type { ComponentType, ReactNode } from 'react'
 
 export type CloseReason = 'cancel' | 'escape' | 'outside' | 'programmatic'
@@ -14,6 +15,7 @@ export type OpenOptions = {
 }
 
 export type OverlayProviderProps = {
+	overlay?: OverlayInstance
 	children?: ReactNode
 	returnFocus?: ReturnFocus
 }

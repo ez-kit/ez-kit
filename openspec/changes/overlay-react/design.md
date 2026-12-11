@@ -35,7 +35,7 @@ One open call creates one new ID and instance, including repeated calls with the
 
 ## D2 — Typed React views (Durable)
 
-Consumer exports include OverlayProvider, useOverlay, useOverlayControls and the OverlayViewProps type. Both named and inline views receive the same typed application props and result controls. Descendants can use useOverlayControls to access current-instance controls through context.
+Consumer exports include OverlayProvider, createOverlay, useOverlay, useOverlayControls and the OverlayViewProps type. An importable overlay instance delegates to the provider that currently owns it. Both named and inline views receive the same typed application props and result controls. Descendants can use useOverlayControls to access current-instance controls through context.
 
 Declaration contract (opaque branding is illustrative, not implementation):
 

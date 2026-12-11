@@ -3,7 +3,7 @@ import { Component, StrictMode, createContext, memo, useContext, useEffect, useR
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-import { OverlayProvider, useOverlay, useOverlayControls } from './index'
+import { OverlayProvider, createOverlay, useOverlay, useOverlayControls } from './index'
 
 import type { OverlayApi, OverlayControls, OverlaySession, OverlayViewProps } from './index'
 import type { ReactNode } from 'react'
@@ -61,6 +61,87 @@ describe('overlay lifecycle', () => {
 		})
 		expect(await second.result).toEqual({ status: 'dismissed', reason: 'outside' })
 		await second.closed
+	})
+
+	it('routes imported commands to the attached provider and releases them on unmount', async () => {
+		const overlay = createOverlay()
+		const unrelated = createOverlay()
+		const Scope = createContext('default')
+
+		function View() {
+			return <div>{useContext(Scope)}</div>
+		}
+
+		function CloseFromContext() {
+			const commands = useOverlay()
+			return (
+				<button
+					onClick={() => {
+						commands.closeAll('cancel')
+					}}
+				>
+					Close from context
+				</button>
+			)
+		}
+
+		expect(() => overlay.open(View)).toThrow('Mount an OverlayProvider')
+		expect(() => {
+			overlay.closeAll()
+		}).toThrow('Mount an OverlayProvider')
+
+		const first = render(
+			<Scope.Provider value='Imported overlay context'>
+				<OverlayProvider overlay={overlay}>
+					<CloseFromContext />
+				</OverlayProvider>
+			</Scope.Provider>,
+		)
+		const second = render(
+			<Scope.Provider value='Unrelated overlay context'>
+				<OverlayProvider overlay={unrelated} />
+			</Scope.Provider>,
+		)
+
+		const session = command(() => overlay.open(View))
+		const independent = command(() => unrelated.open(View))
+		expect(screen.getByText('Imported overlay context')).toBeVisible()
+		expect(screen.getByText('Unrelated overlay context')).toBeVisible()
+		fireEvent.click(screen.getByRole('button', { name: 'Close from context' }))
+		expect(await session.result).toEqual({ status: 'dismissed', reason: 'cancel' })
+		await session.closed
+		expect(screen.getByText('Unrelated overlay context')).toBeVisible()
+
+		const pending = command(() => overlay.open(View))
+		first.unmount()
+		expect(() => overlay.open(View)).toThrow('Mount an OverlayProvider')
+		expect(await pending.result).toEqual({ status: 'dismissed', reason: 'provider-unmounted' })
+		await pending.closed
+
+		render(<OverlayProvider overlay={overlay} />)
+		const next = command(() => overlay.open(() => <div>New provider</div>))
+		expect(screen.getByText('New provider')).toBeVisible()
+		act(() => {
+			overlay.closeAll()
+		})
+		await next.closed
+		second.unmount()
+		await independent.closed
+	})
+
+	it('rejects attaching an imported instance to a second mounted provider', async () => {
+		const overlay = createOverlay()
+		const first = render(<OverlayProvider overlay={overlay} />)
+		const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+		try {
+			expect(() => render(<OverlayProvider overlay={overlay} />)).toThrow('only one mounted OverlayProvider')
+			const session = command(() => overlay.open(() => <div>First provider</div>))
+			expect(screen.getByText('First provider')).toBeVisible()
+			first.unmount()
+			await session.closed
+		} finally {
+			log.mockRestore()
+		}
 	})
 
 	it('shallow merges in command order while preserving React state and unrelated renders', () => {

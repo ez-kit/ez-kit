@@ -1,5 +1,6 @@
 import { Component, createContext, memo, useContext, useInsertionEffect, useLayoutEffect } from 'react'
 
+import { attachOverlay } from './controller'
 import { overlayStore } from './store'
 
 import type { OverlayStore } from './store'
@@ -14,10 +15,13 @@ type CurrentOverlay = {
 
 const CurrentOverlayContext = /* @__PURE__ */ createContext<CurrentOverlay | null>(null)
 
-export function OverlayProvider({ children, returnFocus }: OverlayProviderProps) {
+export function OverlayProvider({ children, overlay, returnFocus }: OverlayProviderProps) {
 	return (
 		<overlayStore.Provider>
-			<LifecycleOwner returnFocus={returnFocus}>
+			<LifecycleOwner
+				overlay={overlay}
+				returnFocus={returnFocus}
+			>
 				{children}
 				<OverlayHost />
 			</LifecycleOwner>
@@ -27,14 +31,17 @@ export function OverlayProvider({ children, returnFocus }: OverlayProviderProps)
 
 function LifecycleOwner({
 	children,
+	overlay,
 	returnFocus,
 }: {
 	children: ReactNode
+	overlay: OverlayProviderProps['overlay']
 	returnFocus: OverlayProviderProps['returnFocus']
 }) {
 	const store = overlayStore.useStore()
 
 	useInsertionEffect(() => store.mount(), [store])
+	useInsertionEffect(() => overlay?.[attachOverlay](store.getState().api), [overlay, store])
 	useInsertionEffect(() => {
 		store.setProviderFocus(returnFocus)
 	}, [store, returnFocus])

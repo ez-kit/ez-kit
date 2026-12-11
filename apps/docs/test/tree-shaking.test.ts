@@ -49,6 +49,7 @@ const PACKAGES: readonly Package[] = [
 		entry: entryOf('overlay/react'),
 		shakeable: ['@ez-kit/store-core', '@ez-kit/zu-store'],
 		cases: [
+			{ imports: ['createOverlay'], pulls: ['@ez-kit/overlay-react'] },
 			{ imports: ['OverlayProvider'], pulls: ['@ez-kit/overlay-react', '@ez-kit/store-core', '@ez-kit/zu-store'] },
 		],
 	},

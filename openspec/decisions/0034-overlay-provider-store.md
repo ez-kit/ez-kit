@@ -5,7 +5,7 @@
 
 ## Decision
 
-Use the provider returned by `@ez-kit/zu-store.createContextStore` to own each overlay store. Keep the command hook subscription-free. The host selects ordered IDs and each entry selects its record. Zustand holds membership, phase and data. Promise resolvers, watchdogs and focus bookkeeping belong to each store's lifecycle resources.
+Use the provider returned by `@ez-kit/zu-store.createContextStore` to own each overlay store. Keep the command hook subscription-free. The host selects ordered IDs and each entry selects its record. An application can attach a command instance from createOverlay to one mounted provider. The instance forwards commands to the same store and detaches on cleanup. Zustand holds membership, phase and data. Promise resolvers, watchdogs and focus bookkeeping belong to each store's lifecycle resources.
 
 ## Context
 

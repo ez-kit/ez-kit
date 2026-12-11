@@ -5,7 +5,10 @@ import { ExampleFrame } from '@/components/example-frame'
 import { ExamplePreview } from '@/components/example-preview'
 
 export type OverlayAdapterExampleProps =
-	| { kit: 'heroui'; example: 'modal' | 'alert-dialog' | 'drawer' | 'component-props' | 'session-update' }
+	| {
+			kit: 'heroui'
+			example: 'modal' | 'alert-dialog' | 'drawer' | 'component-props' | 'session-update' | 'imported-overlay'
+	  }
 	| { kit: 'shadcn'; example: 'dialog' | 'alert-dialog' | 'sheet' | 'drawer' }
 
 const EXAMPLES_ROOT = path.join(process.cwd(), 'shared/examples')

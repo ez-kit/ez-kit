@@ -25,6 +25,12 @@ The package SHALL use createContextStore from @ez-kit/zu-store as its state and 
 - **WHEN** a committed child effect opens a window before the host attaches its subscription
 - **THEN** the host reads the current store state and renders the window without losing the command.
 
+#### Scenario: Commands from outside React
+
+- **WHEN** an instance from `createOverlay()` is passed to a mounted `OverlayProvider`
+- **THEN** its commands target that provider’s store and its windows render under that provider
+- **AND** commands throw before attachment or after detachment, and a second concurrent attachment throws.
+
 ### Requirement: Typed reusable and inline opening
 
 The API SHALL expose `open(View, props?, options?)`. React SHALL render the view with `{ props, close, resolve }` under the current-instance context. The API SHALL require initial props for views with required fields and default to an empty props object when the argument is omitted. Every handle SHALL expose typed props updates.

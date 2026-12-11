@@ -2,7 +2,7 @@
 import { renderToString } from 'react-dom/server'
 import { expect, it } from 'vitest'
 
-import { OverlayProvider, useOverlay } from './index'
+import { OverlayProvider, createOverlay, useOverlay } from './index'
 
 import type { OverlayApi } from './index'
 
@@ -26,4 +26,16 @@ it('creates an isolated empty snapshot per SSR request without reading the DOM',
 	const command = commands[0]
 	if (!command) throw new Error('Expected an SSR command facade')
 	expect(() => command.open(() => null)).toThrow('server rendering')
+})
+
+it('does not attach importable overlay commands during SSR', () => {
+	const overlay = createOverlay()
+	expect(
+		renderToString(
+			<OverlayProvider overlay={overlay}>
+				<span>Server content</span>
+			</OverlayProvider>,
+		),
+	).toBe('<span>Server content</span>')
+	expect(() => overlay.open(() => null)).toThrow('Mount an OverlayProvider')
 })

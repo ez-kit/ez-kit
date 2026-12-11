@@ -26,7 +26,7 @@ None.
 
 ## Scope
 
-Included: OverlayProvider, useOverlay, useOverlayControls, one open form for React views, update, close, closeAll, resolve, result, closed, shadcn and HeroUI adapters.
+Included: OverlayProvider, createOverlay, useOverlay, useOverlayControls, one open form for React views, update, close, closeAll, resolve, result, closed, shadcn and HeroUI adapters.
 
 Excluded: popover/tooltip/menu management, parentId or implicit parent-child ownership, singleton/global commands, registry by string, queues, replacement/deduplication, reopen, keep-alive, persistence, history, public destroy/remove, openAsync, data-grid migration and mandatory adoption for existing dialogs.
 

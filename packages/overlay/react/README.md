@@ -42,6 +42,26 @@ session.update({ message: 'Save updated draft?' })
 
 `OverlayViewProps<Props, Result>` gives a named view typed props and a typed resolver. The result type follows the view into `session.result`. Inline views can also use `open<Props, Result>(View, props)`. Children can read the current instance through `useOverlayControls()`.
 
+## Open from an ordinary client function
+
+Export an instance from a client module and mount one provider for it.
+
+```tsx
+import { createOverlay, OverlayProvider } from '@ez-kit/overlay-react'
+
+export const overlay = createOverlay()
+
+export function App() {
+	return (
+		<OverlayProvider overlay={overlay}>
+			<Main />
+		</OverlayProvider>
+	)
+}
+```
+
+Other client modules can import the instance and call `overlay.open(View, props)` or `overlay.closeAll()`. Those commands require the provider to be mounted. The provider supplies the React context, state and lifecycle. Use different instances for independent providers.
+
 ## UI kit adapters
 
 | Import                                  | Ready-to-use components                    | Primitives                       |

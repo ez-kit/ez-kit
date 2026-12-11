@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 
 import { OverlayExampleRenderer } from '@/components/overlay-example-renderer'
 
-const examples = ['modal', 'alert-dialog', 'drawer', 'component-props', 'session-update'] as const
+const examples = ['modal', 'alert-dialog', 'drawer', 'component-props', 'session-update', 'imported-overlay'] as const
 
 export function generateStaticParams() {
 	return examples.map((example) => ({ example }))

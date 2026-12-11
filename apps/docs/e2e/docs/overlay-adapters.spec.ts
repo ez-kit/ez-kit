@@ -101,3 +101,15 @@ test('HeroUI refreshes inline props while the modal stays open', async ({ page }
 	await source.getByRole('button', { name: 'Show all' }).click()
 	await expect(source.locator('pre').first()).toContainText('session.update')
 })
+
+test('opens a modal through imported commands from the overview', async ({ page }) => {
+	await page.goto('/docs/overlay-react#open-without-a-hook')
+	const iframe = page.getByTitle('heroui example: overlay/imported-overlay', { exact: true })
+	await iframe.scrollIntoViewIfNeeded()
+	const frame = iframe.contentFrame()
+	await frame.getByRole('button', { name: 'Show upload result' }).click()
+	const dialog = frame.getByRole('dialog', { name: 'Upload complete' })
+	await expect(dialog).toContainText('release-notes.pdf is ready to share.')
+	await dialog.getByRole('button', { name: 'Done' }).click()
+	await expect(dialog).toHaveCount(0)
+})

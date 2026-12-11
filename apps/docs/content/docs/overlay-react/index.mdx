@@ -72,6 +72,17 @@ await confirmation.closed
 
 `closeAll` closes the nearest provider's current instances, most recently opened first.
 
+## Open without a hook
+
+Create an instance in a client module and pass it to one mounted `OverlayProvider`. Other client modules can import the same instance and call `overlay.open(View, props)` or `overlay.closeAll()` from ordinary functions. The provider renders the windows using its React context. Calls before mounting or after unmounting throw.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='imported-overlay'
+/>
+
+Create a separate instance for each independent provider. `useOverlay()` inside a provider still targets that provider’s windows, including windows opened from imported commands.
+
 ## Focus and exit
 
 A per-open `returnFocus` getter can find a replacement for a disconnected opener. The provider's `returnFocus` can point to a stable fallback such as a heading with `tabIndex={-1}`. HeroUI lets React Aria restore focus first and uses the configured chain when native restoration leaves focus lost.
