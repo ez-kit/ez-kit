@@ -56,3 +56,48 @@ for (const [kit, examples] of Object.entries(guides)) {
 		}
 	})
 }
+
+test('HeroUI opens the same component with different props', async ({ page }) => {
+	await page.goto('/docs/overlay-react/heroui#open-a-reusable-component')
+	const iframe = page.getByTitle('heroui example: overlay/component-props', { exact: true })
+	await iframe.scrollIntoViewIfNeeded()
+	const frame = iframe.contentFrame()
+
+	await frame.getByRole('button', { name: 'View release notes' }).click()
+	const release = frame.getByRole('dialog', { name: 'Release notes' })
+	await expect(release).toContainText('Summarize the changes users will see in the next release.')
+	await release.getByRole('button', { name: 'Close', exact: true }).click()
+	await expect(release).toHaveCount(0)
+
+	await frame.getByRole('button', { name: 'View changelog' }).click()
+	await expect(frame.getByRole('dialog', { name: 'Changelog' })).toContainText(
+		'Record fixes and improvements by version.',
+	)
+
+	const source = iframe.locator('xpath=../../..')
+	await source.getByRole('button', { name: 'Show all' }).click()
+	await expect(source.locator('pre').first()).toContainText('overlay.open(DraftDialog, {')
+})
+
+test('HeroUI refreshes inline props while the modal stays open', async ({ page }) => {
+	await page.goto('/docs/overlay-react/heroui#update-an-open-modal')
+	const iframe = page.getByTitle('heroui example: overlay/session-update', { exact: true })
+	await iframe.scrollIntoViewIfNeeded()
+	const frame = iframe.contentFrame()
+	await frame.getByRole('button', { name: 'Open draft details' }).click()
+
+	const dialog = frame.getByRole('dialog', { name: 'Draft details' })
+	const status = dialog.getByRole('status')
+	const refresh = dialog.getByRole('button', { name: 'Refresh details' })
+	await expect(status).toHaveText('Revision 1 · Showing saved details')
+	await refresh.click()
+	await expect(status).toHaveText('Revision 2 · Latest details loaded')
+	await refresh.click()
+	await expect(status).toHaveText('Revision 3 · Latest details loaded')
+	await expect(refresh).toBeFocused()
+	await expect(dialog).toBeVisible()
+
+	const source = iframe.locator('xpath=../../..')
+	await source.getByRole('button', { name: 'Show all' }).click()
+	await expect(source.locator('pre').first()).toContainText('session.update')
+})

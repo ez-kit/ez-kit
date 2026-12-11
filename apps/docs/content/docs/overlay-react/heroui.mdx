@@ -35,3 +35,21 @@ Set the side on `Drawer.Content`. This example opens a drawer from the right wit
 	kit='heroui'
 	example='drawer'
 />
+
+## Open a reusable component
+
+Both buttons open the same `DraftDialog` with different `title` and `description` values. The view reads them from `props` in its `{ props, close, resolve }` argument.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='component-props'
+/>
+
+## Update an open modal
+
+Open the draft and press **Refresh details**. Each click calls `session.update()` with the next revision and status. The inline view reads the updated values from `props` while the modal stays open.
+
+<OverlayAdapterExample
+	kit='heroui'
+	example='session-update'
+/>

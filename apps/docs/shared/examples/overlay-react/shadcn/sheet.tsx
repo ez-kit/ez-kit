@@ -12,7 +12,7 @@ function Example() {
 
 	async function open() {
 		setMessage('')
-		const session = overlay.open<boolean>(({ close, resolve }) => (
+		const session = overlay.open<Record<string, never>, boolean>(({ close, resolve }) => (
 			<Sheet side='right'>
 				<Sheet.Header>
 					<Sheet.Title className='text-lg font-semibold'>Draft settings</Sheet.Title>

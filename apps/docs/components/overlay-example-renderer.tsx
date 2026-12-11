@@ -8,6 +8,8 @@ const heroui = {
 	modal: dynamic(() => import('@/shared/examples/overlay-react/heroui/modal'), { ssr: false }),
 	'alert-dialog': dynamic(() => import('@/shared/examples/overlay-react/heroui/alert-dialog'), { ssr: false }),
 	drawer: dynamic(() => import('@/shared/examples/overlay-react/heroui/drawer'), { ssr: false }),
+	'component-props': dynamic(() => import('@/shared/examples/overlay-react/heroui/component-props'), { ssr: false }),
+	'session-update': dynamic(() => import('@/shared/examples/overlay-react/heroui/session-update'), { ssr: false }),
 }
 
 const shadcn = {

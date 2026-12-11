@@ -31,11 +31,11 @@ OverlayProvider
 
 Zustand owns membership, order, phase and data. Unchanged records and ID arrays retain their references. Commands are stable and obtained without subscribing callers. Private per-store resources hold promise resolvers, timers and focus references, not a second mirror of lifecycle state. Cleanup releases these resources, callbacks and user data.
 
-One open call creates one new ID and instance, including repeated calls with the same definition. No replacement or singleton-per-definition behavior. Multiple windows are independent; opening from another window does not create ownership. Closing one does not close another. Adapters and UI kits coordinate actual modal layers, focus traps and topmost Escape handling; no generic public isTop flag is promised.
+One open call creates one new ID and instance, including repeated calls with the same view. Each instance has its own lifecycle. Multiple windows are independent; opening from another window does not create ownership. Closing one does not close another. Adapters and UI kits coordinate actual modal layers, focus traps and topmost Escape handling; no generic public isTop flag is promised.
 
-## D2 — Typed definitions and inline opening (Durable)
+## D2 — Typed React views (Durable)
 
-Consumer exports include OverlayProvider, useOverlay, defineOverlay and useOverlayControls. Calling useOverlayControls with a definition infers its result type and checks that the current instance was opened from that exact definition. The zero-argument overload exposes lifecycle controls and a resolver at the unknown result boundary. Direct component opening infers props from the React component and exposes an unknown result value.
+Consumer exports include OverlayProvider, useOverlay, useOverlayControls and the OverlayViewProps type. Both named and inline views receive the same typed application props and result controls. Descendants can use useOverlayControls to access current-instance controls through context.
 
 Declaration contract (opaque branding is illustrative, not implementation):
 
@@ -89,42 +89,26 @@ type OverlayHandle<Data, Result> = OverlaySession<Result> & {
 	update(patch: Patch<Data>): void
 }
 
-declare const definitionBrand: unique symbol
-type OverlayDefinition<Props extends object, Result> = {
-	readonly [definitionBrand]: {
-		props: (value: Props) => Props
-		result: (value: Result) => Result
-	}
+type OverlayViewProps<Props extends object = Record<string, never>, Result = void> = {
+	props: Readonly<Props>
+	close: OverlayControls<Result>['close']
+	resolve: OverlayControls<Result>['resolve']
 }
 
-declare function defineOverlay<Props extends object, Result = void>(
-	render: (props: Readonly<Props>, controls: OverlayControls<Result>) => ReactNode,
-): OverlayDefinition<Props, Result>
-
 type OverlayApi = {
-	open<Props extends object, Result = unknown>(
-		component: ComponentType<Props> | OverlayDefinition<Props, Result>,
-		props: NoInfer<Props>,
-		options?: OpenOptions,
+	open<Props extends object = Record<string, never>, Result = void>(
+		View: ComponentType<OverlayViewProps<Props, Result>>,
+		...args: Record<string, never> extends Props
+			? [props?: NoInfer<Props>, options?: OpenOptions]
+			: [props: NoInfer<Props>, options?: OpenOptions]
 	): OverlayHandle<Props, Result>
-
-	open<Result = void>(render: (controls: OverlayControls<Result>) => ReactNode): OverlaySession<Result>
-
-	open<Result = void>(
-		options: OpenOptions & { render: (controls: OverlayControls<Result>) => ReactNode },
-	): OverlaySession<Result>
-
 	closeAll(reason?: CloseReason): void
 }
 ```
 
-The definition is an opaque branded descriptor, not a callable component, so overload selection is unambiguous. It neither creates a store nor registers a global modal. Runtime branding and type variance must be checked with type tests; callers must not be able to widen a definition's required props or result through inference from other arguments.
+React renders the view under the overlay host. Application props default to an empty object, and the result defaults to void. A view with required props needs a second argument. The third argument configures the session. Both named and inline views can own React state and effects.
 
-The second argument to a component open is its props. Its result defaults to unknown. The caller can give an explicit result type without changing the controls inside the component. Inline render callbacks with lifecycle options use the object form. All render callbacks are pure JSX factories. They may execute repeatedly. Hooks belong in components returned by these factories, not in the callbacks themselves. Define reusable descriptors at module scope.
-
-The callback-only overload deliberately returns a session without update: it has no explicit updateable data. Pass an inline React component and its props when an inline overlay needs update. Captured values are opening-time closures, not live subscriptions. This avoids an untyped update API for arbitrary JSX.
-
-Update shallow-merges a patch, including the result of a functional updater, into current data. The updater is evaluated against current data in command order. Renderer, definition, ID, promises, React key and lifecycle fields cannot be changed through update. No deep merge. Updates after closing are no-ops; an updater is not invoked for a closed record. Application code determines whether a data change requires resetting a form. Opening a new instance is the default for editing a different entity.
+Update shallow-merges a patch, including the result of a functional updater, into current data. The updater is evaluated against current data in command order. View, ID, promises, React key and lifecycle fields cannot be changed through update. No deep merge. Updates after closing are no-ops; an updater is not invoked for a closed record. Application code determines whether a data change requires resetting a form. Opening a new instance is the default for editing a different entity.
 
 Close defaults to programmatic. It is an imperative command, not a vetoable request. Dirty-form checks and async save/error behavior happen before close/resolve in the application component. Adapter-originated dismissal reports escape/outside only when the kit actually identifies the cause; otherwise use the generic default rather than guessing.
 
@@ -152,7 +136,7 @@ Public destroy/remove/reopen and a thenable handle are excluded. Use await handl
 
 Support shadcn/Radix and HeroUI modal and sheet/drawer presentations. No popover support and no parentId. The manager does not author portal markup, visual styling, ARIA, focus traps, scroll locks or CSS durations.
 
-Each kit supplies hooks that read current-instance controls and return lifecycle props for its native components. Applications own the JSX and can pass additional refs and native open-change handlers to the hook for composition. Business wiring such as onSaved=resolve is made once in the overlay definition. A form may remain independent of the manager.
+Each kit supplies hooks that read current-instance controls and return lifecycle props for its native components. Applications own the JSX and can pass additional refs and native open-change handlers to the hook for composition. The overlay view connects application events such as onSaved to resolve. A form may remain independent of the manager.
 
 Modal and sheet adapters share the headless lifecycle contract. Compose HeroUI Drawer for the sheet and use Radix Dialog for both shadcn presentations. Placement remains an application prop on the native components.
 
@@ -201,15 +185,17 @@ These examples refer to application shells/forms; they are not new framework pro
 ```tsx
 type EditProps = { itemId: string; title: string }
 
-const EditItemModal = defineOverlay<EditProps, Item>(({ itemId, title }, { resolve, close }) => (
-	<OverlayModal title={title}>
-		<EditItemForm
-			itemId={itemId}
-			onSaved={resolve}
-			onCancel={() => close('cancel')}
-		/>
-	</OverlayModal>
-))
+function EditItemModal({ props: { itemId, title }, resolve, close }: OverlayViewProps<EditProps, Item>) {
+	return (
+		<OverlayModal title={title}>
+			<EditItemForm
+				itemId={itemId}
+				onSaved={resolve}
+				onCancel={() => close('cancel')}
+			/>
+		</OverlayModal>
+	)
+}
 
 function OverlayModal(props: ModalShellProps) {
 	const kit = useUiKit()
@@ -239,12 +225,12 @@ if (result.status === 'resolved') selectItem(result.value.id)
 // editor.close()
 ```
 
-Replacing OverlayModal with OverlaySheet uses the same definition/control contract. Form validation, loading and network errors stay in EditItemForm; onSaved fires only after successful save. update preserves form state; it does not reset it merely because itemId changed.
+Replacing OverlayModal with OverlaySheet uses the same view contract. Form validation, loading and network errors stay in EditItemForm; onSaved fires only after successful save. update preserves form state; it does not reset it merely because itemId changed.
 
 ### Inline confirmation
 
 ```tsx
-const confirmation = overlay.open<boolean>(({ resolve, close }) => (
+const confirmation = overlay.open<Record<string, never>, boolean>(({ resolve, close }) => (
 	<OverlayModal title='Delete item?'>
 		<p>Delete {item.name}?</p>
 		<button onClick={() => close('cancel')}>Cancel</button>
@@ -264,8 +250,8 @@ If deletion removes the focused row, the application must choose the next focus 
 ### Inline component props and update
 
 ```tsx
-const details = overlay.open(
-	({ title, message }: { title: string; message: string }) => (
+const details = overlay.open<{ title: string; message: string }>(
+	({ props: { title, message } }) => (
 		<OverlayModal title={title}>
 			<p>{message}</p>
 		</OverlayModal>
@@ -287,7 +273,7 @@ Target React 18 and 19 for the headless package with the repo's React 18 test ha
 
 - Local state/shared dialog: fewer abstractions for one screen; remains supported.
 - Sonner: useful command/store/host split. Do not copy its global singleton, history, event-replay projections or toast.promise semantics into modal result handling.
-- nice-modal-react: useful create/useModal/adapter split. Our definitions carry props AND result types, calls create independent instances, and all teardown paths settle results.
+- nice-modal-react: useful create/useModal/adapter split. Our view contract links props and result types, and all teardown paths settle each instance.
 - Ant Design: useful returned update/destroy handle and contextHolder/App composition. Our close is explicit, handles are not thenable, and adapters are not tied to confirmation buttons.
 - Custom external store wrapper: rejected in favor of existing zu-store.
 - Universal overlay manager including popovers and parentId: explicitly excluded.
@@ -310,6 +296,6 @@ Upstream branch links describe inspected designs, not pinned dependency guarante
 2. Prove native exit completion for modal and sheet, including different durations and reduced motion.
 3. Prove HeroUI focus fallback timing and preferred target behavior without racing native restoration.
 4. Prove Strict Mode cleanup/replay and provider disposal, including immediate child-effect opens.
-5. Type-test all open overloads, definition props/result invariance and unsupported lifecycle updates.
+5. Type-test required props, resolver values, session results and unsupported lifecycle updates.
 6. Settle adapter packaging and sheet primitives without importing private data-grid paths.
 7. Do not present helper sketches as a working adapter until browser tests pass.

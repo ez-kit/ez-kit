@@ -3,9 +3,9 @@ import { Component, StrictMode, createContext, memo, useContext, useEffect, useR
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-import { OverlayProvider, defineOverlay, useOverlay, useOverlayControls } from './index'
+import { OverlayProvider, useOverlay, useOverlayControls } from './index'
 
-import type { OverlayApi, OverlayControls, OverlaySession } from './index'
+import type { OverlayApi, OverlayControls, OverlaySession, OverlayViewProps } from './index'
 import type { ReactNode } from 'react'
 
 function required<T>(value: T | undefined): T {
@@ -37,10 +37,12 @@ describe('overlay lifecycle', () => {
 				<Opener />
 			</OverlayProvider>,
 		)
-		const definition = defineOverlay<{ title: string }, boolean>(({ title }) => <div>{title}</div>)
+		function View({ props }: OverlayViewProps<{ title: string }>) {
+			return <div>{props.title}</div>
+		}
 		const [first, second] = command(() => [
-			required<OverlayApi>(inner).open(definition, { title: 'First window' }),
-			required<OverlayApi>(inner).open(definition, { title: 'Second window' }),
+			required<OverlayApi>(inner).open(View, { title: 'First window' }),
+			required<OverlayApi>(inner).open(View, { title: 'Second window' }),
 		])
 		expect(first.id).not.toBe(second.id)
 		act(() => {
@@ -73,7 +75,9 @@ describe('overlay lifecycle', () => {
 			commandRender()
 			return null
 		}
-		function Form({ label, nested }: { label: string; nested: { value: number; old?: boolean } }) {
+		function Form({
+			props: { label, nested },
+		}: OverlayViewProps<{ label: string; nested: { value: number; old?: boolean } }>) {
 			const [count, setCount] = useState(0)
 			return (
 				<button
@@ -110,13 +114,15 @@ describe('overlay lifecycle', () => {
 		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
 		let controls: OverlayControls<boolean> | undefined
 		const session = command(() =>
-			result.current.open<boolean>({
-				render: (current) => {
-					controls = current
-					return <div>Window {current.isOpen ? 'open' : 'closing'}</div>
+			result.current.open<Record<string, never>, boolean>(
+				function Window({ resolve }) {
+					const lifecycle = useOverlayControls()
+					controls = { ...lifecycle, resolve }
+					return <div>Window {lifecycle.isOpen ? 'open' : 'closing'}</div>
 				},
-				exitTimeoutMs: 2000,
-			}),
+				undefined,
+				{ exitTimeoutMs: 2000 },
+			),
 		)
 		const exited = vi.fn()
 		void session.closed.then(exited)
@@ -151,7 +157,7 @@ describe('overlay lifecycle', () => {
 		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
 		const renderEarly = vi.fn(() => <div>Should never mount</div>)
 		const early = command(() => {
-			const handle = result.current.open({ render: renderEarly, exitTimeoutMs: 60_000 })
+			const handle = result.current.open(renderEarly, undefined, { exitTimeoutMs: 60_000 })
 			handle.close()
 			return handle
 		})
@@ -161,7 +167,7 @@ describe('overlay lifecycle', () => {
 
 		const session = command(() =>
 			result.current.open(
-				({ label }: { label: string }) => <div>{label}</div>,
+				({ props }: OverlayViewProps<{ label: string }>) => <div>{props.label}</div>,
 				{ label: 'Existing label' },
 				{ exitTimeoutMs: 2000 },
 			),
@@ -186,9 +192,9 @@ describe('overlay lifecycle', () => {
 		try {
 			const api = result.current
 			for (const exitTimeoutMs of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
-				expect(() => api.open({ render: () => null, exitTimeoutMs })).toThrow(RangeError)
+				expect(() => api.open(() => null, undefined, { exitTimeoutMs })).toThrow(RangeError)
 			}
-			const session = command(() => api.open({ render: () => <div>Watched window</div>, exitTimeoutMs: 100 }))
+			const session = command(() => api.open(() => <div>Watched window</div>, undefined, { exitTimeoutMs: 100 }))
 			act(() => {
 				vi.advanceTimersByTime(1000)
 			})
@@ -206,7 +212,7 @@ describe('overlay lifecycle', () => {
 			await session.closed
 			expect(warning).toHaveBeenCalledTimes(1)
 			expect(await session.result).toEqual({ status: 'dismissed', reason: 'escape' })
-			const immediate = command(() => api.open({ render: () => <div>Immediate window</div>, exitTimeoutMs: 0 }))
+			const immediate = command(() => api.open(() => <div>Immediate window</div>, undefined, { exitTimeoutMs: 0 }))
 			act(() => {
 				immediate.close()
 			})
@@ -230,8 +236,8 @@ describe('overlay lifecycle', () => {
 				opened.current = true
 				sessions.push(overlay.open(() => <div>Opened in an effect</div>))
 				sessions.push(
-					overlay.open({
-						render: ({ resolve }) => (
+					overlay.open(
+						({ resolve }) => (
 							<button
 								onClick={() => {
 									resolve()
@@ -240,8 +246,9 @@ describe('overlay lifecycle', () => {
 								Resolve
 							</button>
 						),
-						exitTimeoutMs: 60_000,
-					}),
+						undefined,
+						{ exitTimeoutMs: 60_000 },
+					),
 				)
 			}, [overlay])
 			return null
@@ -265,15 +272,9 @@ describe('overlay lifecycle', () => {
 		await Promise.all(sessions.map(({ closed }) => closed))
 	})
 
-	it.each(['render failure', 'mismatched definition'] as const)('settles and forwards %s to React', async (failure) => {
+	it('settles and forwards a render failure to React', async () => {
 		const seen = vi.fn()
 		const error = new Error('Failed overlay')
-		const other = defineOverlay<object, true>(() => null)
-		function MismatchedView() {
-			useOverlayControls(other)
-			return null
-		}
-		const mismatch = defineOverlay<object, true>(() => <MismatchedView />)
 		class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 			state = { failed: false }
 			static getDerivedStateFromError() {
@@ -297,31 +298,21 @@ describe('overlay lifecycle', () => {
 		try {
 			const { result } = renderHook(useOverlay, { wrapper: Wrapper })
 			const session = command(() =>
-				failure === 'mismatched definition'
-					? result.current.open(mismatch, {})
-					: result.current.open(() => {
-							throw error
-						}),
+				result.current.open(() => {
+					throw error
+				}),
 			)
 			expect(await session.result).toEqual({ status: 'dismissed', reason: 'render-error' })
 			await session.closed
-			if (failure === 'mismatched definition') {
-				expect(seen).toHaveBeenCalledWith(
-					new Error('[@ez-kit/overlay-react] Overlay controls require an instance of the supplied definition.'),
-				)
-			} else {
-				expect(seen).toHaveBeenCalledWith(error)
-			}
+			expect(seen).toHaveBeenCalledWith(error)
 			expect(screen.getByText('Boundary fallback')).toBeInTheDocument()
 		} finally {
 			log.mockRestore()
 		}
 	})
 
-	it('resolves and closes the current instance from the definition hook', async () => {
-		const edit = defineOverlay<{ name: string }, true>((props) => <Editor {...props} />)
-		function Editor({ name }: { name: string }) {
-			const { close, resolve } = useOverlayControls(edit)
+	it('resolves and closes the current instance from the view arguments', async () => {
+		function Editor({ props: { name }, close, resolve }: OverlayViewProps<{ name: string }, true>) {
 			return (
 				<>
 					<button
@@ -343,8 +334,8 @@ describe('overlay lifecycle', () => {
 		}
 
 		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
-		const first = command(() => result.current.open(edit, { name: 'first' }))
-		const second = command(() => result.current.open(edit, { name: 'second' }))
+		const first = command(() => result.current.open(Editor, { name: 'first' }))
+		const second = command(() => result.current.open(Editor, { name: 'second' }))
 		fireEvent.click(screen.getByRole('button', { name: 'Confirm second' }))
 		expect(await second.result).toEqual({ status: 'resolved', value: true })
 		await second.closed
@@ -354,18 +345,8 @@ describe('overlay lifecycle', () => {
 		await first.closed
 	})
 
-	it('rejects inline data objects before creating a session', () => {
-		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
-		const renderDetails = vi.fn(() => <div>Details</div>)
-		const input = { data: { message: 'Loading…' }, render: renderDetails }
-		// @ts-expect-error JavaScript consumers can still submit a removed call shape.
-		expect(() => result.current.open(input)).toThrow('Use open(component, props)')
-		expect(renderDetails).not.toHaveBeenCalled()
-	})
-
-	it('opens a React component with its props and resolves from context', async () => {
-		function ConfirmDialogView({ name }: { name: string }) {
-			const { close, resolve } = useOverlayControls()
+	it('opens a named or memoized view and preserves its mounted state', async () => {
+		function ConfirmDialogView({ props: { name }, close, resolve }: OverlayViewProps<{ name: string }, string>) {
 			const [count, setCount] = useState(0)
 			return (
 				<>
@@ -411,6 +392,30 @@ describe('overlay lifecycle', () => {
 		await other.closed
 	})
 
+	it('mounts a view without initial props and unmounts its React effects on close', async () => {
+		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
+		const cleanup = vi.fn()
+		const session = command(() =>
+			result.current.open(function EmptyPropsView({ props, close }) {
+				useEffect(() => cleanup, [])
+				return (
+					<button
+						onClick={() => {
+							close('cancel')
+						}}
+					>
+						Close with {Object.keys(props).length} props
+					</button>
+				)
+			}),
+		)
+
+		fireEvent.click(screen.getByRole('button', { name: 'Close with 0 props' }))
+		expect(await session.result).toEqual({ status: 'dismissed', reason: 'cancel' })
+		await session.closed
+		expect(cleanup).toHaveBeenCalledOnce()
+	})
+
 	it('renders with the host ancestry and exposes the current instance controls', () => {
 		const Scope = createContext('default')
 		function View() {
@@ -421,7 +426,7 @@ describe('overlay lifecycle', () => {
 		}
 		function Open() {
 			const overlay = useOverlay()
-			return <button onClick={() => overlay.open(() => <View />)}>Open</button>
+			return <button onClick={() => overlay.open(View)}>Open</button>
 		}
 		render(
 			<Scope.Provider value='Host context'>

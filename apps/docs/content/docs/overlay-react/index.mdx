@@ -3,6 +3,8 @@ title: Overlay React
 description: Open provider-scoped dialogs and sheets with typed results and data.
 ---
 
+import { OverlayAdapterExample } from '@/components/overlay-adapter-example'
+
 Use ordinary component state for a simple dialog with one opener. Add an `OverlayProvider` when several callers share windows or when a window should outlive a caller, such as a virtualized row.
 
 ```bash
@@ -17,54 +19,47 @@ The root import works without any UI kit. Each adapter is an optional subpath of
 
 ## Open a React component
 
-Call `open(Component, props)` to render a reusable component. Inside it, `useOverlayControls()` gives you `close` and `resolve` for the current session.
+Call `open(View, initialProps)` with a named or inline React component. The view always receives `{ props, close, resolve }`. If the view takes no application props, call `open(View)` and it receives an empty `props` object.
 
 ```tsx
-const session = overlay.open(EditDialog, { name: 'Draft' })
-session.update({ name: 'Updated draft' })
-```
+import type { OverlayViewProps } from '@ez-kit/overlay-react'
 
-The resolved value defaults to `unknown`. If the caller knows the expected result, it can declare it explicitly.
-
-```tsx
 type ConfirmProps = { name: string }
 
-const session = overlay.open<ConfirmProps, true>(ConfirmDialog, { name: 'Draft' })
+function ConfirmDialog({ props, close, resolve }: OverlayViewProps<ConfirmProps, true>) {
+	return (
+		<Dialog content={{ 'aria-describedby': undefined }}>
+			<Dialog.Title>Confirm {props.name}?</Dialog.Title>
+			<button onClick={() => close('cancel')}>Cancel</button>
+			<button onClick={() => resolve(true)}>Confirm</button>
+		</Dialog>
+	)
+}
+
+const session = overlay.open(ConfirmDialog, { name: 'Draft' })
 session.update({ name: 'Updated draft' })
 const answer = await session.result
-if (answer.status === 'resolved') {
-	// answer.value has type true.
-}
 ```
 
-The explicit type applies to the caller's result. Inside `ConfirmDialog`, the plain `useOverlayControls()` still accepts any value in `resolve`. To type both sides from the same declaration, use `defineOverlay<Props, Result>` with `useOverlayControls(definition)`.
+`OverlayViewProps<ConfirmProps, true>` checks the props and the value passed to `resolve`. The caller gets the same result type. Try opening the same HeroUI dialog with different props. [Open a reusable component](/docs/overlay-react/heroui#open-a-reusable-component)
 
 ## Update props in an inline component
 
-Pass an inline React component and its initial props to keep the JSX at the call site. Here the same window displays fresh details when the request finishes.
+Pass an inline React component and its initial props to keep the JSX at the call site. You can use React hooks inside the view. Open the dialog and press **Refresh details** to watch the props change.
 
-```tsx
-const details = overlay.open(
-	({ message }: { message: string }) => (
-		<Dialog content={{ 'aria-describedby': undefined }}>
-			<Dialog.Title>Details</Dialog.Title>
-			<p role='status'>{message}</p>
-		</Dialog>
-	),
-	{ message: 'Loading…' },
-)
-
-details.update({ message: 'Inventory loaded' })
-```
+<OverlayAdapterExample
+	kit='heroui'
+	example='session-update'
+/>
 
 `session.update()` accepts a shallow props patch or a function that receives the current props. It preserves local component state and ignores updates once the session starts closing. Each call to `open` creates a separate session.
 
 ## Inline confirmation
 
-Inline sessions receive typed controls in the render callback. This example uses `Dialog` from the shadcn adapter. Use `open({ render, exitTimeoutMs, returnFocus })` when you need options for an inline callback. Place the ready-to-use dialog directly in the callback.
+This shadcn example has a boolean result and uses no application props. Both named and inline views accept lifecycle options as the third argument, `open(View, initialProps, options)`. Use `undefined` for the second argument when the view has no initial props.
 
 ```tsx
-const confirmation = overlay.open<boolean>(({ resolve, close }) => (
+const confirmation = overlay.open<Record<string, never>, boolean>(({ resolve, close }) => (
 	<Dialog content={{ 'aria-describedby': undefined }}>
 		<Dialog.Title>Delete draft?</Dialog.Title>
 		<button onClick={() => close('cancel')}>Cancel</button>

@@ -10,7 +10,7 @@ Local state plus one shared dialog remains the preferred simple solution. The da
 
 ## What Changes
 
-Specify an optional `@ez-kit/overlay-react` package based on `@ez-kit/zu-store`, with provider-owned instances, typed definitions and inline render callbacks, updateable data, result promises and a separate removal promise.
+Specify an optional `@ez-kit/overlay-react` package based on `@ez-kit/zu-store`, with provider-owned instances, typed React views with updateable props, result promises and a separate removal promise.
 
 Specify shadcn/Radix and HeroUI integration contracts for modal and sheet/drawer shells. Adapters hide visibility, close, exit and focus wiring. Form submission remains application behavior.
 
@@ -26,7 +26,7 @@ None.
 
 ## Scope
 
-Included: OverlayProvider, useOverlay, defineOverlay, useOverlayControls, three open forms, update, close, closeAll, resolve, result, closed, shadcn and HeroUI adapters.
+Included: OverlayProvider, useOverlay, useOverlayControls, one open form for React views, update, close, closeAll, resolve, result, closed, shadcn and HeroUI adapters.
 
 Excluded: popover/tooltip/menu management, parentId or implicit parent-child ownership, singleton/global commands, registry by string, queues, replacement/deduplication, reopen, keep-alive, persistence, history, public destroy/remove, openAsync, data-grid migration and mandatory adoption for existing dialogs.
 

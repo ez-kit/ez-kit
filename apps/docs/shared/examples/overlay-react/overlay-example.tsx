@@ -1,9 +1,9 @@
 'use client'
 
-import { OverlayProvider, useOverlay, useOverlayControls } from '@ez-kit/overlay-react'
+import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
 import { createContext, useContext, useRef, useState } from 'react'
 
-import type { OverlaySession } from '@ez-kit/overlay-react'
+import type { OverlaySession, OverlayViewProps } from '@ez-kit/overlay-react'
 import type { ComponentType, ReactNode } from 'react'
 
 type ShellProps = { title: ReactNode; description?: ReactNode; children: ReactNode }
@@ -27,15 +27,14 @@ function useShells() {
 	return shells
 }
 
-function Editor({ name, sheet, removeOpener, dispose }: EditProps) {
-	const { resolve } = useOverlayControls()
+function Editor({ props: { name, sheet, removeOpener, dispose }, resolve }: OverlayViewProps<EditProps, string>) {
 	const { Modal, Sheet } = useShells()
 	const Shell = sheet ? Sheet : Modal
 	const overlay = useOverlay()
 	const [draft, setDraft] = useState(name)
 
 	function showConfirmation() {
-		const confirmation = overlay.open<boolean>((controls) => (
+		const confirmation = overlay.open<Record<string, never>, boolean>((controls) => (
 			<Modal
 				title='Reset name?'
 				description='Replace the draft with the original name.'
@@ -137,7 +136,7 @@ function Actions({
 
 	function show(Surface: ComponentType<ShellProps>, title: string) {
 		track(
-			overlay.open<boolean>(({ resolve }) => (
+			overlay.open<Record<string, never>, boolean>(({ resolve }) => (
 				<Surface
 					title={title}
 					description='Confirm your choice.'
@@ -196,8 +195,8 @@ function Actions({
 			<button
 				type='button'
 				onClick={() => {
-					const details = overlay.open(
-						({ message }: { message: string }) => (
+					const details = overlay.open<{ message: string }>(
+						({ props: { message } }) => (
 							<Modal title='Details'>
 								<p>{message}</p>
 								<button

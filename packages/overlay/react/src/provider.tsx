@@ -3,14 +3,13 @@ import { Component, createContext, memo, useContext, useInsertionEffect, useLayo
 import { overlayStore } from './store'
 
 import type { OverlayStore } from './store'
-import type { OverlayApi, OverlayControls, OverlayDefinition, OverlayProviderProps } from './types'
+import type { OverlayApi, OverlayControls, OverlayProviderProps } from './types'
 import type { ReactNode } from 'react'
 
 type CurrentOverlay = {
 	id: string
 	store: OverlayStore
 	controls: OverlayControls<unknown>
-	definition: object | undefined
 }
 
 const CurrentOverlayContext = /* @__PURE__ */ createContext<CurrentOverlay | null>(null)
@@ -53,16 +52,8 @@ export function useCurrentOverlay(): CurrentOverlay {
 	return current
 }
 
-export function useOverlayControls(): OverlayControls<unknown>
-export function useOverlayControls<Props extends object, Result>(
-	definition: OverlayDefinition<Props, Result>,
-): OverlayControls<Result>
-export function useOverlayControls(definition?: object): OverlayControls<unknown> {
-	const current = useCurrentOverlay()
-	if (definition !== undefined && definition !== current.definition) {
-		throw new Error('[@ez-kit/overlay-react] Overlay controls require an instance of the supplied definition.')
-	}
-	return current.controls
+export function useOverlayControls(): OverlayControls<unknown> {
+	return useCurrentOverlay().controls
 }
 
 function OverlayHost() {
@@ -90,22 +81,22 @@ const OverlayEntry = /* @__PURE__ */ memo(function OverlayEntry({ id }: { id: st
 	}, [id, store])
 
 	if (!record) return null
-	const { close, onExited, isOpen, data, render, definition, resolve } = record
+	const { close, onExited, isOpen, props, View, resolve } = record
 	return (
 		<OverlayErrorBoundary
 			store={store}
 			id={id}
 		>
-			<CurrentOverlayContext.Provider value={{ id, store, definition, controls: { close, onExited, isOpen, resolve } }}>
-				<RenderOverlay render={() => render(data, isOpen)} />
+			<CurrentOverlayContext.Provider value={{ id, store, controls: { close, onExited, isOpen, resolve } }}>
+				<View
+					props={props}
+					close={close}
+					resolve={resolve}
+				/>
 			</CurrentOverlayContext.Provider>
 		</OverlayErrorBoundary>
 	)
 })
-
-function RenderOverlay({ render }: { render: () => ReactNode }) {
-	return render()
-}
 
 class OverlayErrorBoundary extends Component<
 	{ children: ReactNode; store: OverlayStore; id: string },

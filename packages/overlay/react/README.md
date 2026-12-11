@@ -2,11 +2,11 @@
 
 Provider-scoped dialog and sheet sessions for React 18 and 19. Use local component state for a simple dialog with one opener. Use an overlay provider when several callers share a dialog or when the opener can unmount while a window is active.
 
-Place `OverlayProvider` under the application contexts its windows need. Call `useOverlay()` to open a component directly with its props, a reusable definition, an inline render callback, or an inline object with updateable data.
+Place `OverlayProvider` under the application contexts its windows need. Call `useOverlay()` for the scoped commands and open a named or inline React view.
 
 ```tsx
 // ConfirmDialog is an application component composed from your UI kit.
-const confirmation = overlay.open<boolean>(({ resolve, close }) => (
+const confirmation = overlay.open<Record<string, never>, boolean>(({ resolve, close }) => (
 	<ConfirmDialog title='Delete item?'>
 		<button onClick={() => close('cancel')}>Cancel</button>
 		<button onClick={() => resolve(true)}>Delete</button>
@@ -17,18 +17,30 @@ const answer = await confirmation.result
 await confirmation.closed
 ```
 
-`result` settles when an outcome is chosen. `closed` settles after React commits removal. Use `defineOverlay<Props, Result>` for reusable definitions and put hooks in the components returned by the render callback. Use `session.update()` on component and definition handles to merge a shallow props patch into the open window while preserving its local state.
+`result` settles when an outcome is chosen. `closed` settles after React commits removal. Use `session.update()` to shallow-merge the props of an open window while preserving its local state.
 
-Open an application component with `overlay.open(ConfirmDialogView, { name: 'Draft' })`. Inside the component, call `useOverlayControls()` for `close` and `resolve`. The resolved value defaults to `unknown`. Use `overlay.open<Props, Result>(Component, props)` to declare the caller's expected result type. This type has no effect on the component's `useOverlayControls()`.
+`open(View, initialProps?, options?)` always renders the view as a React component. Named and inline views both receive `{ props, close, resolve }` and can use hooks. Omit the second argument to start with empty props. Pass `undefined` as the second argument to supply options without initial props.
 
 ```tsx
-const session = overlay.open(({ message }: { message: string }) => <DetailsDialog message={message} />, {
-	message: 'Loading…',
-})
-session.update({ message: 'Inventory loaded' })
+import type { OverlayViewProps } from '@ez-kit/overlay-react'
+
+type ConfirmProps = { message: string }
+
+function ConfirmDialog({ props, close, resolve }: OverlayViewProps<ConfirmProps, true>) {
+	return (
+		<Confirmation
+			message={props.message}
+			onCancel={() => close('cancel')}
+			onConfirm={() => resolve(true)}
+		/>
+	)
+}
+
+const session = overlay.open(ConfirmDialog, { message: 'Save draft?' })
+session.update({ message: 'Save updated draft?' })
 ```
 
-For a shared result type, call `useOverlayControls(definition)` for that instance's `close` and typed `resolve`. The definition passed to the hook must match the one used to open the current session. Inline render callbacks receive their typed controls as an argument. Use `open({ render, ...options })` for an inline callback with open options.
+`OverlayViewProps<Props, Result>` gives a named view typed props and a typed resolver. The result type follows the view into `session.result`. Inline views can also use `open<Props, Result>(View, props)`. Children can read the current instance through `useOverlayControls()`.
 
 ## UI kit adapters
 

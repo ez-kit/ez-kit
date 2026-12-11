@@ -27,45 +27,32 @@ The package SHALL use createContextStore from @ez-kit/zu-store as its state and 
 
 ### Requirement: Typed reusable and inline opening
 
-The API SHALL support open(component, props, options?), open(definition, props, options?), open(renderCallback) and open({ render, ...options }). defineOverlay SHALL return an opaque definition linking props and result types. Render callbacks SHALL be pure JSX factories without hooks.
+The API SHALL expose `open(View, props?, options?)`. React SHALL render the view with `{ props, close, resolve }` under the current-instance context. The API SHALL require initial props for views with required fields and default to an empty props object when the argument is omitted. Every handle SHALL expose typed props updates.
 
-#### Scenario: Direct React component
+#### Scenario: Named React view
 
-- **WHEN** open receives a React component and its props
-- **THEN** React renders the component under the current-instance context and the handle exposes typed prop updates
-- **AND** useOverlayControls supplies close and resolve without passing them through props, while the result value defaults to unknown. An explicit result type changes the caller’s handle type.
+- **WHEN** a caller opens a view declared with a typed props and result contract
+- **THEN** the view receives its props and typed resolver
+- **AND** the session result resolves to the same value type.
 
-#### Scenario: Reusable definition inference
+#### Scenario: Inline React view
 
-- **WHEN** a definition requires itemId and returns Item
-- **THEN** open requires valid itemId props and result narrows to Item after status is resolved
-- **AND** invalid props, update fields and resolve values fail type checking.
+- **WHEN** a caller opens an inline view with initial props and later patches them
+- **THEN** React rerenders the mounted view with the new props and preserves its local state.
 
-#### Scenario: Controls inferred inside the rendered window
+#### Scenario: View without application props
 
-- **WHEN** a component rendered from a definition calls useOverlayControls with that definition
-- **THEN** its close and resolve commands target the current instance, and resolve accepts the definition's result type
-- **AND** passing a different definition fails before the hook returns a resolver.
-
-#### Scenario: Inline callback
-
-- **WHEN** open<boolean> receives an inline callback
-- **THEN** the callback can resolve a boolean or close without a result
-- **AND** its returned session has no update method because it has no explicit updateable data.
-
-#### Scenario: Inline React component
-
-- **WHEN** open receives an inline React component and its initial props
-- **THEN** the component receives current props and the returned handle exposes typed update.
+- **WHEN** a caller omits initial props
+- **THEN** the view receives an empty props object and its session still exposes update.
 
 #### Scenario: Repeated opening
 
-- **WHEN** the same definition is opened twice
+- **WHEN** the same view is opened twice
 - **THEN** two independent instances, IDs and result promises are created.
 
 ### Requirement: Data updates preserve the instance
 
-update SHALL shallow-merge an object patch or the patch returned by an updater over the current data. It SHALL preserve the definition, renderer, ID, React key and promises. It SHALL NOT change lifecycle fields or implicitly reset a form.
+update SHALL shallow-merge an object patch or the patch returned by an updater over the current data. It SHALL preserve the view, ID, React key and promises. It SHALL NOT change lifecycle fields or implicitly reset a form.
 
 #### Scenario: Sequential updates
 
@@ -138,7 +125,7 @@ shadcn and HeroUI SHALL expose lifecycle prop hooks for modal and sheet/drawer c
 
 #### Scenario: Shared window body
 
-- **WHEN** the same overlay definition is rendered with either supported kit
+- **WHEN** the same overlay view is rendered with either supported kit
 - **THEN** its data and result contract are unchanged
 - **AND** the adapter supplies controlled visibility and native exit tracking through props.
 
@@ -216,7 +203,7 @@ Windows SHALL use the host's React ancestry. The headless package SHALL support 
 
 ### Requirement: Explicit scope exclusions
 
-The first version SHALL NOT manage popovers, tooltips or menus, expose parentId, infer parent-child ownership, replace by definition, or require manager adoption for existing local dialogs.
+The first version SHALL NOT manage popovers, tooltips or menus, expose parentId, infer parent-child ownership, replace by view identity, or require manager adoption for existing local dialogs.
 
 #### Scenario: Independent windows opened from windows
 

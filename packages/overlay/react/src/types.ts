@@ -41,31 +41,18 @@ export type OverlayHandle<Data, Result> = OverlaySession<Result> & {
 	update(patch: Patch<Data>): void
 }
 
-export type InlineRenderOptions<Result> = OpenOptions & {
-	data?: never
-	render: (controls: OverlayControls<Result>) => ReactNode
+export type OverlayViewProps<Props extends object = Record<string, never>, Result = void> = {
+	props: Readonly<Props>
+	close: OverlayControls<Result>['close']
+	resolve: OverlayControls<Result>['resolve']
 }
 
 export type OverlayApi = {
-	open<Props extends object, Result = unknown>(
-		component: ComponentType<Props> | OverlayDefinition<Props, Result>,
-		props: NoInfer<Props>,
-		options?: OpenOptions,
+	open<Props extends object = Record<string, never>, Result = void>(
+		View: ComponentType<OverlayViewProps<Props, Result>>,
+		...args: Record<string, never> extends Props
+			? [props?: NoInfer<Props>, options?: OpenOptions]
+			: [props: NoInfer<Props>, options?: OpenOptions]
 	): OverlayHandle<Props, Result>
-	open<Result = void>(
-		input: ((controls: OverlayControls<Result>) => ReactNode) | InlineRenderOptions<Result>,
-	): OverlaySession<Result>
 	closeAll(reason?: CloseReason): void
-}
-
-export const definitionBrand = Symbol('OverlayDefinition')
-
-export type OverlayDefinition<in out Props extends object, in out Result> = {
-	readonly [definitionBrand]: (props: Readonly<Props>, controls: OverlayControls<Result>) => ReactNode
-}
-
-export function defineOverlay<Props extends object, Result = void>(
-	render: (props: Readonly<Props>, controls: OverlayControls<Result>) => ReactNode,
-): OverlayDefinition<Props, Result> {
-	return Object.freeze({ [definitionBrand]: render })
 }

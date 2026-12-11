@@ -1,17 +1,15 @@
 export { OverlayProvider, useOverlay, useOverlayControls } from './provider'
-export { defineOverlay } from './types'
 export type {
 	CloseReason,
-	InlineRenderOptions,
 	OpenOptions,
 	OverlayAdapterControls,
 	OverlayApi,
 	OverlayControls,
-	OverlayDefinition,
 	OverlayHandle,
 	OverlayProviderProps,
 	OverlayResult,
 	OverlaySession,
+	OverlayViewProps,
 	Patch,
 	ReturnFocus,
 } from './types'

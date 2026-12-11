@@ -1,31 +1,24 @@
 import { createContextStore } from '@ez-kit/zu-store'
-import { createElement } from 'react'
 import { createStore } from 'zustand/vanilla'
-
-import { definitionBrand } from './types'
 
 import type {
 	CloseReason,
-	InlineRenderOptions,
 	OpenOptions,
 	OverlayApi,
-	OverlayControls,
-	OverlayDefinition,
 	OverlayHandle,
 	OverlayResult,
-	OverlaySession,
+	OverlayViewProps,
 	Patch,
 	ReturnFocus,
 } from './types'
-import type { ComponentType, ReactNode } from 'react'
+import type { ComponentType } from 'react'
 
 type Outcome = OverlayResult<unknown>
 
 type OverlayRecord = {
-	definition: object | undefined
 	isOpen: boolean
-	data: object
-	render: (data: object, isOpen: boolean) => ReactNode
+	props: object
+	View: ComponentType<OverlayViewProps<object, unknown>>
 	close: (reason?: CloseReason) => void
 	resolve: (value: unknown) => void
 	onExited: () => void
@@ -207,48 +200,7 @@ function createOverlayStore() {
 		}
 	}
 
-	function open<Data extends object, Result = unknown>(
-		component: ComponentType<Data> | OverlayDefinition<Data, Result>,
-		props: NoInfer<Data>,
-		options?: OpenOptions,
-	): OverlayHandle<Data, Result>
-	function open<Result = void>(
-		input: ((controls: OverlayControls<Result>) => ReactNode) | InlineRenderOptions<Result>,
-	): OverlaySession<Result>
-	function open<Data extends object, Result>(
-		input:
-			| OverlayDefinition<Data, Result>
-			| InlineRenderOptions<Result>
-			| ComponentType<Data>
-			| ((controls: OverlayControls<Result>) => ReactNode),
-		props?: Data,
-		options?: OpenOptions,
-	): OverlaySession<unknown> | OverlayHandle<Data, unknown> {
-		if (isDisposed()) throw new Error('[@ez-kit/overlay-react] Cannot open after OverlayProvider has unmounted.')
-		if (typeof document === 'undefined') throw new Error('[@ez-kit/overlay-react] Cannot open during server rendering.')
-
-		if (definitionBrand in input) {
-			if (props === undefined) throw new TypeError('[@ez-kit/overlay-react] Opening a definition requires props.')
-			return createInstance(props, input[definitionBrand], options, true, input)
-		}
-		if (props !== undefined) {
-			const component = input as ComponentType<Data>
-			return createInstance(props, (current) => createElement(component, current), options, true)
-		}
-		if (typeof input === 'function') {
-			const render = input as (controls: OverlayControls<Result>) => ReactNode
-			return createInstance<object, Result>({}, (_, controls) => render(controls), undefined, false)
-		}
-		if ('data' in input) {
-			throw new TypeError(
-				'[@ez-kit/overlay-react] Use open(component, props) to open an overlay with updateable props.',
-			)
-		}
-		const { render, ...inlineOptions } = input
-		return createInstance<object, Result>({}, (_, controls) => render(controls), inlineOptions, false)
-	}
-
-	function instanceCommands<Data extends object>(id: string) {
+	function instanceCommands<Props extends object>(id: string) {
 		function close(reason: CloseReason = 'programmatic') {
 			complete(id, { status: 'dismissed', reason })
 		}
@@ -258,27 +210,28 @@ function createOverlayStore() {
 		function onExited() {
 			if (!isDisposed() && getRecord(id)?.isOpen === false) remove(id)
 		}
-		function update(patch: Patch<Data>) {
+		function update(patch: Patch<Props>) {
 			if (isDisposed()) return
 			const record = getRecord(id)
 			if (!record?.isOpen) return
-			const changes = typeof patch === 'function' ? patch(record.data as Data) : patch
+			const changes = typeof patch === 'function' ? patch(record.props as Props) : patch
 			// A functional updater can itself issue commands.
 			const current = getRecord(id)
 			if (isDisposed() || !current?.isOpen) return
-			writeRecord(id, { ...current, data: { ...current.data, ...changes } })
+			writeRecord(id, { ...current, props: { ...current.props, ...changes } })
 		}
 
 		return { close, resolve, onExited, update }
 	}
 
-	function createInstance<Data extends object, Result>(
-		data: Data,
-		render: (data: Readonly<Data>, controls: OverlayControls<Result>) => ReactNode,
-		options: OpenOptions | undefined,
-		updateable: boolean,
-		definition?: object,
-	): OverlaySession<Result> | OverlayHandle<Data, Result> {
+	function open<Props extends object, Result>(
+		View: ComponentType<OverlayViewProps<Props, Result>>,
+		props?: Props,
+		options?: OpenOptions,
+	): OverlayHandle<Props, Result> {
+		if (isDisposed()) throw new Error('[@ez-kit/overlay-react] Cannot open after OverlayProvider has unmounted.')
+		if (typeof document === 'undefined') throw new Error('[@ez-kit/overlay-react] Cannot open during server rendering.')
+
 		const { exitTimeoutMs, returnFocus } = options ?? {}
 		if (exitTimeoutMs !== undefined && (!Number.isFinite(exitTimeoutMs) || exitTimeoutMs < 0)) {
 			throw new RangeError('[@ez-kit/overlay-react] exitTimeoutMs must be a finite nonnegative number.')
@@ -288,7 +241,7 @@ function createOverlayStore() {
 		const { promise: result, settle: settleResult } = deferred<OverlayResult<Result>>()
 		const { promise: closed, settle: settleClosed } = deferred<undefined>()
 
-		const { close, resolve, onExited, update } = instanceCommands<Data>(id)
+		const { close, resolve, onExited, update } = instanceCommands<Props>(id)
 
 		resources.set(id, {
 			settleResult: (outcome) => {
@@ -306,18 +259,16 @@ function createOverlayStore() {
 		})
 		const { ids, entries } = store.getState()
 		const record: OverlayRecord = {
-			definition,
 			isOpen: true,
-			data,
-			render: (current, isOpen) => render(current as Data, { close, resolve, onExited, isOpen }),
+			props: props ?? {},
+			View: View as unknown as OverlayRecord['View'],
 			close,
 			resolve,
 			onExited,
 		}
 		store.setState({ ids: [...ids, id], entries: new Map(entries).set(id, record) })
 
-		const session = { id, close, result, closed }
-		return updateable ? { ...session, update } : session
+		return { id, close, result, closed, update }
 	}
 
 	function dispose() {

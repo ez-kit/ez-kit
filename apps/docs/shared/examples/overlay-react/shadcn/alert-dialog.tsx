@@ -12,7 +12,7 @@ function Example() {
 
 	async function open() {
 		setMessage('')
-		const session = overlay.open<boolean>(({ close, resolve }) => (
+		const session = overlay.open<Record<string, never>, boolean>(({ close, resolve }) => (
 			<AlertDialog>
 				<AlertDialog.Header>
 					<AlertDialog.Title className='text-lg font-semibold'>Delete draft?</AlertDialog.Title>

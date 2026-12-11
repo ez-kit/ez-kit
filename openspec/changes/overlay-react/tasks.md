@@ -14,7 +14,7 @@ Status: implemented on the feature branch. The remaining items track release and
 
 - [x] Scaffold @ez-kit/overlay-react with pnpm pkg:new and existing package conventions.
 - [x] Implement createContextStore-based instance ownership, stable commands and per-record selectors.
-- [x] Implement defineOverlay and all three open overloads with props/result inference.
+- [x] Implement React view opening with props and result inference.
 - [x] Implement update, close, closeAll, exactly-once result, committed-removal closed and resource disposal.
 - [x] Handle early opens/closes, render errors, Strict Mode replay, genuine provider disposal and SSR.
 - [x] Expose the narrow current-instance lifecycle hook for kit adapters, without raw state mutation.

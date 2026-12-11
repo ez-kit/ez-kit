@@ -12,7 +12,7 @@ function Example() {
 
 	async function open() {
 		setMessage('')
-		const session = overlay.open<boolean>(({ close, resolve }) => (
+		const session = overlay.open<Record<string, never>, boolean>(({ close, resolve }) => (
 			<Dialog>
 				<Dialog.Header>
 					<Dialog.Title className='text-lg font-semibold'>Save draft?</Dialog.Title>
