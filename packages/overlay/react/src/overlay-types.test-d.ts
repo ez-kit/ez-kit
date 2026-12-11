@@ -38,17 +38,9 @@ export function checkOverlayTypes(overlay: OverlayApi) {
 	expectTypeOf(callback.result).toEqualTypeOf<Promise<OverlayResult<boolean>>>()
 	expectTypeOf(callback).not.toHaveProperty('update')
 
-	const inline = overlay.open({
-		data: { count: 1 },
-		render: ({ data }) => {
-			expectTypeOf(data).toEqualTypeOf<Readonly<{ count: number }>>()
-			return null
-		},
-	})
-	inline.update({ count: 2 })
-	expectTypeOf(inline.result).toEqualTypeOf<Promise<OverlayResult<void>>>()
-	// @ts-expect-error Updater fields are inferred from inline data.
-	inline.update({ count: 'two' })
+	const removedInlineData = { data: { count: 1 }, render: () => null }
+	// @ts-expect-error Opening with updateable data requires a component and props.
+	overlay.open(removedInlineData)
 }
 
 const confirmation = defineOverlay<{ name: string }, true>(() => null)
@@ -74,6 +66,24 @@ export function checkComponentOpening(overlay: OverlayApi) {
 	overlay.open(ConfirmDialogView, {})
 	// @ts-expect-error Props must match the component.
 	overlay.open(ConfirmDialogView, { name: 123 })
+
+	const typed = overlay.open<{ name: string }, true>(ConfirmDialogView, { name: 'Draft' })
+	expectTypeOf(typed.result).toEqualTypeOf<Promise<OverlayResult<true>>>()
+	typed.update({ name: 'Edited again' })
+	// @ts-expect-error The explicit result type does not relax prop checking.
+	overlay.open<{ name: string }, true>(ConfirmDialogView, { name: 123 })
+
+	const component = overlay.open(
+		({ count }: { count: number }) => {
+			expectTypeOf(count).toEqualTypeOf<number>()
+			return null
+		},
+		{ count: 1 },
+	)
+	component.update({ count: 2 })
+	expectTypeOf(component.result).toEqualTypeOf<Promise<OverlayResult<unknown>>>()
+	// @ts-expect-error Updater fields come from the component's props.
+	component.update({ count: 'two' })
 
 	const inline = overlay.open<boolean>({
 		render: ({ resolve }) => {

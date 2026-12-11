@@ -2,7 +2,6 @@ export { OverlayProvider, useOverlay, useOverlayControls } from './provider'
 export { defineOverlay } from './types'
 export type {
 	CloseReason,
-	InlineOptions,
 	InlineRenderOptions,
 	OpenOptions,
 	OverlayAdapterControls,

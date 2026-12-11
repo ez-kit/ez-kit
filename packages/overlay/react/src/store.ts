@@ -6,7 +6,6 @@ import { definitionBrand } from './types'
 
 import type {
 	CloseReason,
-	InlineOptions,
 	InlineRenderOptions,
 	OpenOptions,
 	OverlayApi,
@@ -208,24 +207,17 @@ function createOverlayStore() {
 		}
 	}
 
-	function open<Data extends object, Result>(
-		definition: OverlayDefinition<Data, Result>,
+	function open<Data extends object, Result = unknown>(
+		component: ComponentType<Data> | OverlayDefinition<Data, Result>,
 		props: NoInfer<Data>,
 		options?: OpenOptions,
 	): OverlayHandle<Data, Result>
-	function open<Data extends object>(
-		component: ComponentType<Data>,
-		props: NoInfer<Data>,
-		options?: OpenOptions,
-	): OverlayHandle<Data, unknown>
-	function open<Data extends object, Result = void>(options: InlineOptions<Data, Result>): OverlayHandle<Data, Result>
 	function open<Result = void>(
 		input: ((controls: OverlayControls<Result>) => ReactNode) | InlineRenderOptions<Result>,
 	): OverlaySession<Result>
 	function open<Data extends object, Result>(
 		input:
 			| OverlayDefinition<Data, Result>
-			| InlineOptions<Data, Result>
 			| InlineRenderOptions<Result>
 			| ComponentType<Data>
 			| ((controls: OverlayControls<Result>) => ReactNode),
@@ -248,8 +240,9 @@ function createOverlayStore() {
 			return createInstance<object, Result>({}, (_, controls) => render(controls), undefined, false)
 		}
 		if ('data' in input) {
-			const { data, render, ...inlineOptions } = input
-			return createInstance(data, (current, controls) => render({ ...controls, data: current }), inlineOptions, true)
+			throw new TypeError(
+				'[@ez-kit/overlay-react] Use open(component, props) to open an overlay with updateable props.',
+			)
 		}
 		const { render, ...inlineOptions } = input
 		return createInstance<object, Result>({}, (_, controls) => render(controls), inlineOptions, false)

@@ -3,7 +3,7 @@
 import { OverlayProvider, useOverlay, useOverlayControls } from '@ez-kit/overlay-react'
 import { createContext, useContext, useRef, useState } from 'react'
 
-import type { OverlayHandle, OverlaySession } from '@ez-kit/overlay-react'
+import type { OverlaySession } from '@ez-kit/overlay-react'
 import type { ComponentType, ReactNode } from 'react'
 
 type ShellProps = { title: ReactNode; description?: ReactNode; children: ReactNode }
@@ -196,11 +196,10 @@ function Actions({
 			<button
 				type='button'
 				onClick={() => {
-					const details: OverlayHandle<{ message: string }, void> = overlay.open({
-						data: { message: 'Loading…' },
-						render: ({ data }) => (
+					const details = overlay.open(
+						({ message }: { message: string }) => (
 							<Modal title='Details'>
-								<p>{data.message}</p>
+								<p>{message}</p>
 								<button
 									type='button'
 									onClick={() => {
@@ -211,7 +210,8 @@ function Actions({
 								</button>
 							</Modal>
 						),
-					})
+						{ message: 'Loading…' },
+					)
 					track(details)
 				}}
 			>

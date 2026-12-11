@@ -26,7 +26,7 @@ Status: implemented on the feature branch. The remaining items track release and
 - [x] Track all presence parts; support reduced motion, cancelled animations and bounded fallback.
 - [x] Integrate Radix autofocus interception and HeroUI native restoration/fallback without competing focus calls.
 - [x] Coordinate focus for independent stacked windows, closeAll and provider teardown.
-- [x] Add one shared edit-window example for both kits, reusable and inline confirmation, and inline data/update.
+- [x] Add one shared edit-window example for both kits, reusable and inline confirmation, and inline component prop updates.
 
 ## 4. Component and type verification
 

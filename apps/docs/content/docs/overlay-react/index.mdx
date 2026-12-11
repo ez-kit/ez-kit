@@ -17,16 +17,49 @@ The root import works without any UI kit. Each adapter is an optional subpath of
 
 ## Open a React component
 
-An overlay can also render a React component with its props. The component reads its current session from `useOverlayControls()`.
+Call `open(Component, props)` to render a reusable component. Inside it, `useOverlayControls()` gives you `close` and `resolve` for the current session.
 
 ```tsx
 const session = overlay.open(EditDialog, { name: 'Draft' })
-const answer = await session.result
+session.update({ name: 'Updated draft' })
 ```
 
-TypeScript checks the component's props. Its resolved value starts as `unknown`, so check the value after checking the result status. To share a checked result type, use `defineOverlay<Props, Result>` with `useOverlayControls(definition)`.
+The resolved value defaults to `unknown`. If the caller knows the expected result, it can declare it explicitly.
 
-## Inline confirmation and data
+```tsx
+type ConfirmProps = { name: string }
+
+const session = overlay.open<ConfirmProps, true>(ConfirmDialog, { name: 'Draft' })
+session.update({ name: 'Updated draft' })
+const answer = await session.result
+if (answer.status === 'resolved') {
+	// answer.value has type true.
+}
+```
+
+The explicit type applies to the caller's result. Inside `ConfirmDialog`, the plain `useOverlayControls()` still accepts any value in `resolve`. To type both sides from the same declaration, use `defineOverlay<Props, Result>` with `useOverlayControls(definition)`.
+
+## Update props in an inline component
+
+Pass an inline React component and its initial props to keep the JSX at the call site. Here the same window displays fresh details when the request finishes.
+
+```tsx
+const details = overlay.open(
+	({ message }: { message: string }) => (
+		<Dialog content={{ 'aria-describedby': undefined }}>
+			<Dialog.Title>Details</Dialog.Title>
+			<p role='status'>{message}</p>
+		</Dialog>
+	),
+	{ message: 'Loading…' },
+)
+
+details.update({ message: 'Inventory loaded' })
+```
+
+`session.update()` accepts a shallow props patch or a function that receives the current props. It preserves local component state and ignores updates once the session starts closing. Each call to `open` creates a separate session.
+
+## Inline confirmation
 
 Inline sessions receive typed controls in the render callback. This example uses `Dialog` from the shadcn adapter. Use `open({ render, exitTimeoutMs, returnFocus })` when you need options for an inline callback. Place the ready-to-use dialog directly in the callback.
 
@@ -42,15 +75,7 @@ const answer = await confirmation.result
 await confirmation.closed
 ```
 
-```tsx
-const details = overlay.open({
-	data: { message: 'Loading…' },
-	render: ({ data }) => <DetailsDialog message={data.message} />,
-})
-details.update({ message: 'Inventory loaded' })
-```
-
-Component, definition, and inline data handles accept shallow patches and functional updaters. Each call to `open` creates a new session. Updates preserve the mounted window's local state, and a closing session ignores further updates. `closeAll` closes the nearest provider's current instances, most recently opened first.
+`closeAll` closes the nearest provider's current instances, most recently opened first.
 
 ## Focus and exit
 

@@ -3,73 +3,35 @@ title: HeroUI
 description: Open a managed HeroUI Modal, AlertDialog, or Drawer.
 ---
 
+import { OverlayAdapterExample } from '@/components/overlay-adapter-example'
+
 Use HeroUI 3.2 and React 19 with the [standard HeroUI style setup](https://www.heroui.com/docs/react/getting-started). Import the overlay components from `@ez-kit/overlay-react/adapters/heroui`.
 
-| Component     | Available parts                                 | Configuration                     |
-| ------------- | ----------------------------------------------- | --------------------------------- |
-| `Modal`       | `Header`, `Heading`, `Body`, `Footer`, `Icon`   | `backdrop`, `container`, `dialog` |
-| `AlertDialog` | `Header`, `Heading`, `Body`, `Footer`, `Icon`   | `backdrop`, `container`, `dialog` |
-| `Drawer`      | `Header`, `Heading`, `Body`, `Footer`, `Handle` | `backdrop`, `content`, `dialog`   |
+Compose each overlay with the same parts as HeroUI. Set options directly on the part that uses them, such as `size` on `Modal.Container` or `placement` on `Drawer.Content`. The adapter controls the backdrop and attaches the refs for you. Open the overlay from an application button by calling `overlay.open`.
 
-The components attach the refs for you. Provide the heading, body, and actions as children. A side sheet uses `<Drawer content={{ placement: 'right' }}>`. The alert dialog keeps HeroUI's alert semantics and dismissal defaults.
+## Modal
 
-## Open a confirmation
+This example uses `Modal.CloseTrigger` for standard dismissal and `resolve(true)` to return a confirmation to the caller.
 
-```tsx
-'use client'
+<OverlayAdapterExample
+	kit='heroui'
+	example='modal'
+/>
 
-import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
-import { Modal } from '@ez-kit/overlay-react/adapters/heroui'
-import { Button } from '@heroui/react'
-import { useState } from 'react'
+## AlertDialog
 
-function Inventory() {
-	const overlay = useOverlay()
-	const [message, setMessage] = useState('')
+Use `AlertDialog` to ask for confirmation before an irreversible action. It keeps HeroUI's alert semantics and dismissal defaults.
 
-	async function ask() {
-		const session = overlay.open<boolean>(({ close, resolve }) => (
-			<Modal container={{ size: 'sm' }}>
-				<Modal.Header>
-					<Modal.Heading>Delete draft?</Modal.Heading>
-				</Modal.Header>
-				<Modal.Body>This action cannot be undone.</Modal.Body>
-				<Modal.Footer>
-					<Button
-						variant='secondary'
-						onPress={() => close('cancel')}
-					>
-						Cancel
-					</Button>
-					<Button
-						variant='danger'
-						onPress={() => resolve(true)}
-					>
-						Delete
-					</Button>
-				</Modal.Footer>
-			</Modal>
-		))
+<OverlayAdapterExample
+	kit='heroui'
+	example='alert-dialog'
+/>
 
-		const answer = await session.result
-		if (answer.status === 'resolved' && answer.value) setMessage('Deletion confirmed')
-	}
+## Drawer
 
-	return (
-		<>
-			<Button onPress={ask}>Delete draft</Button>
-			<output>{message}</output>
-		</>
-	)
-}
+Set the side on `Drawer.Content`. This example opens a drawer from the right with its native handle and close button.
 
-export default function App() {
-	return (
-		<OverlayProvider>
-			<Inventory />
-		</OverlayProvider>
-	)
-}
-```
-
-[Try the HeroUI demo](/examples/heroui/overlay).
+<OverlayAdapterExample
+	kit='heroui'
+	example='drawer'
+/>

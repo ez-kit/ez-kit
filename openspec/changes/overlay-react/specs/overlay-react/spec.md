@@ -27,13 +27,13 @@ The package SHALL use createContextStore from @ez-kit/zu-store as its state and 
 
 ### Requirement: Typed reusable and inline opening
 
-The API SHALL support open(component, props, options?), open(definition, props, options?), open(renderCallback), open({ render, ...options }) and open({ data, render, ...options }). defineOverlay SHALL return an opaque definition linking props and result types. Render callbacks SHALL be pure JSX factories without hooks.
+The API SHALL support open(component, props, options?), open(definition, props, options?), open(renderCallback) and open({ render, ...options }). defineOverlay SHALL return an opaque definition linking props and result types. Render callbacks SHALL be pure JSX factories without hooks.
 
 #### Scenario: Direct React component
 
 - **WHEN** open receives a React component and its props
 - **THEN** React renders the component under the current-instance context and the handle exposes typed prop updates
-- **AND** useOverlayControls supplies close and resolve without passing them through props, while the result value starts as unknown.
+- **AND** useOverlayControls supplies close and resolve without passing them through props, while the result value defaults to unknown. An explicit result type changes the caller’s handle type.
 
 #### Scenario: Reusable definition inference
 
@@ -53,10 +53,10 @@ The API SHALL support open(component, props, options?), open(definition, props, 
 - **THEN** the callback can resolve a boolean or close without a result
 - **AND** its returned session has no update method because it has no explicit updateable data.
 
-#### Scenario: Inline data
+#### Scenario: Inline React component
 
-- **WHEN** open receives data and render
-- **THEN** render receives the current typed data and the returned handle exposes typed update.
+- **WHEN** open receives an inline React component and its initial props
+- **THEN** the component receives current props and the returned handle exposes typed update.
 
 #### Scenario: Repeated opening
 

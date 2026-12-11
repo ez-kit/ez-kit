@@ -92,12 +92,7 @@ describe('overlay lifecycle', () => {
 		)
 		const api = required(calls[0])
 		const nested: { value: number; old?: boolean } = { value: 1, old: true }
-		const first = command(() =>
-			api.open({
-				data: { label: 'a', nested },
-				render: ({ data }) => <Form {...data} />,
-			}),
-		)
+		const first = command(() => api.open(Form, { label: 'a', nested }))
 		command(() => api.open(otherRender))
 		fireEvent.click(screen.getByRole('button', { name: 'a 1 true 0' }))
 		act(() => {
@@ -165,11 +160,11 @@ describe('overlay lifecycle', () => {
 		expect(renderEarly).not.toHaveBeenCalled()
 
 		const session = command(() =>
-			result.current.open({
-				data: { label: 'Existing label' },
-				render: ({ data }) => <div>{data.label}</div>,
-				exitTimeoutMs: 2000,
-			}),
+			result.current.open(
+				({ label }: { label: string }) => <div>{label}</div>,
+				{ label: 'Existing label' },
+				{ exitTimeoutMs: 2000 },
+			),
 		)
 		const update = vi.fn(() => ({ label: 'Unexpected label' }))
 		act(() => {
@@ -359,6 +354,15 @@ describe('overlay lifecycle', () => {
 		await first.closed
 	})
 
+	it('rejects inline data objects before creating a session', () => {
+		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
+		const renderDetails = vi.fn(() => <div>Details</div>)
+		const input = { data: { message: 'Loading…' }, render: renderDetails }
+		// @ts-expect-error JavaScript consumers can still submit a removed call shape.
+		expect(() => result.current.open(input)).toThrow('Use open(component, props)')
+		expect(renderDetails).not.toHaveBeenCalled()
+	})
+
 	it('opens a React component with its props and resolves from context', async () => {
 		function ConfirmDialogView({ name }: { name: string }) {
 			const { close, resolve } = useOverlayControls()
@@ -391,7 +395,7 @@ describe('overlay lifecycle', () => {
 		}
 
 		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
-		const draft = command(() => result.current.open(ConfirmDialogView, { name: 'Draft' }))
+		const draft = command(() => result.current.open<{ name: string }, string>(ConfirmDialogView, { name: 'Draft' }))
 		const MemoDialogView = memo(ConfirmDialogView)
 		const other = command(() => result.current.open(MemoDialogView, { name: 'Other' }))
 		fireEvent.click(screen.getByRole('button', { name: 'Draft: 0' }))

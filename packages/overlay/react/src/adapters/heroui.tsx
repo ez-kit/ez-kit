@@ -1,4 +1,5 @@
 import { AlertDialog as HeroAlertDialog, Drawer as HeroDrawer, Modal as HeroModal } from '@heroui/react'
+import { createContext, use } from 'react'
 
 import { useOverlayOpenChange, useOverlayPresence, useOverlayRef } from '../adapter'
 
@@ -46,121 +47,150 @@ export function useOverlayDrawerProps(options?: { backdrop?: DrawerBackdropOptio
 	const lifecycle = useOverlayPresence(2000)
 	const backdrop = useHeroUIBackdrop(lifecycle, options?.backdrop)
 	const ref = useOverlayRef(lifecycle.contentRef, options?.content?.ref)
-	const onExit: NonNullable<DrawerBackdropOptions['onExit']> = (node) => {
-		const panel = holdDrawerPanel(node)
-		const user = options?.backdrop?.onExit?.(node)
-		if (panel || user) return Promise.all([panel, user]).then(() => undefined)
-	}
+
 	return {
-		backdropProps: { ...backdrop, onExit },
+		backdropProps: { ...backdrop, onExit: composeDrawerExit(options?.backdrop?.onExit) },
 		contentProps: { ref },
 		dialogProps: { 'data-ez-overlay-drawer-dialog': '' },
 	}
 }
 
 type DataAttributes = { [name: `data-${string}`]: string | number | boolean }
-type ManagedBackdrop<T> = Omit<T, 'children' | 'defaultOpen' | 'isOpen' | 'isExiting'> & DataAttributes
-type ManagedPart<T> = Omit<T, 'children'> & DataAttributes
-type ModalProps = {
-	children?: ReactNode
-	backdrop?: ManagedBackdrop<ComponentProps<typeof HeroModal.Backdrop>>
-	container?: ManagedPart<ComponentProps<typeof HeroModal.Container>> & SurfaceOptions
-	dialog?: ManagedPart<ComponentProps<typeof HeroModal.Dialog>>
+type ManagedBackdrop<T> = Omit<T, 'defaultOpen' | 'isOpen' | 'isExiting'> & DataAttributes
+type ManagedSurface<T> = T & SurfaceOptions & DataAttributes
+
+const LifecycleContext = /* @__PURE__ */ createContext<ReturnType<typeof useOverlayPresence> | null>(null)
+
+function ManagedRoot({ children }: { children?: ReactNode }) {
+	const lifecycle = useOverlayPresence(2000)
+	return <LifecycleContext value={lifecycle}>{children}</LifecycleContext>
 }
 
-function ManagedModal({ children, ...options }: ModalProps) {
-	const { backdropProps, containerProps } = useOverlayModalProps(options)
+function useManagedLifecycle() {
+	const lifecycle = use(LifecycleContext)
+	if (!lifecycle) throw new Error('HeroUI overlay parts must be rendered inside their managed overlay root.')
+	return lifecycle
+}
+
+function composeDrawerExit(onExit?: DrawerBackdropOptions['onExit']): NonNullable<DrawerBackdropOptions['onExit']> {
+	return (node) => {
+		const panel = holdDrawerPanel(node)
+		const user = onExit?.(node)
+		if (panel || user) return Promise.all([panel, user]).then(() => undefined)
+	}
+}
+
+function ModalBackdrop(props: ManagedBackdrop<ComponentProps<typeof HeroModal.Backdrop>>) {
+	const lifecycleProps = useHeroUIBackdrop(useManagedLifecycle(), props)
 	return (
 		<HeroModal.Backdrop
-			{...options.backdrop}
-			{...backdropProps}
-		>
-			<HeroModal.Container
-				{...options.container}
-				{...containerProps}
-			>
-				<HeroModal.Dialog {...options.dialog}>{children}</HeroModal.Dialog>
-			</HeroModal.Container>
-		</HeroModal.Backdrop>
+			{...props}
+			{...lifecycleProps}
+		/>
 	)
 }
 
-export const Modal = /* @__PURE__ */ Object.assign(ManagedModal, {
-	Header: HeroModal.Header,
-	Heading: HeroModal.Heading,
-	Body: HeroModal.Body,
-	Footer: HeroModal.Footer,
-	CloseTrigger: HeroModal.CloseTrigger,
-	Icon: HeroModal.Icon,
-})
-
-type AlertDialogProps = {
-	children?: ReactNode
-	backdrop?: ManagedBackdrop<ComponentProps<typeof HeroAlertDialog.Backdrop>>
-	container?: ManagedPart<ComponentProps<typeof HeroAlertDialog.Container>> & SurfaceOptions
-	dialog?: ManagedPart<ComponentProps<typeof HeroAlertDialog.Dialog>>
+function ModalContainer(props: ManagedSurface<ComponentProps<typeof HeroModal.Container>>) {
+	const ref = useOverlayRef(useManagedLifecycle().contentRef, props.ref)
+	return (
+		<HeroModal.Container
+			{...props}
+			{...{ ref }}
+		/>
+	)
 }
 
-function ManagedAlertDialog({ children, ...options }: AlertDialogProps) {
-	const { backdropProps, containerProps } = useOverlayModalProps(options)
+export const Modal = /* @__PURE__ */ Object.assign(
+	({ children }: { children?: ReactNode }) => <ManagedRoot>{children}</ManagedRoot>,
+	{
+		Backdrop: ModalBackdrop,
+		Container: ModalContainer,
+		Dialog: HeroModal.Dialog,
+		Header: HeroModal.Header,
+		Heading: HeroModal.Heading,
+		Body: HeroModal.Body,
+		Footer: HeroModal.Footer,
+		CloseTrigger: HeroModal.CloseTrigger,
+		Icon: HeroModal.Icon,
+	},
+)
+
+function AlertDialogBackdrop(props: ManagedBackdrop<ComponentProps<typeof HeroAlertDialog.Backdrop>>) {
+	const lifecycleProps = useHeroUIBackdrop(useManagedLifecycle(), props)
 	return (
 		<HeroAlertDialog.Backdrop
-			{...options.backdrop}
-			{...backdropProps}
-		>
-			<HeroAlertDialog.Container
-				{...options.container}
-				{...containerProps}
-			>
-				<HeroAlertDialog.Dialog {...options.dialog}>{children}</HeroAlertDialog.Dialog>
-			</HeroAlertDialog.Container>
-		</HeroAlertDialog.Backdrop>
+			{...props}
+			{...lifecycleProps}
+		/>
 	)
 }
 
-export const AlertDialog = /* @__PURE__ */ Object.assign(ManagedAlertDialog, {
-	Header: HeroAlertDialog.Header,
-	Heading: HeroAlertDialog.Heading,
-	Body: HeroAlertDialog.Body,
-	Footer: HeroAlertDialog.Footer,
-	CloseTrigger: HeroAlertDialog.CloseTrigger,
-	Icon: HeroAlertDialog.Icon,
-})
-
-type DrawerProps = {
-	children?: ReactNode
-	backdrop?: ManagedBackdrop<ComponentProps<typeof HeroDrawer.Backdrop>>
-	content?: ManagedPart<ComponentProps<typeof HeroDrawer.Content>> & SurfaceOptions
-	dialog?: ManagedPart<ComponentProps<typeof HeroDrawer.Dialog>>
+function AlertDialogContainer(props: ManagedSurface<ComponentProps<typeof HeroAlertDialog.Container>>) {
+	const ref = useOverlayRef(useManagedLifecycle().contentRef, props.ref)
+	return (
+		<HeroAlertDialog.Container
+			{...props}
+			{...{ ref }}
+		/>
+	)
 }
 
-function ManagedDrawer({ children, ...options }: DrawerProps) {
-	const { backdropProps, contentProps, dialogProps } = useOverlayDrawerProps(options)
+export const AlertDialog = /* @__PURE__ */ Object.assign(
+	({ children }: { children?: ReactNode }) => <ManagedRoot>{children}</ManagedRoot>,
+	{
+		Backdrop: AlertDialogBackdrop,
+		Container: AlertDialogContainer,
+		Dialog: HeroAlertDialog.Dialog,
+		Header: HeroAlertDialog.Header,
+		Heading: HeroAlertDialog.Heading,
+		Body: HeroAlertDialog.Body,
+		Footer: HeroAlertDialog.Footer,
+		CloseTrigger: HeroAlertDialog.CloseTrigger,
+		Icon: HeroAlertDialog.Icon,
+	},
+)
+
+function DrawerBackdrop({ onExit, ...props }: ManagedBackdrop<ComponentProps<typeof HeroDrawer.Backdrop>>) {
+	const lifecycleProps = useHeroUIBackdrop(useManagedLifecycle(), props)
 	return (
 		<HeroDrawer.Backdrop
-			{...options.backdrop}
-			{...backdropProps}
-		>
-			<HeroDrawer.Content
-				{...options.content}
-				{...contentProps}
-			>
-				<HeroDrawer.Dialog
-					{...options.dialog}
-					{...dialogProps}
-				>
-					{children}
-				</HeroDrawer.Dialog>
-			</HeroDrawer.Content>
-		</HeroDrawer.Backdrop>
+			{...props}
+			{...lifecycleProps}
+			onExit={composeDrawerExit(onExit)}
+		/>
 	)
 }
 
-export const Drawer = /* @__PURE__ */ Object.assign(ManagedDrawer, {
-	Header: HeroDrawer.Header,
-	Heading: HeroDrawer.Heading,
-	Body: HeroDrawer.Body,
-	Footer: HeroDrawer.Footer,
-	CloseTrigger: HeroDrawer.CloseTrigger,
-	Handle: HeroDrawer.Handle,
-})
+function DrawerContent(props: ManagedSurface<ComponentProps<typeof HeroDrawer.Content>>) {
+	const ref = useOverlayRef(useManagedLifecycle().contentRef, props.ref)
+	return (
+		<HeroDrawer.Content
+			{...props}
+			{...{ ref }}
+		/>
+	)
+}
+
+function DrawerDialog(props: ComponentProps<typeof HeroDrawer.Dialog>) {
+	return (
+		<HeroDrawer.Dialog
+			{...props}
+			data-ez-overlay-drawer-dialog=''
+		/>
+	)
+}
+
+export const Drawer = /* @__PURE__ */ Object.assign(
+	({ children }: { children?: ReactNode }) => <ManagedRoot>{children}</ManagedRoot>,
+	{
+		Backdrop: DrawerBackdrop,
+		Content: DrawerContent,
+		Dialog: DrawerDialog,
+		Header: HeroDrawer.Header,
+		Heading: HeroDrawer.Heading,
+		Body: HeroDrawer.Body,
+		Footer: HeroDrawer.Footer,
+		CloseTrigger: HeroDrawer.CloseTrigger,
+		Handle: HeroDrawer.Handle,
+	},
+)

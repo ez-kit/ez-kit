@@ -101,23 +101,12 @@ declare function defineOverlay<Props extends object, Result = void>(
 	render: (props: Readonly<Props>, controls: OverlayControls<Result>) => ReactNode,
 ): OverlayDefinition<Props, Result>
 
-type InlineOptions<Data extends object, Result> = OpenOptions & {
-	data: Data
-	render(controls: OverlayControls<Result> & { data: Readonly<Data> }): ReactNode
-}
-
 type OverlayApi = {
-	open<Props extends object, Result>(
-		definition: OverlayDefinition<Props, Result>,
-		props: Props,
-		options?: OpenOptions,
-	): OverlayHandle<Props, Result>
-
-	open<Props extends object>(
-		component: ComponentType<Props>,
+	open<Props extends object, Result = unknown>(
+		component: ComponentType<Props> | OverlayDefinition<Props, Result>,
 		props: NoInfer<Props>,
 		options?: OpenOptions,
-	): OverlayHandle<Props, unknown>
+	): OverlayHandle<Props, Result>
 
 	open<Result = void>(render: (controls: OverlayControls<Result>) => ReactNode): OverlaySession<Result>
 
@@ -125,17 +114,15 @@ type OverlayApi = {
 		options: OpenOptions & { render: (controls: OverlayControls<Result>) => ReactNode },
 	): OverlaySession<Result>
 
-	open<Data extends object, Result = void>(options: InlineOptions<Data, Result>): OverlayHandle<Data, Result>
-
 	closeAll(reason?: CloseReason): void
 }
 ```
 
 The definition is an opaque branded descriptor, not a callable component, so overload selection is unambiguous. It neither creates a store nor registers a global modal. Runtime branding and type variance must be checked with type tests; callers must not be able to widen a definition's required props or result through inference from other arguments.
 
-The second argument to a component open is its props. Inline render callbacks with lifecycle options use the object form. All render callbacks are pure JSX factories. They may execute repeatedly. Hooks belong in components returned by these factories, not in the callbacks themselves. Define reusable descriptors at module scope.
+The second argument to a component open is its props. Its result defaults to unknown. The caller can give an explicit result type without changing the controls inside the component. Inline render callbacks with lifecycle options use the object form. All render callbacks are pure JSX factories. They may execute repeatedly. Hooks belong in components returned by these factories, not in the callbacks themselves. Define reusable descriptors at module scope.
 
-The callback-only overload deliberately returns a session without update: it has no explicit updateable data. Use the object overload when an inline overlay needs update. Captured values are opening-time closures, not live subscriptions. This avoids an untyped update API for arbitrary JSX.
+The callback-only overload deliberately returns a session without update: it has no explicit updateable data. Pass an inline React component and its props when an inline overlay needs update. Captured values are opening-time closures, not live subscriptions. This avoids an untyped update API for arbitrary JSX.
 
 Update shallow-merges a patch, including the result of a functional updater, into current data. The updater is evaluated against current data in command order. Renderer, definition, ID, promises, React key and lifecycle fields cannot be changed through update. No deep merge. Updates after closing are no-ops; an updater is not invoked for a closed record. Application code determines whether a data change requires resetting a form. Opening a new instance is the default for editing a different entity.
 
@@ -274,17 +261,17 @@ if (answer.status === 'resolved' && answer.value) {
 
 If deletion removes the focused row, the application must choose the next focus target after the data change; waiting for closed alone cannot solve that.
 
-### Inline data and update
+### Inline component props and update
 
 ```tsx
-const details = overlay.open({
-	data: { title: 'Details', message: 'Loading…' },
-	render: ({ data }) => (
-		<OverlayModal title={data.title}>
-			<p>{data.message}</p>
+const details = overlay.open(
+	({ title, message }: { title: string; message: string }) => (
+		<OverlayModal title={title}>
+			<p>{message}</p>
 		</OverlayModal>
 	),
-})
+	{ title: 'Details', message: 'Loading…' },
+)
 details.update({ message: 'Loaded' })
 details.close()
 await details.closed

@@ -109,7 +109,7 @@ for (const presentation of ['modal', 'sheet'] as const) {
 	})
 }
 
-test('reduced motion, outside dismissal and typed inline updates', async ({ kit, page }) => {
+test('reduced motion, outside dismissal and typed prop updates', async ({ kit, page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' })
 	await page.getByRole('button', { name: 'View details' }).click()
 	const dialog = page.getByRole('dialog', { name: 'Details' })

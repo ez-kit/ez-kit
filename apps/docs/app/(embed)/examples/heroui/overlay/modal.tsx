@@ -60,14 +60,8 @@ function ExampleSurface({
 	Surface: typeof Modal | typeof Drawer | typeof AlertDialog
 }) {
 	const descriptionId = useId()
-	const backdrop = { 'data-overlay-backdrop': '', className: '' }
-	const content = { 'data-overlay-content': '' }
-	return (
-		<Surface
-			{...(Surface === Drawer ? { content: { ...content, placement: 'right' as const } } : { container: content })}
-			backdrop={backdrop}
-			dialog={{ className: '', ...(description == null ? {} : { 'aria-describedby': descriptionId }) }}
-		>
+	const dialog = (
+		<Surface.Dialog {...(description == null ? {} : { 'aria-describedby': descriptionId })}>
 			<Surface.Header>
 				<Surface.Heading>{title}</Surface.Heading>
 				{description != null && <p id={descriptionId}>{description}</p>}
@@ -76,6 +70,23 @@ function ExampleSurface({
 			<Surface.Footer data-testid='overlay-example-footer'>
 				<CloseAction />
 			</Surface.Footer>
+		</Surface.Dialog>
+	)
+
+	return (
+		<Surface>
+			<Surface.Backdrop data-overlay-backdrop=''>
+				{'Container' in Surface ? (
+					<Surface.Container data-overlay-content=''>{dialog}</Surface.Container>
+				) : (
+					<Surface.Content
+						data-overlay-content=''
+						placement='right'
+					>
+						{dialog}
+					</Surface.Content>
+				)}
+			</Surface.Backdrop>
 		</Surface>
 	)
 }

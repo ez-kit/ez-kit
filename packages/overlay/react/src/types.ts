@@ -42,26 +42,16 @@ export type OverlayHandle<Data, Result> = OverlaySession<Result> & {
 }
 
 export type InlineRenderOptions<Result> = OpenOptions & {
+	data?: never
 	render: (controls: OverlayControls<Result>) => ReactNode
 }
 
-export type InlineOptions<Data extends object, Result> = OpenOptions & {
-	data: Data
-	render: (controls: OverlayControls<Result> & { data: Readonly<Data> }) => ReactNode
-}
-
 export type OverlayApi = {
-	open<Props extends object, Result>(
-		definition: OverlayDefinition<Props, Result>,
+	open<Props extends object, Result = unknown>(
+		component: ComponentType<Props> | OverlayDefinition<Props, Result>,
 		props: NoInfer<Props>,
 		options?: OpenOptions,
 	): OverlayHandle<Props, Result>
-	open<Props extends object>(
-		component: ComponentType<Props>,
-		props: NoInfer<Props>,
-		options?: OpenOptions,
-	): OverlayHandle<Props, unknown>
-	open<Data extends object, Result = void>(options: InlineOptions<Data, Result>): OverlayHandle<Data, Result>
 	open<Result = void>(
 		input: ((controls: OverlayControls<Result>) => ReactNode) | InlineRenderOptions<Result>,
 	): OverlaySession<Result>
