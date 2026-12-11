@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '../../../../shadcn/overlay-react/styles.css';
 @import '@ez-kit/data-grid-shadcn/styles.css';
 
 @custom-variant dark (&:is(.dark *));
@@ -137,3 +136,4 @@
 
 @source '../../../../shared/examples/overlay-react/**/*.{ts,tsx}';
 @source '../shadcn/overlay/**/*.{ts,tsx}';
+@source '../../../../components/ui/**/*.{ts,tsx}';

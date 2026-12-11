@@ -53,8 +53,8 @@ function ExampleDialog({
 	Surface: typeof Dialog | typeof Sheet | typeof AlertDialog | typeof Drawer
 }) {
 	const { close } = useOverlayControls()
-	const overlay = { 'data-overlay-backdrop': '' }
 	const content = {
+		showCloseButton: false,
 		'data-overlay-content': '',
 		...(description == null ? { 'aria-describedby': undefined } : {}),
 	}
@@ -69,10 +69,7 @@ function ExampleDialog({
 		</button>
 	)
 	return (
-		<Surface
-			overlay={overlay}
-			content={content}
-		>
+		<Surface content={content}>
 			<Surface.Title className='text-lg font-semibold'>{title}</Surface.Title>
 			{description != null && <Surface.Description>{description}</Surface.Description>}
 			{children}

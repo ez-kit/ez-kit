@@ -14,7 +14,6 @@ function Example() {
 		setMessage('')
 		const session = overlay.open<Record<string, never>, boolean>(({ close, resolve }) => (
 			<Drawer root={{ direction: 'bottom' }}>
-				<Drawer.Handle />
 				<Drawer.Header>
 					<Drawer.Title className='text-lg font-semibold'>Draft details</Drawer.Title>
 					<Drawer.Description>Review the draft before sending it for approval.</Drawer.Description>

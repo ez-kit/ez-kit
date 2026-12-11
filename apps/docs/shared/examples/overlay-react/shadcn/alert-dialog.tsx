@@ -19,15 +19,12 @@ function Example() {
 					<AlertDialog.Description>This action cannot be undone.</AlertDialog.Description>
 				</AlertDialog.Header>
 				<AlertDialog.Footer>
-					<AlertDialog.Cancel asChild>
-						<Button
-							variant='outline'
-							onClick={() => {
-								close('cancel')
-							}}
-						>
-							Cancel
-						</Button>
+					<AlertDialog.Cancel
+						onClick={() => {
+							close('cancel')
+						}}
+					>
+						Cancel
 					</AlertDialog.Cancel>
 					<Button
 						variant='destructive'

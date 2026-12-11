@@ -3,7 +3,7 @@
 import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
 import { useState } from 'react'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/react-aria/button'
 import { AlertDialog, Dialog, Drawer, Sheet } from '@/shadcn/overlay-react/react-aria/overlay'
 
 const views = { Dialog, AlertDialog, Sheet, Drawer }
@@ -13,10 +13,12 @@ const names: OverlayName[] = ['Dialog', 'AlertDialog', 'Sheet', 'Drawer']
 function Example() {
 	const overlay = useOverlay()
 	const [message, setMessage] = useState('')
+	const [closed, setClosed] = useState(false)
 
 	async function open(name: OverlayName) {
 		const View = views[name]
 		setMessage('')
+		setClosed(false)
 		const session = overlay.open<{ name: OverlayName }, true>(
 			({ props, close, resolve }) => (
 				<View>
@@ -27,14 +29,14 @@ function Example() {
 					<View.Footer className='mt-4'>
 						<Button
 							variant='outline'
-							onClick={() => {
+							onPress={() => {
 								close('cancel')
 							}}
 						>
 							Cancel
 						</Button>
 						<Button
-							onClick={() => {
+							onPress={() => {
 								resolve(true)
 							}}
 						>
@@ -47,8 +49,9 @@ function Example() {
 		)
 
 		const result = await session.result
-		await session.closed
 		setMessage(result.status === 'resolved' ? `${name} confirmed` : `${name} closed (${result.reason})`)
+		await session.closed
+		setClosed(true)
 	}
 
 	return (
@@ -57,7 +60,7 @@ function Example() {
 				{names.map((name) => (
 					<Button
 						key={name}
-						onClick={() => {
+						onPress={() => {
 							void open(name)
 						}}
 					>
@@ -67,6 +70,7 @@ function Example() {
 			</div>
 			<p
 				role='status'
+				data-overlay-exit={closed ? 'closed' : 'pending'}
 				className='mt-3 min-h-6'
 			>
 				{message}

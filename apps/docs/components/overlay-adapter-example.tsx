@@ -23,10 +23,9 @@ export async function OverlayAdapterExample({ kit, example }: OverlayAdapterExam
 		const base = example === 'baseui' || example === 'react-aria' ? example : 'radix'
 		const installedPath = base === 'radix' ? 'overlay' : `${base}/overlay`
 		for (const file of files) {
-			file.source = file.source.replace(
-				`@/shadcn/overlay-react/${base}/overlay`,
-				`@/components/overlay-react/${installedPath}`,
-			)
+			file.source = file.source
+				.replace(`@/shadcn/overlay-react/${base}/overlay`, `@/components/overlay-react/${installedPath}`)
+				.replace(`@/components/ui/${base}/button`, '@/components/ui/button')
 		}
 	}
 

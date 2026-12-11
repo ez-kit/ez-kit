@@ -28,15 +28,17 @@ for (const presentation of ['modal', 'sheet'] as const) {
 		await expect(opener).toBeFocused()
 	})
 
-	test(`retains the ${presentation} until both native exit animations finish`, async ({ page }) => {
+	test(`retains the ${presentation} until both native exit animations finish`, async ({ kit, page }) => {
+		const backdropSelector = kit === 'shadcn' ? '[data-slot$="-overlay"]' : '[data-overlay-backdrop]'
+		const first = kit === 'shadcn' ? 'content' : 'backdrop'
 		await page.addStyleTag({
 			content: `
 			@keyframes test-overlay-exit { from { opacity: 1 } to { opacity: 0 } }
-			[data-overlay-backdrop]:is([data-state="closed"], [data-exiting]) {
-				animation: test-overlay-exit 70ms linear !important;
+			${backdropSelector}:is([data-state="closed"], [data-exiting]) {
+				animation: test-overlay-exit ${first === 'backdrop' ? '70ms' : '450ms'} linear !important;
 			}
 			[data-overlay-content]:is([data-state="closed"], [data-exiting]) {
-				animation: test-overlay-exit 450ms linear !important;
+				animation: test-overlay-exit ${first === 'content' ? '70ms' : '450ms'} linear !important;
 			}
 		`,
 		})
@@ -46,56 +48,61 @@ for (const presentation of ['modal', 'sheet'] as const) {
 		})
 		await page.getByRole('button', { name: `Edit in ${presentation}` }).click()
 		const dialog = page.getByRole('dialog', { name: 'Edit item' })
-		await page.evaluate(() => {
-			const content = document.querySelector<HTMLElement>('[data-overlay-content]')
-			const backdrop = document.querySelector('[data-overlay-backdrop]')
-			const result = document.querySelector('[data-testid="overlay-result"]')
-			const presence = document.querySelector<HTMLElement>('[data-testid="overlay-presence"]')
-			if (!content || !backdrop || !result || !presence) throw new Error('Expected mounted overlay parts')
+		await page.evaluate(
+			({ backdropSelector, first }) => {
+				const content = document.querySelector<HTMLElement>('[data-overlay-content]')
+				const backdrop = document.querySelector(backdropSelector)
+				const result = document.querySelector('[data-testid="overlay-result"]')
+				const presence = document.querySelector<HTMLElement>('[data-testid="overlay-presence"]')
+				if (!content || !backdrop || !result || !presence) throw new Error('Expected mounted overlay parts')
 
-			const animations = new Map<string, Animation>()
+				const animations = new Map<string, Animation>()
 
-			const completeInOrder = async (short: Animation, long: Animation) => {
-				presence.dataset.exitDurations = [short.effect?.getTiming().duration, long.effect?.getTiming().duration].join(
-					',',
-				)
-				short.finish()
-				await short.finished
-				presence.dataset.contentAfterBackdrop = String(content.isConnected)
-				long.finish()
-				await long.finished
-				presence.dataset.completedExits = 'backdrop,content'
-			}
-			for (const [part, node] of [
-				['backdrop', backdrop],
-				['content', content],
-			] as const) {
-				const exit = new MutationObserver(() => {
-					const animation = node
-						.getAnimations()
-						.find((candidate) => candidate instanceof CSSAnimation && candidate.animationName === 'test-overlay-exit')
-					if (!animation) return
-					exit.disconnect()
-					// Drive the real CSS animations independently of the test runner's frame rate.
-					animation.pause()
-					animations.set(part, animation)
-					const short = animations.get('backdrop')
-					const long = animations.get('content')
-					if (short && long) {
-						void completeInOrder(short, long).catch((error: unknown) => {
-							presence.dataset.animationError = String(error)
-						})
-					}
+				const completeInOrder = async (short: Animation, long: Animation) => {
+					presence.dataset.exitDurations = [short.effect?.getTiming().duration, long.effect?.getTiming().duration].join(
+						',',
+					)
+					short.finish()
+					await short.finished
+					const slow = first === 'content' ? backdrop : content
+					presence.dataset.presentAfterShortExit = String(slow.isConnected)
+					presence.dataset.pendingAfterShortExit = String(presence.textContent !== 'Removed')
+					long.finish()
+					await long.finished
+					presence.dataset.completedExits = 'both'
+				}
+				for (const [part, node] of [
+					['backdrop', backdrop],
+					['content', content],
+				] as const) {
+					const exit = new MutationObserver(() => {
+						const animation = node
+							.getAnimations()
+							.find((candidate) => candidate instanceof CSSAnimation && candidate.animationName === 'test-overlay-exit')
+						if (!animation) return
+						exit.disconnect()
+						// Drive the real CSS animations independently of the test runner's frame rate.
+						animation.pause()
+						animations.set(part, animation)
+						const short = animations.get(first)
+						const long = animations.get(first === 'content' ? 'backdrop' : 'content')
+						if (short && long) {
+							void completeInOrder(short, long).catch((error: unknown) => {
+								presence.dataset.animationError = String(error)
+							})
+						}
+					})
+					exit.observe(node, { attributes: true, attributeFilter: ['data-state', 'data-exiting'] })
+				}
+				const observer = new MutationObserver(() => {
+					if (result.textContent !== 'cancel') return
+					presence.dataset.contentAtClose = String(content.isConnected)
+					observer.disconnect()
 				})
-				exit.observe(node, { attributes: true, attributeFilter: ['data-state', 'data-exiting'] })
-			}
-			const observer = new MutationObserver(() => {
-				if (result.textContent !== 'cancel') return
-				presence.dataset.contentAtClose = String(content.isConnected)
-				observer.disconnect()
-			})
-			observer.observe(result, { childList: true, subtree: true, characterData: true })
-		})
+				observer.observe(result, { childList: true, subtree: true, characterData: true })
+			},
+			{ backdropSelector, first },
+		)
 		await dialog.getByRole('button', { name: 'Close', exact: true }).press('Enter')
 		await expect(page.getByTestId('overlay-result')).toHaveText('cancel')
 		const presence = page.getByTestId('overlay-presence')
@@ -103,9 +110,10 @@ for (const presentation of ['modal', 'sheet'] as const) {
 		await expect(presence).toHaveAttribute('data-content-at-close', 'true')
 		await expect(presence).toHaveAttribute('data-exit-durations', '70,450')
 		expect(diagnostics).toEqual([])
-		await expect(presence).toHaveAttribute('data-content-after-backdrop', 'true')
-		await expect(presence).toHaveAttribute('data-completed-exits', 'backdrop,content')
-		await expect(page.locator('[data-overlay-backdrop], [data-overlay-content]')).toHaveCount(0)
+		await expect(presence).toHaveAttribute('data-present-after-short-exit', 'true')
+		await expect(presence).toHaveAttribute('data-pending-after-short-exit', 'true')
+		await expect(presence).toHaveAttribute('data-completed-exits', 'both')
+		await expect(page.locator(`${backdropSelector}, [data-overlay-content]`)).toHaveCount(0)
 	})
 }
 

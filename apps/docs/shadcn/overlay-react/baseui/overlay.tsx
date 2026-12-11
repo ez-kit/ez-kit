@@ -1,102 +1,171 @@
 'use client'
 
-import { AlertDialog as BaseAlertDialog } from '@base-ui/react/alert-dialog'
-import { Dialog as BaseDialog } from '@base-ui/react/dialog'
+import {
+	AlertDialog as ProjectAlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from '@/components/ui/baseui/alert-dialog'
+import {
+	Dialog as ProjectDialog,
+	DialogClose,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from '@/components/ui/baseui/dialog'
+import {
+	Drawer as ProjectDrawer,
+	DrawerClose,
+	DrawerContent,
+	DrawerDescription,
+	DrawerFooter,
+	DrawerHeader,
+	DrawerTitle,
+} from '@/components/ui/baseui/drawer'
+import {
+	Sheet as ProjectSheet,
+	SheetClose,
+	SheetContent,
+	SheetDescription,
+	SheetFooter,
+	SheetHeader,
+	SheetTitle,
+} from '@/components/ui/baseui/sheet'
 
 import { useBaseOverlayProps } from '../shared/base-presence'
-import { Footer, Header } from '../shared/parts'
 
-import type { PartProps, SheetSide } from '../shared/parts'
+import type { PartProps } from '../shared/project-presence'
 import type { ComponentProps, ReactNode } from 'react'
 
-export { Drawer } from '../shared/base-drawer'
-
-type DialogProps = {
+type AlertDialogProps = {
 	children?: ReactNode
-	root?: Omit<ComponentProps<typeof BaseDialog.Root>, 'open' | 'defaultOpen' | 'children' | 'handle'>
-	portal?: PartProps<ComponentProps<typeof BaseDialog.Portal>>
-	overlay?: PartProps<ComponentProps<typeof BaseDialog.Backdrop>>
-	content?: PartProps<ComponentProps<typeof BaseDialog.Popup>>
+	root?: Omit<ComponentProps<typeof ProjectAlertDialog>, 'open' | 'defaultOpen' | 'children' | 'handle' | 'actionsRef'>
+	content?: PartProps<ComponentProps<typeof AlertDialogContent>>
 }
 
-function ManagedDialog({ children, root, portal, overlay, content, side }: DialogProps & { side?: SheetSide }) {
-	const { rootProps, overlayProps, contentProps } = useBaseOverlayProps(root?.onOpenChange, overlay?.ref, content?.ref)
+function ManagedAlertDialog({ children, root, content }: AlertDialogProps) {
+	const { rootProps, contentProps } = useBaseOverlayProps('alert-dialog', root?.onOpenChange, content?.ref)
 	return (
-		<BaseDialog.Root
+		<ProjectAlertDialog
 			{...root}
 			{...rootProps}
 		>
-			<BaseDialog.Portal {...portal}>
-				<BaseDialog.Backdrop
-					{...overlay}
-					{...overlayProps}
-					data-ez-shadcn-backdrop=''
-				/>
-				<BaseDialog.Popup
-					{...content}
-					{...contentProps}
-					data-ez-shadcn-panel={side ?? 'dialog'}
-				>
-					{children}
-				</BaseDialog.Popup>
-			</BaseDialog.Portal>
-		</BaseDialog.Root>
-	)
-}
-
-function ManagedSheet({ side = 'right', ...props }: DialogProps & { side?: SheetSide }) {
-	return (
-		<ManagedDialog
-			{...props}
-			side={side}
-		/>
-	)
-}
-
-const dialogParts = {
-	Header,
-	Footer,
-	Close: BaseDialog.Close,
-	Title: BaseDialog.Title,
-	Description: BaseDialog.Description,
-}
-
-export const Dialog = Object.assign(ManagedDialog, dialogParts)
-export const Sheet = Object.assign(ManagedSheet, dialogParts)
-
-type AlertDialogProps = Omit<DialogProps, 'root'> & {
-	root?: Omit<ComponentProps<typeof BaseAlertDialog.Root>, 'open' | 'defaultOpen' | 'children' | 'handle'>
-}
-
-function ManagedAlertDialog({ children, root, portal, overlay, content }: AlertDialogProps) {
-	const { rootProps, overlayProps, contentProps } = useBaseOverlayProps(root?.onOpenChange, overlay?.ref, content?.ref)
-	return (
-		<BaseAlertDialog.Root
-			{...root}
-			{...rootProps}
-		>
-			<BaseAlertDialog.Portal {...portal}>
-				<BaseAlertDialog.Backdrop
-					{...overlay}
-					{...overlayProps}
-					data-ez-shadcn-backdrop=''
-				/>
-				<BaseAlertDialog.Popup
-					{...content}
-					{...contentProps}
-					data-ez-shadcn-panel='dialog'
-				>
-					{children}
-				</BaseAlertDialog.Popup>
-			</BaseAlertDialog.Portal>
-		</BaseAlertDialog.Root>
+			<AlertDialogContent
+				{...content}
+				{...contentProps}
+			>
+				{children}
+			</AlertDialogContent>
+		</ProjectAlertDialog>
 	)
 }
 
 export const AlertDialog = Object.assign(ManagedAlertDialog, {
-	Header,
-	Footer,
-	Title: BaseAlertDialog.Title,
-	Description: BaseAlertDialog.Description,
-	Cancel: BaseAlertDialog.Close,
+	Header: AlertDialogHeader,
+	Footer: AlertDialogFooter,
+	Title: AlertDialogTitle,
+	Description: AlertDialogDescription,
+	Cancel: AlertDialogCancel,
+	Action: AlertDialogAction,
+})
+
+type DialogProps = {
+	children?: ReactNode
+	root?: Omit<ComponentProps<typeof ProjectDialog>, 'open' | 'defaultOpen' | 'children' | 'handle' | 'actionsRef'>
+	content?: PartProps<ComponentProps<typeof DialogContent>>
+}
+
+function ManagedDialog({ children, root, content }: DialogProps) {
+	const { rootProps, contentProps } = useBaseOverlayProps('dialog', root?.onOpenChange, content?.ref)
+	return (
+		<ProjectDialog
+			{...root}
+			{...rootProps}
+		>
+			<DialogContent
+				{...content}
+				{...contentProps}
+			>
+				{children}
+			</DialogContent>
+		</ProjectDialog>
+	)
+}
+
+export const Dialog = Object.assign(ManagedDialog, {
+	Header: DialogHeader,
+	Footer: DialogFooter,
+	Title: DialogTitle,
+	Description: DialogDescription,
+	Close: DialogClose,
+})
+
+type DrawerProps = {
+	children?: ReactNode
+	root?: Omit<ComponentProps<typeof ProjectDrawer>, 'open' | 'defaultOpen' | 'children' | 'handle' | 'actionsRef'>
+	content?: PartProps<ComponentProps<typeof DrawerContent>>
+}
+
+function ManagedDrawer({ children, root, content }: DrawerProps) {
+	const { rootProps, contentProps } = useBaseOverlayProps('drawer', root?.onOpenChange, content?.ref)
+	return (
+		<ProjectDrawer
+			{...root}
+			{...rootProps}
+		>
+			<DrawerContent
+				{...content}
+				{...contentProps}
+			>
+				{children}
+			</DrawerContent>
+		</ProjectDrawer>
+	)
+}
+
+export const Drawer = Object.assign(ManagedDrawer, {
+	Header: DrawerHeader,
+	Footer: DrawerFooter,
+	Title: DrawerTitle,
+	Description: DrawerDescription,
+	Close: DrawerClose,
+})
+
+type SheetProps = {
+	children?: ReactNode
+	root?: Omit<ComponentProps<typeof ProjectSheet>, 'open' | 'defaultOpen' | 'children' | 'handle' | 'actionsRef'>
+	content?: PartProps<ComponentProps<typeof SheetContent>>
+	side?: ComponentProps<typeof SheetContent>['side']
+}
+
+function ManagedSheet({ children, root, content, side }: SheetProps) {
+	const { rootProps, contentProps } = useBaseOverlayProps('sheet', root?.onOpenChange, content?.ref)
+	return (
+		<ProjectSheet
+			{...root}
+			{...rootProps}
+		>
+			<SheetContent
+				{...content}
+				{...contentProps}
+				{...(side === undefined ? {} : { side })}
+			>
+				{children}
+			</SheetContent>
+		</ProjectSheet>
+	)
+}
+
+export const Sheet = Object.assign(ManagedSheet, {
+	Header: SheetHeader,
+	Footer: SheetFooter,
+	Title: SheetTitle,
+	Description: SheetDescription,
+	Close: SheetClose,
 })

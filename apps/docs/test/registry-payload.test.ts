@@ -261,43 +261,27 @@ describe('shared adapter delivery', () => {
 	})
 })
 
-describe('the overlay-react registry payload', () => {
-	it('copies the overlay components and stylesheet and declares the runtime dependencies', () => {
-		const payload = readPayload(OVERLAY_ITEM)
-		expect(dependencyNames(payload.dependencies).sort()).toEqual([
-			'@ez-kit/overlay-react',
-			'radix-ui',
-			'vaul',
-			'zustand',
-		])
-		expect(payload.registryDependencies).toEqual([])
-		expect(payload.files.map(({ target }) => target)).toEqual([
-			'components/overlay-react/overlay.tsx',
-			'components/overlay-react/styles.css',
-		])
-		expect(payload.files[0]?.content).toContain('@ez-kit/overlay-react/adapters/hooks')
-		expect(payload.files[0]?.content).not.toContain('@ez-kit/overlay-react/adapters/shadcn')
-		expect(payload.files[1]?.content).toContain('data-ez-shadcn-panel')
-	})
-})
-
 describe.each([
-	{ item: BASEUI_OVERLAY_ITEM, base: 'baseui', packages: ['@base-ui/react'] },
-	{ item: ARIA_OVERLAY_ITEM, base: 'react-aria', packages: ['@base-ui/react', 'react-aria-components'] },
-])('the $item registry payload', ({ item, base, packages }) => {
-	it('ships a self-contained implementation with only its own primitive dependencies', () => {
+	{ item: OVERLAY_ITEM, base: 'radix' },
+	{ item: BASEUI_OVERLAY_ITEM, base: 'baseui' },
+	{ item: ARIA_OVERLAY_ITEM, base: 'react-aria' },
+])('the $item registry payload', ({ item, base }) => {
+	it('ships adapters that use the project UI and style without copying either', () => {
 		const { dependencies, registryDependencies, files } = readPayload(item)
-		expect(dependencyNames(dependencies).sort()).toEqual([...packages, '@ez-kit/overlay-react', 'zustand'].sort())
+		expect(dependencyNames(dependencies).sort()).toEqual(['@ez-kit/overlay-react', 'zustand'])
 		expect(registryDependencies).toEqual([])
-		expect(files.map(({ target }) => target)).toEqual([
-			`components/overlay-react/${base}/overlay.tsx`,
-			'components/overlay-react/styles.css',
-			'components/overlay-react/shared/base-drawer.tsx',
-			'components/overlay-react/shared/base-presence.ts',
-			'components/overlay-react/shared/parts.tsx',
-		])
-		expect(files[0]?.content).toContain("from '../shared/base-drawer'")
-		expect(files[2]?.content).toContain("from '@base-ui/react/drawer'")
-		expect(files[3]?.content).toContain("from '@ez-kit/overlay-react/adapters/hooks'")
+		const entry = base === 'radix' ? 'overlay.tsx' : `${base}/overlay.tsx`
+		const shared = ['shared/project-presence.ts']
+		if (base !== 'radix') shared.push('shared/base-presence.ts')
+		expect(files.map(({ target }) => target)).toEqual(
+			[entry, ...shared].map((file) => `components/overlay-react/${file}`),
+		)
+		for (const primitive of ['dialog', 'alert-dialog', 'drawer', 'sheet']) {
+			expect(files[0]?.content).toContain(`from '@/components/ui/${primitive}'`)
+		}
+		const presenceImport =
+			base === 'radix' ? '@/components/overlay-react/shared/project-presence' : '../shared/project-presence'
+		expect(files[0]?.content).toContain(`from '${presenceImport}'`)
+		expect(files[1]?.content).toContain("from '@ez-kit/overlay-react/adapters/hooks'")
 	})
 })

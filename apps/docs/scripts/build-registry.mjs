@@ -27,7 +27,17 @@ const outputDir = `${docsDir}/public/r`
  * second item compiled into `public/r` but never post-processed, which is precisely the defect
  * below. So the names are read back out of the manifest the config just generated.
  */
-const PACKAGES = [{ dir: 'packages/data-grid/react/shadcn' }, { dir: 'apps/docs' }]
+const PACKAGES = [
+	{ dir: 'packages/data-grid/react/shadcn' },
+	{
+		dir: 'apps/docs',
+		aliases: {
+			'@/components/ui/baseui': '@/components/ui',
+			'@/components/ui/react-aria': '@/components/ui',
+			'@/shadcn/overlay-react/shared': '@/components/overlay-react/shared',
+		},
+	},
+]
 
 function packageAliasPrefix(pkgAbsDir) {
 	const componentsJsonPath = `${pkgAbsDir}/components.json`
@@ -54,16 +64,19 @@ function escapeRegExp(literal) {
  * over the whole file, which would also corrupt an unrelated string literal or comment that
  * happens to contain the same substring.
  */
-function rewriteAliasImports(content, aliasPrefix) {
+function rewriteAliasImports(content, aliasPrefix, targetPrefix = '@') {
 	const pattern = new RegExp(`(['"])${escapeRegExp(aliasPrefix)}/`, 'g')
-	return content.replace(pattern, '$1@/')
+	return content.replace(pattern, `$1${targetPrefix}/`)
 }
 
-function rewriteAliasesInPlace(itemJsonPath, aliasPrefix) {
+function rewriteAliasesInPlace(itemJsonPath, aliasPrefix, aliases) {
 	const item = JSON.parse(readFileSync(itemJsonPath, 'utf8'))
 	for (const file of item.files ?? []) {
 		if (typeof file.content === 'string') {
 			file.content = rewriteAliasImports(file.content, aliasPrefix)
+			for (const [source, target] of Object.entries(aliases)) {
+				file.content = rewriteAliasImports(file.content, source, target)
+			}
 		}
 	}
 	writeFileSync(itemJsonPath, `${JSON.stringify(item, null, '\t')}\n`)
@@ -77,7 +90,7 @@ function rewriteAliasesInPlace(itemJsonPath, aliasPrefix) {
 const items = []
 let registryMeta
 
-for (const { dir } of PACKAGES) {
+for (const { dir, aliases = {} } of PACKAGES) {
 	const pkgAbsDir = `${repoRoot}/${dir}`
 
 	execFileSync('node', ['registry.config.mjs'], { cwd: pkgAbsDir, stdio: 'inherit' })
@@ -98,7 +111,7 @@ for (const { dir } of PACKAGES) {
 
 	for (const { name: itemName } of sourceManifest.items) {
 		const itemPath = `${outputDir}/${itemName}.json`
-		rewriteAliasesInPlace(itemPath, aliasPrefix)
+		rewriteAliasesInPlace(itemPath, aliasPrefix, aliases)
 
 		const { name, type, title, description } = JSON.parse(readFileSync(itemPath, 'utf8'))
 		items.push({ name, type, title, description })

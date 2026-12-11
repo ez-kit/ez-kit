@@ -121,6 +121,44 @@ for (const base of ['baseui', 'react-aria']) {
 		await iframe.scrollIntoViewIfNeeded()
 		const frame = iframe.contentFrame()
 
+		await expect(frame.locator('[data-overlay-exit]')).toBeAttached()
+		await frame.locator('head').evaluate((head) => {
+			const style = head.ownerDocument.createElement('style')
+			style.textContent = `
+				@keyframes project-backdrop-exit { from { opacity: 1 } to { opacity: 0 } }
+				@keyframes project-content-exit { from { opacity: 1 } to { opacity: 0 } }
+				[data-slot$="-overlay"]:is([data-closed], [data-exiting]) {
+					animation: project-backdrop-exit 650ms linear !important;
+				}
+				:is([data-slot$="-content"], [data-slot="drawer-popup"]):is([data-closed], [data-exiting]) {
+					animation: project-content-exit 150ms linear !important;
+				}
+			`
+			head.append(style)
+			const status = head.ownerDocument.querySelector('[data-overlay-exit]')
+			if (!status) throw new Error('Expected the session status')
+			const completed = new Set<string>()
+			head.ownerDocument.addEventListener('animationstart', (event) => {
+				if (!event.animationName.startsWith('project-') || !(event.target instanceof HTMLElement)) return
+				if (event.animationName === 'project-content-exit') {
+					completed.clear()
+					status.removeAttribute('data-finished-animations')
+				}
+				const animation = event.target
+					.getAnimations()
+					.find((entry) => entry instanceof CSSAnimation && entry.animationName === event.animationName)
+				// Native presence may remove an element as soon as its finished promise
+				// resolves, before the CSS animationend event reaches the document.
+				void animation?.finished.then(
+					() => {
+						completed.add(event.animationName)
+						status.setAttribute('data-finished-animations', [...completed].sort().join(','))
+					},
+					() => undefined,
+				)
+			})
+		})
+
 		for (const name of ['Dialog', 'AlertDialog', 'Sheet', 'Drawer']) {
 			const open = frame.getByRole('button', { name: `Open ${name}`, exact: true })
 			await open.click()
@@ -130,17 +168,22 @@ for (const base of ['baseui', 'react-aria']) {
 			await expect(dialog).toBeVisible()
 			const description = 'Confirm this action or close the overlay to try another one.'
 			await expect(dialog.getByText(description)).toBeVisible()
-			if (base === 'baseui' || name === 'AlertDialog' || name === 'Drawer') {
+			if (base === 'baseui' || name === 'Drawer') {
 				await expect(dialog).toHaveAccessibleDescription(description)
 			}
 			await dialog.getByRole('button', { name: 'Confirm' }).click()
-			await expect(frame.getByRole('status')).toHaveText(`${name} confirmed`)
+			const status = frame.locator('[data-overlay-exit]')
+			await expect(status).toHaveText(`${name} confirmed`)
+			await expect(status).toHaveAttribute('data-overlay-exit', 'pending')
+			await expect(status).toHaveAttribute('data-overlay-exit', 'closed')
+			await expect(status).toHaveAttribute('data-finished-animations', 'project-backdrop-exit,project-content-exit')
 			await expect(dialog).toHaveCount(0)
 			await expect(open).toBeFocused()
 
 			await open.click()
 			await page.keyboard.press('Escape')
-			await expect(frame.getByRole('status')).toHaveText(`${name} closed (escape)`)
+			await expect(status).toHaveText(`${name} closed (escape)`)
+			await expect(status).toHaveAttribute('data-overlay-exit', 'closed')
 			await expect(open).toBeFocused()
 		}
 

@@ -8,38 +8,24 @@ const homepage = process.env.VERCEL_PROJECT_PRODUCTION_URL
 	: readJson('../../site.config.json').siteUrl
 
 const variants = [
-	{ name: 'overlay-react', source: 'radix', label: 'Radix UI', packages: ['radix-ui', 'vaul'] },
-	{ name: 'overlay-react-baseui', source: 'baseui', label: 'Base UI', packages: ['@base-ui/react'] },
-	{
-		name: 'overlay-react-react-aria',
-		source: 'react-aria',
-		label: 'React Aria',
-		packages: ['react-aria-components', '@base-ui/react'],
-	},
+	{ name: 'overlay-react', source: 'radix', label: 'Radix UI' },
+	{ name: 'overlay-react-baseui', source: 'baseui', label: 'Base UI' },
+	{ name: 'overlay-react-react-aria', source: 'react-aria', label: 'React Aria' },
 ]
 
-// Each item is self-contained. Base UI and React Aria intentionally ship identical shared files
-// under the same targets, so both variants can be installed from the same registry.
-const sharedFiles = ['shared/base-drawer.tsx', 'shared/base-presence.ts', 'shared/parts.tsx']
-const items = variants.map(({ name, source, label, packages }) => {
-	const files = [`${source}/overlay.tsx`, 'styles.css', ...(source === 'radix' ? [] : sharedFiles)]
+const items = variants.map(({ name, source, label }) => {
+	const files = [`${source}/overlay.tsx`, 'shared/project-presence.ts']
+	if (source !== 'radix') files.push('shared/base-presence.ts')
 	return {
 		name,
 		type: 'registry:block',
 		title: `Overlay React for ${label}`,
-		description: `Provider-scoped Dialog, AlertDialog, Sheet and Drawer for shadcn with ${label}.`,
-		dependencies: [
-			`@ez-kit/overlay-react@^${version}`,
-			...[...packages, 'zustand'].map((pkg) => {
-				const range = dependencies[pkg]
-				if (!range) throw new Error(`Missing docs dependency for registry item ${name}: ${pkg}`)
-				return `${pkg}@${range}`
-			}),
-		],
+		description: `Overlay sessions for a shadcn project's Dialog, AlertDialog, Sheet and Drawer with ${label}.`,
+		dependencies: [`@ez-kit/overlay-react@^${version}`, `zustand@${dependencies.zustand}`],
 		registryDependencies: [],
 		files: files.map((file) => ({
 			path: `shadcn/overlay-react/${file}`,
-			type: file.endsWith('.css') ? 'registry:file' : 'registry:component',
+			type: 'registry:component',
 			target: `components/overlay-react/${source === 'radix' ? file.replace(/^radix\//u, '') : file}`,
 		})),
 	}
