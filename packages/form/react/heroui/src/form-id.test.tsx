@@ -43,7 +43,7 @@ const OPTIONS = [
 /** The forms on the page: one with every field kind, and a second whose field shares a name with it. */
 const FORM_COUNT = 2
 
-/** Every field kind the kit registers, plus one `ArrayField` entry. */
+/** Every field kind the kit registers, plus one array entry. */
 const FIELD_KIND_COUNT = 13
 
 describe('data-form-id', () => {
@@ -108,22 +108,21 @@ describe('data-form-id', () => {
 									name='stay'
 									label='Stay'
 								/>
-								<form.ArrayField
+								<form.Array
 									name='people'
-									label='People'
 									newItem={{ firstName: '' }}
 								>
 									{({ items }) =>
 										items.map((item) => (
-											<item.Item key={item.key}>
+											<div key={item.key}>
 												<item.TextField
 													name='firstName'
 													label='First name'
 												/>
-											</item.Item>
+											</div>
 										))
 									}
-								</form.ArrayField>
+								</form.Array>
 							</>
 						)
 					}}
@@ -146,7 +145,7 @@ describe('data-form-id', () => {
 		}
 		expect(new Set(wrappers.map((wrapper) => wrapper.getAttribute('data-form-id'))).size).toBe(FORM_COUNT)
 		const [formId] = ids
-		expect(document.querySelector('[data-field="people"]')).toHaveAttribute('data-form-id', formId)
+		expect(document.querySelector('[data-field="people[0].firstName"]')).toHaveAttribute('data-form-id', formId)
 		expect(document.querySelector('[data-field="volume"]')).toHaveAttribute('data-form-id', formId)
 	})
 })

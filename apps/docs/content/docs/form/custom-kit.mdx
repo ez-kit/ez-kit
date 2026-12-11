@@ -61,7 +61,7 @@ Rendered outside that root, `FieldError` has nothing to read and `Label` has not
 
 ## The contract
 
-A kit hands the factory three things: the `<form>` element (`FormElement`), the field kinds (`fields`) and the form-aware components (`components`). The twelve field kinds and the array frame, which carries its entry view as `ArrayField.Item`, go into `fields`. The submit button and the two layout primitives go into `components`:
+A kit hands the factory three things: the `<form>` element (`FormElement`), the field kinds (`fields`) and the form-aware components (`components`). The twelve field kinds go into `fields`. The submit button and the two layout primitives go into `components`:
 
 ```tsx
 import type { AllFormComponents, AllFormFieldSlots } from '@ez-kit/form-react'
@@ -79,7 +79,6 @@ export const allFormFields = {
 	CheckboxGroupField,
 	DateField,
 	DateRangeField,
-	ArrayField: Object.assign(ArrayFieldView, { Item: ArrayItemView }),
 } satisfies AllFormFieldSlots
 
 export const allFormComponents = { SubmitButton, Section, Grid } satisfies AllFormComponents
@@ -150,7 +149,7 @@ Both kits export `allFormFields` and `allFormComponents` alongside their compone
 
 ### Fields
 
-These twelve, with the array frame, are the `fields` registry. Every field kind receives the same base props:
+These twelve field kinds are the `fields` registry. Every field kind receives the same base props:
 
 | Prop                            | Meaning                                                                                                                      |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -236,16 +235,18 @@ The `<form>` element is the `FormElement` option, which receives the full `<form
 
 ### Layout
 
-Two more `components`, reachable from JSX as `form.Section` and `form.Grid` / `form.Grid.Item`, and from a document as a `Section` block and as the grid the renderer inserts for `columns` — see [Layout](/docs/form/layout). The array frame — `ArrayField` in `fields`, with its entry view as `ArrayField.Item` — is documented with the feature it serves, in the [arrays API](/docs/form/arrays/api).
+Two more `components`, reachable from JSX as `form.Section` and `form.Grid` / `form.Grid.Item`, and from a document as a `Section` block and as the grid the renderer inserts for `columns` — see [Layout](/docs/form/layout).
 
 | Component | Props                                                          | Renders                                                                                                                                                                          |
 | --------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Section` | `title`, `description`, `children`                             | A heading above its children. It draws no grid of its own.                                                                                                                       |
 | `Grid`    | `columns`, `children`; `Grid.Item` takes `colSpan`, `children` | A `columns`-wide grid, and one cell of it, as one slot: `Object.assign(GridView, { Item: GridItemView })`. `undefined` means one column; clamp into 1–4 with `clampToGridRange`. |
 
-`Grid` is one key for the same reason `ArrayField` carries its `Item`: a grid and its cell mean nothing apart, and a kit that replaced one half would draw cells that do not match their grid.
+`Grid` keeps the grid and its cell component under one key so they use the same layout.
 
 Tailwind extracts class names statically, so `grid-cols-${columns}` would drop the utility from your build — both shipped kits map the four supported counts to literal class names instead.
+
+For schema arrays, pass your UI kit’s non-submitting button as `ArrayButton` to `createSchemaForm`. It receives `children`, `onClick` and `disabled`.
 
 ## Two shapes, two implementations
 

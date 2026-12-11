@@ -154,13 +154,6 @@ function MaxLengthList() {
 describe('form.Array', () => {
 	it('renders no chrome of its own', () => {
 		render(<BareList />)
-		// test-kit's ArrayField / ArrayItem stamp `data-testkit`, not `data-slot`; assert against
-		// the literals the kit actually writes (verified against test-kit.tsx), not a slot the kit
-		// never stamps — a query for a slot that is stamped nowhere can never fail and proves
-		// nothing.
-		expect(document.querySelector('[data-testkit="array"]')).toBeNull()
-		expect(document.querySelector('[data-testkit="array-items"]')).toBeNull()
-		expect(document.querySelector('[data-testkit="array-item"]')).toBeNull()
 		expect(document.querySelector('[data-field-type="array"]')).toBeNull()
 		expect(screen.getByRole('list')).toBeInTheDocument()
 	})
@@ -212,144 +205,8 @@ describe('form.Array', () => {
 	})
 })
 
-describe('the kit row inside form.Array', () => {
-	it('renders the kit row with the captions the author gave', async () => {
-		const user = userEvent.setup()
-		const onSubmit = vi.fn()
-		render(
-			<Form
-				defaultValues={{ people: [{ firstName: 'Ada' }, { firstName: 'Grace' }] }}
-				onSubmit={({ value }) => {
-					onSubmit(value)
-				}}
-			>
-				{(form) => (
-					<>
-						<form.Array
-							name='people'
-							newItem={NEW_PERSON}
-						>
-							{({ items }) => (
-								<section>
-									{items.map((item) => (
-										<item.Item
-											key={item.key}
-											label={`Person ${String(item.index + 1)}`}
-											removeLabel='Drop'
-											reorderable
-										>
-											<item.TextField
-												name='firstName'
-												label={`Name ${String(item.index)}`}
-											/>
-										</item.Item>
-									))}
-								</section>
-							)}
-						</form.Array>
-						<form.SubmitButton>Save</form.SubmitButton>
-					</>
-				)}
-			</Form>,
-		)
-
-		expect(screen.getByText('Person 1')).toBeInTheDocument()
-		// The row asked for `reorderable` itself — the array-level setting was never given — so
-		// the move controls must appear from the row's own prop, not from a fallback that only
-		// reads the array's.
-		expect(screen.getByRole('button', { name: 'down 0' })).toBeInTheDocument()
-		expect(screen.getByRole('button', { name: 'up 1' })).toBeInTheDocument()
-		await user.click(screen.getByRole('button', { name: 'Drop 0' }))
-		await user.click(screen.getByRole('button', { name: 'Save' }))
-
-		await waitFor(() => {
-			expect(onSubmit).toHaveBeenCalledWith({ people: [{ firstName: 'Grace' }] })
-		})
-	})
-
-	it('offers no move control on a row that did not ask for one', () => {
-		render(
-			<Form defaultValues={{ people: [{ firstName: 'Ada' }, { firstName: 'Grace' }] }}>
-				{(form) => (
-					<form.Array
-						name='people'
-						newItem={NEW_PERSON}
-					>
-						{({ items }) => (
-							<section>
-								{items.map((item) => (
-									<item.Item
-										key={item.key}
-										removeLabel='Drop'
-									>
-										<item.TextField
-											name='firstName'
-											label={`Name ${String(item.index)}`}
-										/>
-									</item.Item>
-								))}
-							</section>
-						)}
-					</form.Array>
-				)}
-			</Form>,
-		)
-
-		expect(screen.queryByRole('button', { name: 'up 0' })).toBeNull()
-		expect(screen.queryByRole('button', { name: 'down 0' })).toBeNull()
-		expect(screen.getByRole('button', { name: 'Drop 0' })).toBeInTheDocument()
-		expect(screen.getByRole('button', { name: 'Drop 1' })).toBeInTheDocument()
-	})
-
-	it('renders the object form of a row-level reorderable, captions and all', () => {
-		render(
-			<Form defaultValues={{ people: [{ firstName: 'Ada' }, { firstName: 'Grace' }] }}>
-				{(form) => (
-					<form.Array
-						name='people'
-						newItem={NEW_PERSON}
-					>
-						{({ items }) => (
-							<section>
-								{items.map((item) => (
-									<item.Item
-										key={item.key}
-										reorderable={{ up: { label: 'Hoist' }, down: { label: 'Sink' } }}
-									>
-										<item.TextField
-											name='firstName'
-											label={`Name ${String(item.index)}`}
-										/>
-									</item.Item>
-								))}
-							</section>
-						)}
-					</form.Array>
-				)}
-			</Form>,
-		)
-
-		// The test kit puts the caption in the button's text content, not its `aria-label`
-		// (which is `up ${index}` / `down ${index}` regardless of caption) — so this is the only
-		// assertion in the file that can tell the object form's captions apart from the default
-		// ones, `up 1`/`down 0` name-only checks elsewhere cannot.
-		expect(screen.getByRole('button', { name: 'down 0' })).toHaveTextContent('Sink')
-		expect(screen.getByRole('button', { name: 'up 1' })).toHaveTextContent('Hoist')
-	})
-})
-
 const THREE_PEOPLE: Person[] = [{ firstName: 'Ada' }, { firstName: 'Grace' }, { firstName: 'Lin' }]
 
-/**
- * The scope members the composed `form.ArrayField` never leaves anything to do with, driven
- * from the bare primitive: the indexed `remove`, and each entry's own `moveUp` / `moveDown`.
- *
- * The kit's own row wires `onMoveUp` / `onMoveDown` — a *different* closure — so a button click
- * inside `item.Item` proves nothing about these three. They are called directly here, and the
- * resulting order is read back off the rendered fields as well as off the submitted value: a
- * `moveUp` implemented as `move(index, index + 1)` moves an entry, just the wrong way, so only
- * an order assertion can tell the two apart.
- */
 function ControlsList({
 	onSubmit,
 	initial = THREE_PEOPLE,

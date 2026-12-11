@@ -22,7 +22,7 @@ const InputTextField = (
 const { Form: InputForm } = createForm({ fields: { ...testFields, TextField: InputTextField } })
 
 /**
- * Type-level guarantees of `form.Array` / `form.ArrayField`. Nothing here renders — every
+ * Type-level guarantees of `form.Array`. Nothing here renders — every
  * assertion is checked by `typecheck`.
  *
  * The item type is derived from `name`, not inferred from `newItem`. That direction is the
@@ -34,7 +34,7 @@ const { Form: InputForm } = createForm({ fields: { ...testFields, TextField: Inp
  * about a type the author never wrote. Annotating the `newItem` const cleared it, which is why
  * every example in this repo compiled and nothing caught it.
  */
-describe('form.Array / form.ArrayField — types', () => {
+describe('form.Array — types', () => {
 	it('accepts an inline newItem whose own nested array has no contextual type', () => {
 		function Inline(): ReactNode {
 			return (
@@ -178,51 +178,6 @@ describe('form.Array / form.ArrayField — types', () => {
 		expectTypeOf(Nested).toBeFunction()
 	})
 
-	it('applies the same rules to ArrayField', () => {
-		function Field(): ReactNode {
-			return (
-				<Form defaultValues={DEFAULTS}>
-					{(form) => (
-						<form.ArrayField
-							name='lines'
-							label='Lines'
-							newItem={{ name: '', members: [] }}
-						>
-							{(scope) => {
-								expectTypeOf(scope.insert).parameter(1).toEqualTypeOf<Line | undefined>()
-
-								return <>{scope.items.length}</>
-							}}
-						</form.ArrayField>
-					)}
-				</Form>
-			)
-		}
-
-		expectTypeOf(Field).toBeFunction()
-	})
-
-	it('rejects a wrong newItem on ArrayField’s `newItem` too', () => {
-		function WrongFieldItem(): ReactNode {
-			return (
-				<Form defaultValues={DEFAULTS}>
-					{(form) => (
-						<form.ArrayField
-							name='lines'
-							label='Lines'
-							// @ts-expect-error — `nmae` is not a key of `Line`; the error lands here, on `newItem`
-							newItem={{ nmae: '', members: [] }}
-						>
-							{({ items }) => <>{items.length}</>}
-						</form.ArrayField>
-					)}
-				</Form>
-			)
-		}
-
-		expectTypeOf(WrongFieldItem).toBeFunction()
-	})
-
 	it('scopes only field components to an entry', () => {
 		function EntryScope(): ReactNode {
 			return (
@@ -235,14 +190,13 @@ describe('form.Array / form.ArrayField — types', () => {
 							{({ items }) =>
 								items.map((item) => {
 									expectTypeOf(item.TextField).toBeFunction()
-									expectTypeOf(item.ArrayField).toBeFunction()
 									// @ts-expect-error — not scoped to an entry
 									expectTypeOf(item.SubmitButton).toBeFunction()
 									// @ts-expect-error — not scoped to an entry
 									expectTypeOf(item.Section).toBeFunction()
 									// @ts-expect-error — not scoped to an entry
 									expectTypeOf(item.Grid).toBeFunction()
-									return <item.Item key={item.key}>{item.index}</item.Item>
+									return <div key={item.key}>{item.index}</div>
 								})
 							}
 						</form.Array>

@@ -6,6 +6,7 @@ import { expect, test, vi } from 'vitest'
 import { createSchemaForm } from '../create-schema-form'
 import { testComponents, testFields, testFormElement } from '../test-kit'
 
+import type { ArrayButtonProps } from '../field-props'
 import type { FormSchema } from '@ez-kit/form-core'
 
 /** First match, or a failure that names the problem — `[0]` alone is possibly-undefined here. */
@@ -43,12 +44,23 @@ const schema: FormSchema<Values> = {
 	],
 }
 
-test('renders an array node and appends an entry built from the item defaults', async () => {
+test('appends an entry built from the item defaults with the configured array button', async () => {
+	const { SchemaForm: StyledSchemaForm } = createSchemaForm({
+		fields: testFields,
+		components: testComponents,
+		ArrayButton: (props: ArrayButtonProps) => (
+			<button
+				data-testid='array-button'
+				type='button'
+				{...props}
+			/>
+		),
+	})
 	const user = userEvent.setup()
 	const onSubmit = vi.fn()
 
 	render(
-		<SchemaForm
+		<StyledSchemaForm
 			schema={schema}
 			defaultValues={{ people: [] }}
 			onSubmit={({ value }) => {
@@ -57,7 +69,9 @@ test('renders an array node and appends an entry built from the item defaults', 
 		/>,
 	)
 
-	await user.click(screen.getByRole('button', { name: 'Add person' }))
+	const add = screen.getByRole('button', { name: 'Add person' })
+	expect(add).toHaveAttribute('data-testid', 'array-button')
+	await user.click(add)
 	await user.click(screen.getByRole('button', { name: 'Save' }))
 
 	// `firstName` carries a `defaultValue`; `kind` does not, so the entry has no such key at all.
@@ -144,6 +158,6 @@ test('gives each entry its position in the caption', () => {
 			onSubmit={() => {}}
 		/>,
 	)
-	const labels = screen.getAllByTestId('array-item-label')
+	const labels = document.querySelectorAll('[data-slot="form-array-item-label"]')
 	expect(labels).toHaveLength(2)
 })

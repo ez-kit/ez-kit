@@ -4,6 +4,7 @@ import { DragDropProvider } from '@dnd-kit/react'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import { useState } from 'react'
 
+import { Button } from 'shared/form/Button'
 import { Form } from 'shared/form/FormKit'
 
 import type { ArrayItemScope } from '@ez-kit/form-react'
@@ -25,9 +26,7 @@ const DEFAULTS: Order = {
 type LineItem = ArrayItemScope<Line>
 
 /**
- * One draggable row. `item.Item` takes no `ref` and spreads no props, so a sortable hook cannot
- * attach to it — this is why the example is built on the bare `form.Array` primitive instead of
- * `form.ArrayField`. `item.key` doubles as the sortable `id`: it is minted once and carried across
+ * One draggable row. `item.key` doubles as the sortable ID: it is minted once and carried across
  * every add, remove and move, which is exactly the identity `useSortable` needs to track a row
  * through a drag.
  *
@@ -48,15 +47,14 @@ function Row({ item }: { item: LineItem }) {
 			className='data-[dragging]:opacity-50 [&>td]:pt-2'
 		>
 			<td className='pr-2 align-bottom'>
-				<button
+				<Button
 					ref={handleRef}
-					type='button'
 					aria-label={`Reorder SKU ${String(item.index + 1)}`}
 					data-dragging={isDragging || undefined}
-					className='flex h-8 w-8 cursor-grab items-center justify-center rounded-sm text-muted-foreground hover:bg-muted data-[dragging]:cursor-grabbing'
+					className='h-8 w-8 cursor-grab p-0 data-[dragging]:cursor-grabbing'
 				>
 					⠿
-				</button>
+				</Button>
 			</td>
 			<td className='pr-2'>
 				<item.TextField

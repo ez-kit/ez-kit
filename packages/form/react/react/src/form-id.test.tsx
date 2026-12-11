@@ -150,22 +150,21 @@ describe('data-form-id', () => {
 									name='stay'
 									label='Stay'
 								/>
-								<form.ArrayField
+								<form.Array
 									name='people'
-									label='People'
 									newItem={{ firstName: '' }}
 								>
 									{({ items }) =>
 										items.map((item) => (
-											<item.Item key={item.key}>
+											<div key={item.key}>
 												<item.TextField
 													name='firstName'
 													label='First name'
 												/>
-											</item.Item>
+											</div>
 										))
 									}
-								</form.ArrayField>
+								</form.Array>
 								<City
 									form={form}
 									fields='address'
@@ -201,7 +200,7 @@ describe('data-form-id', () => {
 		const [formId] = ids
 		expect(formId).toBeTypeOf('string')
 		expect(document.querySelector('[data-field="address.city"]')).toHaveAttribute('data-form-id', formId)
-		expect(document.querySelector('[data-field="people"]')).toHaveAttribute('data-form-id', formId)
+		expect(document.querySelector('[data-field="people[0].firstName"]')).toHaveAttribute('data-form-id', formId)
 		expect(document.querySelector('input[data-field="custom"]')).toHaveAttribute('data-form-id', formId)
 		expect(handed.at(-1)).toEqual(expect.objectContaining({ 'data-form-id': formId }))
 	})
