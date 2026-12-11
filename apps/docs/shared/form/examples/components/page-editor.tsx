@@ -4,6 +4,7 @@ import { DragDropProvider } from '@dnd-kit/react'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import { useState } from 'react'
 
+import { Button } from 'shared/form/Button'
 import { Dialog } from 'shared/form/Dialog'
 import { Form } from 'shared/form/FormKit'
 
@@ -34,8 +35,6 @@ const INITIAL_PAGE: Page = {
 	],
 }
 const EMPTY_ITEM: Item = { id: '', title: '', description: '' }
-const buttonClass =
-	'rounded-md border px-3 py-1.5 text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40'
 const inputClass = 'min-w-0 rounded-md border bg-background px-2 py-1.5 text-sm'
 
 function QueryBuilder({
@@ -91,26 +90,22 @@ function QueryBuilder({
 							update(index, { ...rule, value: event.target.value })
 						}}
 					/>
-					<button
-						type='button'
-						className={buttonClass}
+					<Button
 						onClick={() => {
 							onChange(value.filter((_, i) => i !== index))
 						}}
 					>
 						Remove condition
-					</button>
+					</Button>
 				</div>
 			))}
-			<button
-				type='button'
-				className={buttonClass}
+			<Button
 				onClick={() => {
 					onChange([...value, { field: 'plan', operator: 'is', value: '' }])
 				}}
 			>
 				Add condition
-			</button>
+			</Button>
 		</div>
 	)
 }
@@ -124,33 +119,24 @@ function SortableItem({ item, value, edit }: { item: ArrayItemScope<Item>; value
 			data-dragging={isDragging || undefined}
 		>
 			<div className='flex items-start gap-2 p-3'>
-				<button
+				<Button
 					ref={handleRef}
-					type='button'
 					aria-label={`Reorder ${value.title}`}
-					className='cursor-grab rounded px-2 py-1 hover:bg-muted'
+					className='cursor-grab'
 				>
 					⠿
-				</button>
+				</Button>
 				<details className='min-w-0 flex-1'>
 					<summary className='cursor-pointer py-1 text-sm font-medium'>{value.title}</summary>
 					<p className='pt-2 text-sm text-muted-foreground'>{value.description}</p>
 				</details>
-				<button
-					type='button'
-					className={buttonClass}
-					onClick={edit}
-				>
-					Edit
-				</button>
-				<button
-					type='button'
-					className={buttonClass}
+				<Button onClick={edit}>Edit</Button>
+				<Button
 					aria-label={`Remove ${value.title}`}
 					onClick={item.remove}
 				>
 					Remove
-				</button>
+				</Button>
 			</div>
 		</div>
 	)
@@ -234,9 +220,7 @@ export function PageEditorExample() {
 											<h3 className='font-semibold'>Steps</h3>
 											<p className='text-sm text-muted-foreground'>Drag the handle to reorder.</p>
 										</div>
-										<button
-											type='button'
-											className={buttonClass}
+										<Button
 											onClick={() => {
 												setDialog({
 													item: EMPTY_ITEM,
@@ -248,7 +232,7 @@ export function PageEditorExample() {
 											}}
 										>
 											Add step
-										</button>
+										</Button>
 									</header>
 									<DragDropProvider
 										onDragEnd={(event) => {
@@ -288,16 +272,14 @@ export function PageEditorExample() {
 							{(isDefaultValue) => (
 								<div className='flex flex-wrap items-center gap-3'>
 									<form.SubmitButton disabled={isDefaultValue}>Save changes</form.SubmitButton>
-									<button
-										type='button'
-										className={buttonClass}
+									<Button
 										disabled={isDefaultValue}
 										onClick={() => {
 											form.reset()
 										}}
 									>
 										Discard changes
-									</button>
+									</Button>
 									<span
 										className='text-sm text-muted-foreground'
 										aria-live='polite'

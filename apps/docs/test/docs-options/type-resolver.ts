@@ -66,7 +66,7 @@ const PROBE_STORE_TYPE_NAME = 'DocsProbeStore'
 /**
  * Form data with one array path, for the JSX array prop types.
  *
- * {@link PROBE_ROW_TYPE_NAME} has none, and `ArrayProps` / `ArrayFieldProps` are generic over a
+ * {@link PROBE_ROW_TYPE_NAME} has none, and `ArrayProps` are generic over a
  * *name* constrained to the array paths of the form data — so instantiating them over the plain
  * probe row would violate the constraint.
  */
@@ -111,7 +111,7 @@ export const FEATURES_TYPE_ARGS = `<${PROBE_FEATURES_TYPE_NAME}>`
  */
 export const FORM_VALUE_TYPE_ARGS = `<${PROBE_ROW_TYPE_NAME}, string>`
 /**
- * Type-argument list for `ArrayProps` / `ArrayFieldProps`, which are `<TFormData, TName>` rather
+ * Type-argument list for `ArrayProps`, which are `<TFormData, TName>` rather
  * than `<TFormData, TValue>`: the second argument is an **array path in the first**, and the item
  * type is read from it. Hence the dedicated form data — see {@link PROBE_ARRAY_ROW_TYPE_NAME}.
  */

@@ -36,7 +36,7 @@ You install exactly one of the two flavours; it pulls the rest in and re-exports
 | `form.SubmitButton`                                                                                       | Subscribed to `canSubmit` / `isSubmitting`, so it disables itself.                             |
 | [`form.Submit`](/docs/form/submission#formsubmit)                                                         | The headless submit primitive: `canSubmit`, `isSubmitting`, `isDirty`, `formErrors`, `submit`. |
 | [`FormProvider` / `useFormContext`](/docs/form/composition/with-form#components-that-know-about-the-form) | The form for components below it, with or without a `<form>` element.                          |
-| [`form.ArrayField` / `form.Array`](/docs/form/arrays)                                                     | A repeatable group — with the kit's own chrome, or with none at all.                           |
+| [`form.Array`](/docs/form/arrays)                                                                         | A repeatable group with caller-owned layout and controls.                                      |
 | [`SchemaForm`](/docs/form/schema)                                                                         | Renders a serialisable document — the schema-driven mode.                                      |
 | [`createForm` / `createSchemaForm`](/docs/form/custom-kit)                                                | The factories: assemble any subset of fields and components; the schema one adds `SchemaForm`. |
 

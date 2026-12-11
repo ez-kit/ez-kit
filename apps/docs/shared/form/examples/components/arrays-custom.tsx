@@ -15,16 +15,7 @@ const DEFAULTS: Order = {
 	lines: [{ sku: 'EZ-100', qty: 2 }],
 }
 
-/**
- * The same data as `form-arrays`, composed by hand.
- *
- * `form.Array` renders nothing at all, so the add control can sit in the section heading — a
- * placement `form.ArrayField`'s own frame never offers, since it draws its own add control and
- * gives up no say over where it goes. The row being a `<table>` row rather than a card is a
- * different kind of freedom: `item.Item` is available here too, this example just chose not to
- * use it. Note `errors` is rendered here explicitly: nothing renders it for a bare `form.Array`,
- * and a `minLength` failure would otherwise block submit silently.
- */
+/** A repeatable group with the add button in the section heading. */
 export function ArraysCustomExample() {
 	const [saved, setSaved] = useState<Order | null>(null)
 

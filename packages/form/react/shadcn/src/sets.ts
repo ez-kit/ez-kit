@@ -1,4 +1,3 @@
-import { ArrayField } from './blocks/array'
 import { DateField, DateRangeField } from './blocks/date'
 import {
 	CheckboxField,
@@ -19,7 +18,7 @@ import type { AllFormComponents, AllFormFieldSlots } from '@ez-kit/form-react'
 /**
  * Every field kind the shadcn kit ships, keyed as `createForm({ fields })` takes them.
  *
- * Importing it is a deliberate "everything": it names all thirteen components, so a bundle that
+ * Importing it is a deliberate "everything": it names all twelve components, so a bundle that
  * reaches this object keeps the date picker and the comboboxes with it. An app that wants less
  * imports the components it renders by name instead. `satisfies AllFormFieldSlots` makes a
  * forgotten field kind a compile error.
@@ -40,7 +39,6 @@ export const allFormFields = {
 	CheckboxGroupField,
 	DateField,
 	DateRangeField,
-	ArrayField,
 } satisfies AllFormFieldSlots
 
 /** Every form-aware component the shadcn kit ships, keyed as `createForm({ components })` takes them. */

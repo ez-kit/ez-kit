@@ -4,13 +4,13 @@ import { RenderNode } from './render-node'
 import { assertGrid } from './required-components'
 
 import type { LayoutComponents, RenderNodeContext } from './render-node'
-import type { FormFieldComponents } from '../field-props'
+import type { FormFieldComponents, FormPrimitives } from '../field-props'
 import type { FormNode } from '@ez-kit/form-core'
 import type { ReactNode } from 'react'
 
 export type RenderChildrenArgs<TValues> = {
 	/** The bound field components already attached to the form instance — see `createForm`. */
-	form: FormFieldComponents<TValues>
+	form: FormFieldComponents<TValues> & Pick<FormPrimitives<TValues>, 'Array'>
 	layout: LayoutComponents
 	context: RenderNodeContext
 	/**

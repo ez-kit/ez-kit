@@ -3,8 +3,6 @@ import { useState } from 'react'
 import { useFormContext } from './form-context'
 
 import type {
-	ArrayFieldRenderProps,
-	ArrayItemRenderProps,
 	DateFieldRenderProps,
 	DateRangeFieldRenderProps,
 	AllFormFieldSlots,
@@ -212,97 +210,7 @@ function TestDateRangeField({
 	)
 }
 
-/** Minimal array chrome: enough surface for a test to drive, no styling of any kind. */
-const TestArrayFrame = ({
-	label,
-	description,
-	errors,
-	invalid,
-	children,
-	addLabel,
-	onAdd,
-	canAdd,
-	...field
-}: ArrayFieldRenderProps): ReactNode => (
-	<div
-		data-testkit='array'
-		{...field}
-	>
-		{label !== null && label !== undefined && <span data-testkit='array-label'>{label}</span>}
-		{description !== null && description !== undefined && <span data-testkit='array-description'>{description}</span>}
-		<div data-testkit='array-items'>{children}</div>
-		<button
-			type='button'
-			disabled={!canAdd}
-			onClick={onAdd}
-		>
-			{addLabel}
-		</button>
-		{invalid && <span data-testkit='array-errors'>{errors.join(', ')}</span>}
-	</div>
-)
-
-const TestArrayItem = ({
-	index,
-	label,
-	removeLabel,
-	moveUpLabel,
-	moveDownLabel,
-	disabled,
-	onRemove,
-	onMoveUp,
-	onMoveDown,
-	children,
-	...item
-}: ArrayItemRenderProps): ReactNode => (
-	<div
-		data-testkit='array-item'
-		{...item}
-	>
-		{label !== null && label !== undefined && (
-			<span
-				data-testkit='array-item-label'
-				data-testid='array-item-label'
-			>
-				{label}
-			</span>
-		)}
-		{children}
-		<button
-			type='button'
-			aria-label={`${String(removeLabel)} ${String(index)}`}
-			disabled={disabled}
-			onClick={onRemove}
-		>
-			{removeLabel}
-		</button>
-		{(onMoveUp !== undefined || onMoveDown !== undefined) && (
-			<>
-				<button
-					type='button'
-					aria-label={`up ${String(index)}`}
-					disabled={disabled === true || onMoveUp === undefined}
-					onClick={onMoveUp}
-				>
-					{moveUpLabel}
-				</button>
-				<button
-					type='button'
-					aria-label={`down ${String(index)}`}
-					disabled={disabled === true || onMoveDown === undefined}
-					onClick={onMoveDown}
-				>
-					{moveDownLabel}
-				</button>
-			</>
-		)}
-	</div>
-)
-
-/** The array frame, carrying its entry view — the shape a kit's `ArrayField` export has. */
-const TestArrayField = Object.assign(TestArrayFrame, { Item: TestArrayItem })
-
-/** The twelve field kinds and the array frame — the test kit's `fields`. */
+/** The twelve field kinds in the test kit. */
 export const testFields = {
 	TextField: ({
 		value,
@@ -779,7 +687,6 @@ export const testFields = {
 	// Two native inputs rather than a calendar: this kit exists so the adapter's own tests
 	// never depend on a real picker.
 	DateRangeField: TestDateRangeField,
-	ArrayField: TestArrayField,
 } satisfies AllFormFieldSlots
 
 /** The test kit's `<form>` element — the `FormElement` option. */

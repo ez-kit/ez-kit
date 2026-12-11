@@ -1,5 +1,5 @@
-import { BESPOKE_FIELD_KEYS, fieldTypeIdFor } from './field-registry'
-import { createArray, createArrayField } from './fields/array-field'
+import { fieldTypeIdFor } from './field-registry'
+import { createArray } from './fields/array'
 import { createCheckboxField } from './fields/checkbox-field'
 import { createCheckboxGroupField } from './fields/checkbox-group-field'
 import { createCustomField } from './fields/custom-field'
@@ -17,7 +17,7 @@ import { createTextField } from './fields/text-field'
 import { createTextareaField } from './fields/textarea-field'
 
 import type { BindableForm } from './bindable-form'
-import type { ArrayFieldSlot, FormFieldSlots } from './contract'
+import type { FormFieldSlots } from './contract'
 import type { NativeFieldLike } from './field-binding'
 import type { FormFieldComponents, FormPrimitives } from './field-props'
 import type { FormFieldRegistry, PRIMITIVE_KEYS } from './field-registry'
@@ -27,7 +27,7 @@ import type { ReactNode } from 'react'
 /**
  * One bespoke binder per built-in field kind, keyed by the slot it binds.
  *
- * `satisfies Record<…keyof FormFieldSlots…, …>` is what makes a thirteenth built-in a compile
+ * `satisfies Record<…keyof FormFieldSlots…, …>` is what makes a new built-in a compile
  * error here rather than a slot that quietly falls through to the generic binder — which
  * would still *render*, and would silently drop that kind's own coercion and option
  * handling. The distinction is not cosmetic: `createSelectField` wraps `FieldOptions`
@@ -47,7 +47,7 @@ const BUILT_IN_BINDERS = {
 	CheckboxGroupField: createCheckboxGroupField,
 	DateField: createDateField,
 	DateRangeField: createDateRangeField,
-} satisfies Record<Exclude<keyof FormFieldSlots, keyof typeof BESPOKE_FIELD_KEYS>, unknown>
+} satisfies Record<keyof FormFieldSlots, unknown>
 
 /**
  * The twelve binders at their least specific shape.
@@ -61,13 +61,11 @@ type LooseBinder = (form: BindableForm, Component: never) => (props: never) => R
 
 /**
  * The members a scope re-binds relative to its own path — an array entry and a group alike: every
- * registry key, the frame when registered, the headless `Array`, `Field` and `NativeField`. `Submit`
+ * registry key, the headless `Array`, `Field` and `NativeField`. `Submit`
  * is not among them: it has no `name` to prefix.
  */
 export function scopedMemberKeys(fields: FormFieldRegistry): readonly string[] {
-	const fieldKeys = Object.keys(fields).filter((key) => !Object.hasOwn(BESPOKE_FIELD_KEYS, key))
-	const frame = Object.hasOwn(fields, 'ArrayField') ? ['ArrayField'] : []
-	return [...fieldKeys, ...frame, 'Array', 'Field', 'NativeField']
+	return [...Object.keys(fields), 'Array', 'Field', 'NativeField']
 }
 
 /**
@@ -110,8 +108,6 @@ export function buildFieldComponents<TFormData>(
 
 	const built: Record<string, unknown> = {}
 	for (const [key, Component] of Object.entries(fields)) {
-		// Bound below, once the finished record exists — see `primitives`.
-		if (Object.hasOwn(BESPOKE_FIELD_KEYS, key)) continue
 		const binder = Object.hasOwn(BUILT_IN_BINDERS, key) ? binders[key] : undefined
 		built[key] =
 			binder === undefined
@@ -132,7 +128,7 @@ export function buildFieldComponents<TFormData>(
 	const primitives = {
 		Submit: createSubmit(form),
 		Field: createField<TFormData>(form),
-		// Replaced below, with `ArrayField`: an array's entries render the *same* field set, scoped
+		// Replaced below: an array's entries render the *same* field set, scoped
 		// to the entry, so the component needs the finished record — including, for a nested
 		// array, itself.
 		Array: () => null,
@@ -141,13 +137,7 @@ export function buildFieldComponents<TFormData>(
 	const fieldComponents = { ...built, NativeField, ...primitives } as unknown as FormFieldComponents<TFormData> &
 		FormPrimitives<TFormData>
 
-	const slot = fields.ArrayField as ArrayFieldSlot | undefined
-	const entryKeys = scopedMemberKeys(fields)
-
-	if (slot !== undefined) {
-		fieldComponents.ArrayField = createArrayField<TFormData>(form, slot, fieldComponents, entryKeys)
-	}
-	fieldComponents.Array = createArray<TFormData>(form, slot, fieldComponents, entryKeys)
+	fieldComponents.Array = createArray<TFormData>(form, fieldComponents, scopedMemberKeys(fields))
 
 	return fieldComponents
 }

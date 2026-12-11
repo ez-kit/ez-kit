@@ -1,7 +1,6 @@
 // Every component straight from its block, never through `./form`: the module that assembles the
 // prebuilt bundle names all of them, so an import routed through it is what used to drag the date
 // picker, the comboboxes and the schema renderer into a one-field form.
-export { ArrayField } from './blocks/array'
 export { DateField, DateRangeField } from './blocks/date'
 export {
 	CheckboxField,
@@ -71,8 +70,7 @@ export {
 export type {
 	AnyFormInstance,
 	AnyFormProps,
-	ArrayFieldProps,
-	ArrayFieldScope,
+	ArrayButtonProps,
 	ArrayItemScope,
 	BaseFieldProps,
 	BoundFieldComponent,
