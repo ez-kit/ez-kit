@@ -14,6 +14,8 @@ const heroui = {
 }
 
 const shadcn = {
+	baseui: dynamic(() => import('@/shared/examples/overlay-react/shadcn/baseui'), { ssr: false }),
+	'react-aria': dynamic(() => import('@/shared/examples/overlay-react/shadcn/react-aria'), { ssr: false }),
 	dialog: dynamic(() => import('@/shared/examples/overlay-react/shadcn/dialog'), { ssr: false }),
 	'alert-dialog': dynamic(() => import('@/shared/examples/overlay-react/shadcn/alert-dialog'), { ssr: false }),
 	sheet: dynamic(() => import('@/shared/examples/overlay-react/shadcn/sheet'), { ssr: false }),

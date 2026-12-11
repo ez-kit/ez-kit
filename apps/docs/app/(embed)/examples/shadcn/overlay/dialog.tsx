@@ -2,7 +2,7 @@
 
 import { useOverlayControls } from '@ez-kit/overlay-react'
 
-import { AlertDialog, Dialog, Drawer, Sheet } from '@/components/overlay-react/overlay'
+import { AlertDialog, Dialog, Drawer, Sheet } from '@/shadcn/overlay-react/radix/overlay'
 
 import type { ReactNode } from 'react'
 

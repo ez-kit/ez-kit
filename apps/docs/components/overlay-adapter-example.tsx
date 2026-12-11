@@ -9,7 +9,7 @@ export type OverlayAdapterExampleProps =
 			kit: 'heroui'
 			example: 'modal' | 'alert-dialog' | 'drawer' | 'component-props' | 'session-update' | 'imported-overlay'
 	  }
-	| { kit: 'shadcn'; example: 'dialog' | 'alert-dialog' | 'sheet' | 'drawer' }
+	| { kit: 'shadcn'; example: 'dialog' | 'alert-dialog' | 'sheet' | 'drawer' | 'baseui' | 'react-aria' }
 
 const EXAMPLES_ROOT = path.join(process.cwd(), 'shared/examples')
 
@@ -18,6 +18,17 @@ export async function OverlayAdapterExample({ kit, example }: OverlayAdapterExam
 		path.join(EXAMPLES_ROOT, 'overlay-react', kit, `${example}.tsx`),
 		EXAMPLES_ROOT,
 	)
+
+	if (kit === 'shadcn') {
+		const base = example === 'baseui' || example === 'react-aria' ? example : 'radix'
+		const installedPath = base === 'radix' ? 'overlay' : `${base}/overlay`
+		for (const file of files) {
+			file.source = file.source.replace(
+				`@/shadcn/overlay-react/${base}/overlay`,
+				`@/components/overlay-react/${installedPath}`,
+			)
+		}
+	}
 
 	return (
 		<ExamplePreview

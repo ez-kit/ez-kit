@@ -134,11 +134,11 @@ Public destroy/remove/reopen and a thenable handle are excluded. Use await handl
 
 ## D4 — UI adapters own presence and accessibility (Durable)
 
-Support shadcn/Radix and HeroUI modal and sheet/drawer presentations. No popover support and no parentId. The manager does not author portal markup, visual styling, ARIA, focus traps, scroll locks or CSS durations.
+Support the Radix UI, Base UI and React Aria bases of shadcn, as well as HeroUI, for modal and sheet/drawer presentations. No popover support and no parentId. The manager does not author portal markup, visual styling, ARIA, focus traps, scroll locks or CSS durations.
 
 Each kit supplies hooks that read current-instance controls and return lifecycle props for its native components. Applications own the JSX and can pass additional refs and native open-change handlers to the hook for composition. The overlay view connects application events such as onSaved to resolve. A form may remain independent of the manager.
 
-Modal and sheet adapters share the headless lifecycle contract. Compose HeroUI Drawer for the sheet and use Radix Dialog for both shadcn presentations. Placement remains an application prop on the native components.
+Modal and sheet adapters share the headless lifecycle contract. Use HeroUI Drawer for the sheet. Shadcn Sheet uses the dialog or modal primitive of its selected base. Placement remains an application prop on the native components.
 
 ### Presence completion
 
@@ -164,7 +164,7 @@ The inspected HeroUI upstream also has its own exit hold. Recheck the exact inst
 
 ### Adapter packaging
 
-The headless root must not import either kit or styling. Publish HeroUI Modal, AlertDialog and Drawer at @ez-kit/overlay-react/adapters/heroui with HeroUI as an optional peer. Ship shadcn Dialog, AlertDialog, Sheet and Vaul Drawer as editable source and CSS in the overlay-react registry item. The item declares Radix, Vaul and the overlay runtime as installation dependencies. Custom adapters can use the lifecycle hooks subpath. The public adapter API supplies lifecycle props. Style, size and placement props belong to native kit components. Tentative internal helper names are not public API commitments.
+The headless root must not import either kit or styling. Publish HeroUI Modal, AlertDialog and Drawer at @ez-kit/overlay-react/adapters/heroui with HeroUI as an optional peer. Ship shadcn Dialog, AlertDialog, Sheet and Drawer as editable source and CSS in a registry item per base. Sources live in `apps/docs/shadcn/overlay-react/`. Each item installs the overlay runtime and the native dependencies it uses. Radix uses Vaul Drawer. Base UI and React Aria use Base UI Drawer. Custom adapters can use the lifecycle hooks subpath. The public adapter API supplies lifecycle props. Style, size and placement props belong to native kit components. Tentative internal helper names are not public API commitments.
 
 ## D5 — Focus and context are explicit (Durable)
 

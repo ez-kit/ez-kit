@@ -113,3 +113,40 @@ test('opens a modal through imported commands from the overview', async ({ page 
 	await dialog.getByRole('button', { name: 'Done' }).click()
 	await expect(dialog).toHaveCount(0)
 })
+
+for (const base of ['baseui', 'react-aria']) {
+	test(`shadcn ${base} opens each registry wrapper and waits for native exit`, async ({ page }) => {
+		await page.goto('/docs/overlay-react/shadcn')
+		const iframe = page.getByTitle(`shadcn example: overlay/${base}`, { exact: true })
+		await iframe.scrollIntoViewIfNeeded()
+		const frame = iframe.contentFrame()
+
+		for (const name of ['Dialog', 'AlertDialog', 'Sheet', 'Drawer']) {
+			const open = frame.getByRole('button', { name: `Open ${name}`, exact: true })
+			await open.click()
+			const dialog = frame.getByRole(name === 'AlertDialog' ? 'alertdialog' : 'dialog', {
+				name: `${name} demo`,
+			})
+			await expect(dialog).toBeVisible()
+			const description = 'Confirm this action or close the overlay to try another one.'
+			await expect(dialog.getByText(description)).toBeVisible()
+			if (base === 'baseui' || name === 'AlertDialog' || name === 'Drawer') {
+				await expect(dialog).toHaveAccessibleDescription(description)
+			}
+			await dialog.getByRole('button', { name: 'Confirm' }).click()
+			await expect(frame.getByRole('status')).toHaveText(`${name} confirmed`)
+			await expect(dialog).toHaveCount(0)
+			await expect(open).toBeFocused()
+
+			await open.click()
+			await page.keyboard.press('Escape')
+			await expect(frame.getByRole('status')).toHaveText(`${name} closed (escape)`)
+			await expect(open).toBeFocused()
+		}
+
+		const source = iframe.locator('xpath=../../..')
+		await source.getByRole('button', { name: 'Show all' }).click()
+		await expect(source.locator('pre').first()).toContainText('overlay.open')
+		await expect(source.locator('pre').first()).toContainText(`@/components/overlay-react/${base}/overlay`)
+	})
+}

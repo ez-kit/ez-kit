@@ -150,3 +150,66 @@
 	flex-wrap: wrap;
 	justify-content: flex-end;
 }
+
+[data-ez-shadcn-base-drawer-backdrop] {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	background: rgb(0 0 0 / 50%);
+	opacity: calc(1 - var(--drawer-swipe-progress, 0));
+}
+
+[data-ez-shadcn-drawer-viewport] {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	pointer-events: none;
+}
+
+[data-ez-shadcn-base-drawer] {
+	pointer-events: auto;
+	translate: var(--drawer-swipe-movement-x, 0px)
+		calc(var(--drawer-swipe-movement-y, 0px) + var(--drawer-snap-point-offset, 0px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-ez-shadcn-backdrop]:is([data-entering], [data-starting-style]),
+	[data-ez-shadcn-panel='dialog']:is([data-entering], [data-starting-style]) {
+		animation: ez-overlay-fade-in 180ms ease-out;
+	}
+
+	[data-ez-shadcn-backdrop]:is([data-exiting], [data-ending-style]),
+	[data-ez-shadcn-panel='dialog']:is([data-exiting], [data-ending-style]) {
+		animation: ez-overlay-fade-out 160ms ease-in;
+	}
+
+	[data-ez-shadcn-panel]:not([data-ez-shadcn-panel='dialog'], [data-ez-shadcn-base-drawer]):is(
+			[data-entering],
+			[data-starting-style]
+		) {
+		animation: ez-overlay-slide-in 180ms ease-out;
+	}
+
+	[data-ez-shadcn-panel]:not([data-ez-shadcn-panel='dialog'], [data-ez-shadcn-base-drawer]):is(
+			[data-exiting],
+			[data-ending-style]
+		) {
+		animation: ez-overlay-slide-out 160ms ease-in;
+	}
+
+	[data-ez-shadcn-base-drawer-backdrop]:not([data-swiping]) {
+		transition: opacity calc(200ms * var(--drawer-swipe-strength, 1)) ease-out;
+	}
+
+	[data-ez-shadcn-base-drawer-backdrop]:is([data-starting-style], [data-ending-style]) {
+		opacity: 0;
+	}
+
+	[data-ez-shadcn-base-drawer]:not([data-swiping]) {
+		transition: translate calc(240ms * var(--drawer-swipe-strength, 1)) ease-out;
+	}
+
+	[data-ez-shadcn-base-drawer]:is([data-starting-style], [data-ending-style]) {
+		translate: var(--ez-overlay-shift);
+	}
+}

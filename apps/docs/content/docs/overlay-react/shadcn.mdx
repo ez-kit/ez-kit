@@ -7,21 +7,52 @@ import { OverlayAdapterExample } from '@/components/overlay-adapter-example'
 
 ## Install from the shadcn registry
 
-Add the item to an existing shadcn project. The CLI copies the wrappers and stylesheet into `components/overlay-react/` and adds the runtime dependencies to your project, including `@ez-kit/overlay-react`, Radix and Vaul.
+Choose the item for your project's shadcn base. Each item installs `@ez-kit/overlay-react` and copies editable `Dialog`, `AlertDialog`, `Sheet`, and `Drawer` wrappers into `components/overlay-react/`. The URL selects the base.
+
+| Base       | Registry item                                                                                     | Import                                          |
+| ---------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Radix UI   | [`overlay-react.json`](https://ez-kit-docs.vercel.app/r/overlay-react.json)                       | `@/components/overlay-react/overlay`            |
+| Base UI    | [`overlay-react-baseui.json`](https://ez-kit-docs.vercel.app/r/overlay-react-baseui.json)         | `@/components/overlay-react/baseui/overlay`     |
+| React Aria | [`overlay-react-react-aria.json`](https://ez-kit-docs.vercel.app/r/overlay-react-react-aria.json) | `@/components/overlay-react/react-aria/overlay` |
 
 ```bash
+# Radix UI
 npx shadcn@latest add https://ez-kit-docs.vercel.app/r/overlay-react.json
+
+# Base UI
+npx shadcn@latest add https://ez-kit-docs.vercel.app/r/overlay-react-baseui.json
+
+# React Aria
+npx shadcn@latest add https://ez-kit-docs.vercel.app/r/overlay-react-react-aria.json
 ```
 
 The install command requires the published `@ez-kit/overlay-react` runtime. Branch previews use the workspace version, so their demos can run before the first npm release.
 
-Import the copied stylesheet once from your app entry point. The stylesheet uses your shadcn theme variables with fallbacks. You can edit the copied source or pass classes to `overlay` and `content`.
+Import the copied stylesheet once from your app entry point. It uses shadcn theme variables with fallbacks. Render wrappers under `OverlayProvider` from `@ez-kit/overlay-react`. Each wrapper manages the backdrop and content refs.
 
 ```tsx
 import '@/components/overlay-react/styles.css'
 ```
 
-Import the wrappers from `@/components/overlay-react/overlay` and render them under `OverlayProvider` from `@ez-kit/overlay-react`. The examples below use the same source that the registry installs.
+## Base UI
+
+All four wrappers use `@base-ui/react`. `Sheet` accepts a `side`, and `Drawer` accepts `root={{ swipeDirection: 'down' }}`. Use `overlay` and `content` to configure the native backdrop and popup.
+
+<OverlayAdapterExample
+	kit='shadcn'
+	example='baseui'
+/>
+
+## React Aria
+
+`Dialog`, `AlertDialog`, and `Sheet` use `react-aria-components`. `Drawer` shares the Base UI implementation, as in shadcn's React Aria base. Configure `ModalOverlay`, `Modal`, and `Dialog` through the `overlay`, `content`, and `dialog` props.
+
+<OverlayAdapterExample
+	kit='shadcn'
+	example='react-aria'
+/>
+
+## Radix UI
 
 | Component     | Available parts                  | Configuration                          |
 | ------------- | -------------------------------- | -------------------------------------- |
@@ -32,28 +63,28 @@ Import the wrappers from `@/components/overlay-react/overlay` and render them un
 
 Each component also exports `Header` and `Footer`. The components render and track the backdrop and content internally. `Sheet` uses Radix with a slide-in panel. `Drawer` uses Vaul and accepts options like `root={{ direction: 'bottom' }}`. Use `AlertDialog.Cancel` around the cancel button in an alert dialog so Radix can focus it on open.
 
-## Dialog
+### Dialog
 
 <OverlayAdapterExample
 	kit='shadcn'
 	example='dialog'
 />
 
-## AlertDialog
+### AlertDialog
 
 <OverlayAdapterExample
 	kit='shadcn'
 	example='alert-dialog'
 />
 
-## Sheet
+### Sheet
 
 <OverlayAdapterExample
 	kit='shadcn'
 	example='sheet'
 />
 
-## Drawer
+### Drawer
 
 <OverlayAdapterExample
 	kit='shadcn'

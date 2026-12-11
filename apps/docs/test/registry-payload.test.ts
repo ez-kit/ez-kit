@@ -35,6 +35,8 @@ const SHADCN_PKG = resolve(__dirname, '../../../packages/data-grid/react/shadcn/
 const GRID_ITEM = 'data-grid'
 const DND_ITEM = 'data-grid-dnd'
 const OVERLAY_ITEM = 'overlay-react'
+const BASEUI_OVERLAY_ITEM = 'overlay-react-baseui'
+const ARIA_OVERLAY_ITEM = 'overlay-react-react-aria'
 
 type RegistryFile = { path: string; type: string; target: string; content?: string }
 type Payload = {
@@ -82,7 +84,13 @@ describe('the shadcn registry index', () => {
 		 * browsing the registry, while still being installable by URL, so the inconsistency would not
 		 * announce itself.
 		 */
-		expect(readIndex().items.map((item) => item.name)).toEqual([GRID_ITEM, DND_ITEM, OVERLAY_ITEM])
+		expect(readIndex().items.map((item) => item.name)).toEqual([
+			GRID_ITEM,
+			DND_ITEM,
+			OVERLAY_ITEM,
+			BASEUI_OVERLAY_ITEM,
+			ARIA_OVERLAY_ITEM,
+		])
 	})
 })
 
@@ -270,5 +278,26 @@ describe('the overlay-react registry payload', () => {
 		expect(payload.files[0]?.content).toContain('@ez-kit/overlay-react/adapters/hooks')
 		expect(payload.files[0]?.content).not.toContain('@ez-kit/overlay-react/adapters/shadcn')
 		expect(payload.files[1]?.content).toContain('data-ez-shadcn-panel')
+	})
+})
+
+describe.each([
+	{ item: BASEUI_OVERLAY_ITEM, base: 'baseui', packages: ['@base-ui/react'] },
+	{ item: ARIA_OVERLAY_ITEM, base: 'react-aria', packages: ['@base-ui/react', 'react-aria-components'] },
+])('the $item registry payload', ({ item, base, packages }) => {
+	it('ships a self-contained implementation with only its own primitive dependencies', () => {
+		const { dependencies, registryDependencies, files } = readPayload(item)
+		expect(dependencyNames(dependencies).sort()).toEqual([...packages, '@ez-kit/overlay-react', 'zustand'].sort())
+		expect(registryDependencies).toEqual([])
+		expect(files.map(({ target }) => target)).toEqual([
+			`components/overlay-react/${base}/overlay.tsx`,
+			'components/overlay-react/styles.css',
+			'components/overlay-react/shared/base-drawer.tsx',
+			'components/overlay-react/shared/base-presence.ts',
+			'components/overlay-react/shared/parts.tsx',
+		])
+		expect(files[0]?.content).toContain("from '../shared/base-drawer'")
+		expect(files[2]?.content).toContain("from '@base-ui/react/drawer'")
+		expect(files[3]?.content).toContain("from '@ez-kit/overlay-react/adapters/hooks'")
 	})
 })

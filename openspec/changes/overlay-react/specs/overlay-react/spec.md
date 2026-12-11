@@ -131,8 +131,8 @@ shadcn and HeroUI SHALL expose lifecycle prop hooks for modal and sheet/drawer c
 
 #### Scenario: Install shadcn overlays
 
-- **WHEN** a caller installs the overlay-react shadcn registry item
-- **THEN** it copies editable overlay wrappers and styles into their app and installs the runtime, Radix and Vaul dependencies.
+- **WHEN** a caller installs the overlay-react shadcn registry item for their base
+- **THEN** it copies editable overlay wrappers and styles into their app and installs the runtime and the native dependencies for that base.
 
 #### Scenario: Shared window body
 

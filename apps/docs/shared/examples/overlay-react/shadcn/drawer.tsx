@@ -3,8 +3,8 @@
 import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
 import { useState } from 'react'
 
-import { Drawer } from '@/components/overlay-react/overlay'
 import { Button } from '@/components/ui/button'
+import { Drawer } from '@/shadcn/overlay-react/radix/overlay'
 
 function Example() {
 	const overlay = useOverlay()
