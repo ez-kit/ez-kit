@@ -70,7 +70,7 @@ export type FilterModelContext = {
 }
 
 type FilterModelBase = {
-	/** The filter's `columnFilters` key — the column id or the field id. */
+	/** The column id. */
 	id: string
 	/** The column's string header (falling back to its id), or the field's `header`. */
 	label: string
@@ -157,7 +157,7 @@ export type PlainFilterModel = FilterModelBase & {
 }
 
 /**
- * Everything a filter control needs to know about one filter target — a column or a field —
+ * Everything a filter control needs to know about one column filter,
  * resolved the way the grid's own controls resolve it. Data and callbacks only — no element — so a
  * kit's own filter component can be driven from it.
  */
@@ -270,7 +270,7 @@ function facetedItems(facetMap: Map<unknown, number>, index: ReadonlyMap<string,
  */
 function resolveFilterItems(target: FilterTarget, options: ListSnapshot | undefined): FilterItem[] {
 	const facetedEnabled = target.meta.filtering?.faceted === true
-	const facetMap = facetedEnabled ? target.facetedValues?.() : undefined
+	const facetMap = facetedEnabled ? target.facetedValues() : undefined
 	if (options !== undefined) return withCounts(options.items, facetMap)
 	if (facetMap) return facetedItems(facetMap, target.facetedIndex?.())
 	return []
@@ -420,7 +420,7 @@ export function filterName(target: FilterTarget, messages: GridMessages): string
 }
 
 /**
- * Resolves one filter target's model — a column's or a field's: its operators as their
+ * Resolves a column filter's model: its operators as their
  * definitions state them, the current operator and value, the editor they call for, the values on offer, the
  * presets, the debounce, the summary and the setters.
  *

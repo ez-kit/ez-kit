@@ -1516,7 +1516,7 @@ export function useDataGrid<TFeatures extends TableFeatures, TRow extends object
 		visibility: visibilityEnabled,
 		sorting: sortingEnabled,
 		sortReorder,
-		filtering: { debounce: filteringDebounce, fields: erasedCoreGrid.filterFields ?? [] },
+		filtering: { debounce: filteringDebounce },
 		globalFiltering: normalizedGlobalFiltering,
 		pagination: {
 			enabled: isPagedPagination,

@@ -19,13 +19,12 @@ import type { ReactNode } from 'react'
 const NO_LISTS: ItemsLists = { options: undefined, labels: undefined }
 
 /**
- * One filter target — a filterable column or a field from `filtering.fields` — as the panel
- * resolved it.
+ * One column filter as the panel resolved it.
  */
 export type DataGridFilterTarget = {
-	/** The filter's `columnFilters` key — the column id or the field id. */
+	/** The column id. */
 	id: string
-	/** The column's string header (falling back to its id), or the field's `header`. */
+	/** The column's string header, falling back to its id. */
 	label: string
 	/** Human-readable current value, or the "Any" placeholder when unset. */
 	valueDisplay: string
@@ -44,16 +43,13 @@ export type DataGridFilterTarget = {
 	 * setters. What a panel built on a kit's own filter controls reads instead of `input`.
 	 */
 	filter: FilterModel
-	/**
-	 * Where the filter comes from: `{ kind: 'column', column }` for a column, `{ kind: 'field' }` for
-	 * a field. Most panels never need it — `filter` and `id` are the whole of what they read.
-	 */
+	/** The column that owns the filter. */
 	source: FilterSource
 }
 
 /** What a `<DataGrid.FilterPanel>` render function receives. */
 export type DataGridFilterPanelRenderArgs = {
-	/** The filterable columns in column order, then the fields in the order they were declared. */
+	/** The filterable columns in column order. */
 	filters: DataGridFilterTarget[]
 	/** True when at least one target currently has a filter value. */
 	hasActiveFilter: boolean
@@ -83,8 +79,8 @@ export type DataGridFilterPanelProps = {
 	/**
 	 * Custom panel content, replacing the kit's `FilterPanel` chrome and its chips.
 	 *
-	 * The panel still renders nothing at all when the grid has nothing to filter — no filtered row
-	 * model, no filterable column and no offered field — so `children` are not called then.
+	 * The panel still renders nothing at all when the grid has nothing to filter — filtering is off or there
+	 * are no filterable columns — so `children` are not called then.
 	 *
 	 * A render function receives what {@link useFilters} returns: each target's ready-made `input`
 	 * beside its `filter` model, and the panel's whole `value` with a `setValue` that writes it in
@@ -109,14 +105,13 @@ export type DataGridFilterPanelProps = {
 }
 
 /**
- * The grid's filters as a panel sees them: the filterable columns and the offered fields, with
+ * The grid's filters as a panel sees them: the filterable columns with
  * their labels, value summaries, filter models and ready-made controls, plus the panel's whole
  * value and a setter that writes it in one state change. What `<FilterPanel>` and `<Filter>`
  * render from, and what a panel built on a kit's own filter component reads anywhere under
  * `<DataGrid>`.
  *
- * `undefined` when the grid has nothing to filter (no filtered row model, no filterable column and
- * no offered field), which is what makes both components render nothing in those states.
+ * `undefined` when the grid has nothing to filter (filtering is off or there are no filterable columns), which is what makes both components render nothing in those states.
  *
  * @example
  * ```tsx
@@ -149,8 +144,8 @@ export function useResolvedFilters(onlyId?: string): UseFiltersResult | undefine
 			const targets = collectFilterTargets(table).filter((target) => onlyId === undefined || target.id === onlyId)
 			return targets.flatMap((target) => [
 				target.id,
-				target.source.kind === 'column' ? target.source.column.getIsVisible() : true,
-				target.meta.filtering?.faceted === true ? target.facetedValues?.() : undefined,
+				target.source.column.getIsVisible(),
+				target.meta.filtering?.faceted === true ? target.facetedValues() : undefined,
 				target.facetedIndex?.(),
 			])
 		},
@@ -229,8 +224,7 @@ export function useResolvedFilters(onlyId?: string): UseFiltersResult | undefine
 }
 
 /**
- * Compound member: standalone surface that renders one filter chip per filter target — every
- * filterable column, then every field from `filtering.fields`.
+ * Compound member: standalone surface that renders one chip per filterable column.
  *
  * Each chip shows `{label}: {value or "Any"}`. Clicking the chip opens a kit-provided popover whose
  * body is the regular filter input (the same `renderFilterInput` a column's header uses).

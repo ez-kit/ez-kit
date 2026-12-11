@@ -266,7 +266,7 @@ function mapColumn<TRow extends object>(
 		result.accessorFn = accessorFn
 	}
 
-	// Operator-aware filtering, resolved by the rule table-level filter fields share. Everything
+	// Operator-aware filtering. Everything
 	// resolved lands on `meta.filtering` under the name of the column option it came from — see
 	// `ColumnFilteringMeta`.
 	const resolvedFiltering = resolveFiltering(id ?? accessorKey ?? '?', filtering, cellDef?.type, {

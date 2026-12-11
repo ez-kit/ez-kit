@@ -40,6 +40,27 @@ function RemoveDevice({ id }: { id: number }) {
 }
 ```
 
+## Wait for a mutation before closing a dialog
+
+Use `mutate` for a button that can show pending and error state beside the action. Use
+`mutateAsync` when the caller must wait for success before doing something else. For example,
+replace the click handler above with this one to close a confirmation dialog after deletion.
+
+```tsx
+async function confirmDelete() {
+	try {
+		await m.mutateAsync({ id })
+	} catch {
+		// The existing error message reads m.error. Keep the dialog open.
+		return
+	}
+	closeDialog()
+}
+```
+
+Wire `confirmDelete` to the confirm button inside `children(m)`, where the mutation result is
+available. Keep the button disabled while `m.isPending`.
+
 ## Rendering and errors
 
 See [Mutation workflows](/docs/query-react/mutation-workflows) for live examples of invalidation,
@@ -51,8 +72,7 @@ while you render its progress and errors alongside it. Returning the same elemen
 positions preserves their React state; conditional rendering inside `children` is yours to control.
 
 `m` is the native result, including `mutate`, `mutateAsync`, `reset`, `variables`, `data`,
-`error`, `isPending` and the other TanStack fields. `mutateAsync` returns the original promise;
-handle its rejection when using it in an event handler.
+`error`, `isPending` and the other TanStack fields.
 
 Errors stay in `m.error` by default. Native `throwOnError` options and QueryClient defaults are
 honored. `QueryProvider` supplies fallbacks only for `Query` and does not change mutation behavior.

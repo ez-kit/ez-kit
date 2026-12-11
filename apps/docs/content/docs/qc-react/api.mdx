@@ -12,6 +12,10 @@ description: Connected grid source options, native reads and observer policy.
 | `createDataGridSource` | Build a collection source with typed grid criteria and actions.                  |
 | `GridCollectionParams` | The applied sorting, column filters and global filter passed as `input.params`.  |
 
+`withQuery(bundle)` accepts the `DataGridBundle` returned by `createDataGrid`. The connected
+hook accepts `QueryGridConfig` and returns a `DataTable` whose row type comes from the source.
+See [headless usage](/docs/qc-react/headless#use-the-connected-table) for the hook and component forms.
+
 ## Applied parameters
 
 `read.prepareArgs(input)` receives applied `input.params.sorting`, `input.params.columnFilters` and `input.params.globalFilter`. Pending draft criteria take effect when applied. The input also includes `pageSize` and the mode-specific `pageIndex` or `pageParam`.

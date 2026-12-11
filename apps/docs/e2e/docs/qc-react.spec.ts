@@ -41,7 +41,7 @@ test('grid CRUD and Orval recipes are reachable from the guide', async ({ page }
 			await expect(frame.contentFrame().getByRole('table')).toBeVisible({ timeout: 1000 })
 		}).toPass({ timeout: 15000 })
 	}
-	await expect(page.getByRole('link', { name: 'Orval recipe' })).toHaveAttribute('href', '/docs/qc-react/orval')
+	await expect(page.getByRole('link', { name: 'Orval guide' })).toHaveAttribute('href', '/docs/qc-react/orval')
 	await page.goto('/docs/qc-react/orval')
 	await expect(page.getByRole('heading', { name: /Generate fetchers, without hooks/ })).toBeVisible()
 	await expect(page.getByRole('link', { name: 'the native source contract' })).toHaveAttribute(

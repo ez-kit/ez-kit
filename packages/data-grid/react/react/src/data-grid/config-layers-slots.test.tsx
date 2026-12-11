@@ -179,30 +179,6 @@ describe('filtering.config — MultiSelectFilter', () => {
 			items: [{ value: 'open', label: 'Open' }],
 		})
 	})
-
-	it('reaches the multi-select of a filter field', async () => {
-		const user = userEvent.setup()
-		const { received } = renderWithLayout(FilterPanelLayout, {
-			filtering: {
-				manual: true,
-				fields: [
-					{
-						id: 'warehouse',
-						header: 'Warehouse',
-						cell: { type: 'select', config: { items: [{ value: 'msk', label: 'Moscow' }] } },
-						filtering: { operators: true, config: { mode: 'tags' } },
-					},
-				],
-			},
-		})
-
-		await user.click(screen.getByRole('button', { name: /Warehouse/ }))
-
-		expect(lastFor(received.multiSelect, 'Filter Warehouse…')?.config).toEqual({
-			items: [{ value: 'msk', label: 'Moscow' }],
-			mode: 'tags',
-		})
-	})
 })
 
 describe('filtering.config — the other filter controls', () => {

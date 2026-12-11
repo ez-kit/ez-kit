@@ -1,0 +1,124 @@
+---
+title: Connect a headless grid
+description: Use the connected table with custom rendering, or supply rows and CRUD handlers from RTK Query.
+---
+
+Both versions of `useDataGrid` return a table object. Choose the hook based on where your
+queries run.
+
+- **TanStack Query with `qc-react`.** Pass a `dataSource` to the connected hook. The connector
+  loads rows and wires up the CRUD operations defined on the source.
+- **RTK Query, local state or another data layer.** Pass `data`, loading state and CRUD callbacks
+  to the ordinary hook. Your application handles requests and refreshing rows after a write.
+
+## Use the connected table
+
+Reuse the [grid bundle and columns](/docs/qc-react#connect-a-bundle) from the quick start and the
+[`dataSource` with CRUD operations](/docs/qc-react/crud#1-keep-the-list-read-and-add-mutations).
+Create the connected bundle once, outside your component. Mount the component under the same
+`QueryClientProvider` as the connected grid.
+
+```tsx
+'use client'
+
+import { withQuery } from '@ez-kit/qc-react/data-grid'
+
+const { DataGrid, useDataGrid } = withQuery(gridBundle)
+
+export function UsersGrid() {
+	const table = useDataGrid({
+		columns,
+		dataSource,
+		getRowId: (user) => user.id,
+		pagination: { mode: 'pages', pageSize: 20 },
+		creating: { mode: 'modal' },
+		editing: { mode: 'modal' },
+		deleting: { confirmation: true },
+	})
+
+	return <DataGrid table={table} />
+}
+```
+
+You can use the table methods to build your own controls. For example, a button can call
+`table.creating.start()` to open the configured create form. When you need the native query result
+in a child, render the connected component with its `dataSource` prop and use
+[`useGridQuery()`](/docs/qc-react/api#refresh-from-a-custom-toolbar) inside it. The hook form shown
+above returns the table.
+
+## Connect CRUD to an ordinary grid
+
+With RTK Query, keep the grid under your app's Redux provider. Use the ordinary `useDataGrid`
+with rows from the RTK Query result and callbacks that call the mutation triggers. The
+`dataSource` prop belongs to the `withQuery` connector.
+
+In this example, the RTK Query API module exports a list hook and three mutation hooks. `getUsers` returns the complete
+`User[]` list, `createUser` accepts a draft, `updateUser` expects `{ id, body }`, and
+`deleteUser` takes an ID. The grid uses the shadcn bundle's ordinary hook.
+
+```tsx
+'use client'
+
+import { createColumns, DataGrid, useDataGrid } from '@ez-kit/data-grid-shadcn'
+
+import {
+	useCreateUserMutation,
+	useDeleteUserMutation,
+	useGetUsersQuery,
+	useUpdateUserMutation,
+	type User,
+} from './users-api'
+
+const emptyUsers: User[] = []
+const columns = createColumns<User>([{ accessorKey: 'name', header: 'Name' }])
+
+export function UsersGrid() {
+	const users = useGetUsersQuery()
+	const [createUser] = useCreateUserMutation()
+	const [updateUser] = useUpdateUserMutation()
+	const [deleteUser] = useDeleteUserMutation()
+
+	const table = useDataGrid({
+		columns,
+		data: users.data ?? emptyUsers,
+		getRowId: (user) => user.id,
+		state: {
+			loading: {
+				isPending: users.isLoading,
+				isFetching: users.isFetching,
+				isError: users.isError,
+				error: users.error,
+			},
+		},
+		creating: {
+			mode: 'modal',
+			onSave: async ({ values }) => {
+				await createUser(values).unwrap()
+			},
+		},
+		editing: {
+			mode: 'modal',
+			onSave: async ({ rowId, values }) => {
+				await updateUser({ id: rowId, body: values }).unwrap()
+			},
+		},
+		deleting: {
+			confirmation: true,
+			onDelete: async ({ rowId }) => {
+				await deleteUser(rowId).unwrap()
+			},
+		},
+	})
+
+	return <DataGrid table={table} />
+}
+```
+
+`.unwrap()` rejects when a mutation fails. The grid waits for the callback and can keep a failed
+edit open so the user can retry. Configure the RTK Query list endpoint with `providesTags` and the
+write endpoints with matching `invalidatesTags` to refresh the list after a write.
+
+Here the update callback builds `{ id, body }` inline. That plays the same role as `prepareArgs`
+on a `dataSource`. Extract the mapping into a function when another caller needs it too.
+For a list whose API owns paging or filtering, wire those options to your query arguments using
+[Server-side data](/docs/data-grid/state/server-side).
