@@ -89,6 +89,7 @@ function PlainSelectField({
 							key={option.value}
 							id={option.value}
 							textValue={option.label}
+							{...(option.disabled !== undefined ? { isDisabled: option.disabled } : {})}
 						>
 							{option.label}
 							<ListBox.ItemIndicator />
