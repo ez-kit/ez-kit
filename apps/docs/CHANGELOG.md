@@ -1,5 +1,14 @@
 # @ez-kit/docs
 
+## 0.3.6
+
+### Patch Changes
+
+- Updated dependencies [5e906fb]
+  - @ez-kit/form-react@0.6.0
+  - @ez-kit/form-heroui@0.7.0
+  - @ez-kit/form-shadcn@0.6.0
+
 ## 0.3.5
 
 ### Patch Changes
