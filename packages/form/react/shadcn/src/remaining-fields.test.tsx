@@ -132,6 +132,33 @@ describe('@ez-kit/form-shadcn date fields', () => {
 
 		expect(screen.getByLabelText('Stay')).toBeInTheDocument()
 	})
+
+	it('preserves years below 100 in single dates and both ends of a range', () => {
+		const start = '0000-02-29'
+		const end = '0099-01-02'
+		const startLabel = new Date(`${start}T12:00:00`).toLocaleDateString()
+		const endLabel = new Date(`${end}T12:00:00`).toLocaleDateString()
+
+		render(
+			<Form defaultValues={{ born: end, stay: { start, end } }}>
+				{(form) => (
+					<>
+						<form.DateField
+							name='born'
+							label='Born'
+						/>
+						<form.DateRangeField
+							name='stay'
+							label='Stay'
+						/>
+					</>
+				)}
+			</Form>,
+		)
+
+		expect(screen.getByLabelText('Born')).toHaveTextContent(endLabel)
+		expect(screen.getByLabelText('Stay')).toHaveTextContent(`${startLabel} – ${endLabel}`)
+	})
 })
 
 type SectionValues = { name: string; age: string }

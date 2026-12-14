@@ -318,6 +318,113 @@ describe('@ez-kit/form-heroui — props beyond the contract reach the input', ()
 	})
 })
 
+it('clears a populated number field to undefined after blur', async () => {
+	const user = userEvent.setup()
+
+	render(
+		<Form defaultValues={{ age: 25 }}>
+			{(form) => (
+				<>
+					<form.NumberField
+						name='age'
+						label='Age'
+					/>
+					<form.Subscribe selector={(state) => state.values.age}>
+						{(age) => <output>{String(age)}</output>}
+					</form.Subscribe>
+				</>
+			)}
+		</Form>,
+	)
+
+	const input = screen.getByRole('textbox', { name: 'Age' })
+	const value = screen.getByRole('status')
+	expect(input).toHaveValue('25')
+
+	await user.clear(input)
+	await user.tab()
+
+	expect(input).not.toHaveFocus()
+	expect(input).toHaveValue('')
+	expect(value).toHaveTextContent(/^undefined$/)
+
+	await user.type(input, '0')
+	await user.tab()
+
+	expect(value).toHaveTextContent(/^0$/)
+})
+
+it('preserves numbers below the minimum until form validation rejects them', async () => {
+	const user = userEvent.setup()
+	const submit = vi.fn()
+
+	render(
+		<Form
+			defaultValues={{ age: 5 }}
+			onSubmit={({ value }) => {
+				submit(value)
+			}}
+		>
+			{(form) => (
+				<>
+					<form.NumberField
+						name='age'
+						label='Age'
+						min={10}
+						validate={{ min: 10 }}
+					/>
+					<form.Subscribe selector={(state) => state.values.age}>{(age) => <output>{age}</output>}</form.Subscribe>
+					<form.SubmitButton>Save</form.SubmitButton>
+				</>
+			)}
+		</Form>,
+	)
+
+	const input = screen.getByRole('textbox', { name: 'Age' })
+	const value = screen.getByRole('status')
+	expect(input).toHaveValue('5')
+	expect(value).toHaveTextContent(/^5$/)
+
+	await user.clear(input)
+	await user.type(input, '7')
+	await user.tab()
+	expect(input).toHaveValue('7')
+	expect(value).toHaveTextContent(/^7$/)
+
+	await user.click(screen.getByRole('button', { name: 'Save' }))
+	expect(input).toHaveAttribute('aria-invalid', 'true')
+	expect(submit).not.toHaveBeenCalled()
+})
+
+it('keeps disabled options unselectable in a plain select', async () => {
+	const user = userEvent.setup()
+
+	render(
+		<Form defaultValues={{ role: 'user' }}>
+			{(form) => (
+				<>
+					<form.SelectField
+						name='role'
+						label='Role'
+						options={[
+							{ label: 'User', value: 'user' },
+							{ label: 'Admin', value: 'admin', disabled: true },
+						]}
+					/>
+					<form.Subscribe selector={(state) => state.values.role}>{(role) => <output>{role}</output>}</form.Subscribe>
+				</>
+			)}
+		</Form>,
+	)
+
+	const value = screen.getByRole('status')
+	await user.click(screen.getByRole('button', { name: /role/i }))
+	const option = await screen.findByRole('option', { name: 'Admin' })
+	expect(option).toHaveAttribute('aria-disabled', 'true')
+	await user.click(option)
+	expect(value).toHaveTextContent(/^user$/)
+})
+
 describe('the step flow and the form-schema helpers', () => {
 	it('re-exports revalidateLogic, useStep and useSteps from the adapter', () => {
 		expect(typeof kit.revalidateLogic).toBe('function')

@@ -111,12 +111,15 @@ export function NumberField(props: NumberFieldRenderProps & NumberFieldKitProps)
 
 	return (
 		<HeroNumberField
+			// Keep the displayed number aligned with form state when it falls outside the bounds.
+			commitBehavior='validate'
 			{...root}
-			onChange={onChange}
+			onChange={(next) => {
+				onChange(Number.isNaN(next) ? undefined : next)
+			}}
 			name={name}
-			// An empty numeric control has no number, and React Aria reads an explicit
-			// `undefined` differently from an absent prop under `exactOptionalPropertyTypes`.
-			{...(value !== undefined ? { value } : {})}
+			// React Aria uses NaN for an empty controlled number field.
+			value={value ?? Number.NaN}
 			{...(min !== undefined ? { minValue: min } : {})}
 			{...(max !== undefined ? { maxValue: max } : {})}
 			{...fieldRoot(state)}
