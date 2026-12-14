@@ -1,5 +1,11 @@
 # @ez-kit/form-react
 
+## 0.6.0
+
+### Minor Changes
+
+- 5e906fb: Breaking change: build repeatable JSX fields with `form.Array` and render the list's layout and controls in its render prop. Existing `SchemaForm` array nodes use the same primitive and render their configured controls with buttons from the bundled UI kit.
+
 ## 0.5.1
 
 ### Patch Changes
