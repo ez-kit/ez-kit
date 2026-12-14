@@ -2,25 +2,20 @@
 
 import { createContext, useContext } from 'react'
 
-import type { ComponentType, ReactNode } from 'react'
+import type { ComponentType, ReactNode, Ref } from 'react'
 
-/**
- * The docs-only plain button for the form examples — the `shared/form/Dialog.tsx` analogue for a
- * control an example draws itself.
- *
- * A form kit ships the form's own controls (`SubmitButton`, the array's add and remove), not a
- * general-purpose button: an app already has one. An example that composes its own controls — a
- * headless `form.Array` with the add control in the section heading, say — renders this, and each
- * embed route supplies its kit's button, so one source file runs under both kits.
- *
- * Like `Dialog`, the import in the displayed source is **not** rewritten to a package: this is the
- * docs' own stand-in for whatever button the reader's app already has.
- */
-
+/** Props shared by the kit buttons used in the form examples. */
 export type ButtonProps = {
 	children: ReactNode
-	onClick: () => void
+	onClick?: (() => void) | undefined
+	onBlur?: () => void
 	disabled?: boolean | undefined
+	id?: string
+	ref?: Ref<HTMLButtonElement>
+	className?: string
+	'aria-label'?: string
+	'aria-pressed'?: boolean
+	'data-dragging'?: boolean | undefined
 }
 
 /** The one presentational piece a UI kit has to provide for the examples' own controls. */

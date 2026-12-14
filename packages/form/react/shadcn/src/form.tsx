@@ -2,7 +2,7 @@
 
 import { createForm, createSchemaForm } from '@ez-kit/form-react'
 
-import { FormElement } from './blocks/form-parts'
+import { ArrayButton, FormElement } from './blocks/form-parts'
 import { allFormComponents, allFormFields } from './sets'
 
 import type { FormBundle, SchemaFormBundle } from '@ez-kit/form-react'
@@ -32,6 +32,7 @@ const schemaKit: KitSchemaFormBundle = /* @__PURE__ */ createSchemaForm({
 	FormElement,
 	fields: allFormFields,
 	components: allFormComponents,
+	ArrayButton,
 })
 
 export const useForm: KitFormBundle['useForm'] = (options) => kit.useForm(options)

@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from 'shared/form/Button'
 import { Form } from 'shared/form/FormKit'
 
 const SEAT_CHOICES = [1, 2, 3, 4]
@@ -33,35 +34,28 @@ export function NativeApiExample() {
 									className='flex items-center gap-2'
 								>
 									{SEAT_CHOICES.map((count, index) => (
-										<button
+										<Button
 											key={count}
-											id={index === 0 ? id : undefined}
-											type='button'
+											{...(index === 0 && { id })}
 											aria-pressed={value === count}
 											onClick={() => {
 												onChange(count)
 											}}
 											onBlur={onBlur}
-											className={
-												value === count
-													? 'rounded-md bg-black px-3 py-1 text-sm text-white dark:bg-white dark:text-black'
-													: 'rounded-md border border-black/20 px-3 py-1 text-sm dark:border-white/25'
-											}
+											className='aria-pressed:ring-2'
 										>
 											{count}
-										</button>
+										</Button>
 									))}
 								</div>
-								<button
-									type='button'
+								<Button
 									onClick={() => {
 										onChange(0)
 									}}
 									onBlur={onBlur}
-									className='px-2 py-1 text-sm underline opacity-70'
 								>
 									Clear
-								</button>
+								</Button>
 								{invalid && (
 									<p
 										id={`${id}-error`}

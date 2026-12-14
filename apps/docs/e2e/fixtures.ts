@@ -57,9 +57,7 @@ export type GridFixture = {
  * The form counterpart of {@link GridFixture}, and kit-agnostic for the same reason:
  * `@ez-kit/form-react` stamps `data-field` (the field's **full path**, `members[1].email` and
  * all) and `data-field-type` on every field it renders, and both kits spread them onto the
- * element that wraps the control. An array's entries are the one place a kit authors a slot of
- * its own — `form-array-item` — and both kits write that literal, so a spec addressing it is
- * addressing the contract rather than a kit.
+ * element that wraps the control. The JSX and schema array examples both mark their rows with `form-array-item`.
  *
  * The controls are reached by ARIA role and by the caption the example gave them, exactly as
  * `editing.spec.ts` reaches the grid's: the kits disagree about what an icon button *is*
@@ -186,7 +184,7 @@ export async function toggle(checkbox: Locator): Promise<void> {
 	await checkbox.locator('xpath=ancestor-or-self::label[1]').or(checkbox).first().click()
 }
 
-/** An array entry's chrome, the one slot both form kits author for themselves. */
+/** A row rendered by an array example. */
 const ARRAY_ITEM = '[data-slot="form-array-item"]'
 
 function createForm(page: Page, kit: Kit): FormFixture {

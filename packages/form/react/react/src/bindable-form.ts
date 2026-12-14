@@ -11,7 +11,7 @@ import type { ReactNode } from 'react'
  *
  * `readonly unknown[]` is the `array` field's whole value: a list of item objects whose shape
  * this layer cannot know, written back wholesale on every add, remove and move. It is the one
- * member deliberately wider than the rest, and the consumer-facing `ArrayFieldProps` is where
+ * member deliberately wider than the rest, and the consumer-facing `ArrayProps` is where
  * the item type stays precise.
  */
 export type FieldValue = string | number | boolean | OptionValue[] | DateRangeValue | readonly unknown[] | undefined

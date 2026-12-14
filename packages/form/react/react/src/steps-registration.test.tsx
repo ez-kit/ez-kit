@@ -102,22 +102,21 @@ function Flow(): ReactNode {
 								/>
 							)}
 						</form.FormGroup>
-						<form.ArrayField
+						<form.Array
 							name='people'
 							newItem={{ firstName: '' }}
-							removeLabel='Remove'
 						>
 							{({ items }) =>
 								items.map((item) => (
-									<item.Item key={item.key}>
+									<div key={item.key}>
 										<item.TextField
 											name='firstName'
 											label='First name'
 										/>
-									</item.Item>
+									</div>
 								))
 							}
-						</form.ArrayField>
+						</form.Array>
 						<form.Field name='guest'>
 							{(field) => (
 								<input

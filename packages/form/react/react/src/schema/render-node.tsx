@@ -15,20 +15,24 @@ import { useOptionSourceParams } from '../options/use-source-params'
 import { resolveBlockProps } from './block-props'
 import { renderChildren } from './render-children'
 import {
-	assertComponent,
 	BUILT_IN_SLOT_BY_TYPE,
 	isBuiltInFieldType,
 	missingBlockMessage,
 	missingBuiltInFieldMessage,
 	missingCustomFieldMessage,
-	MissingComponentMessage,
 } from './required-components'
 import { useConditionValue } from './use-condition'
 
 import type { ConditionSubscribableForm } from './use-condition'
 import type { BindableForm, FieldValue } from '../bindable-form'
 import type { FormComponentRegistry, FormComponents, GridSlot } from '../contract'
-import type { ArrayFieldProps, ArrayReorderable, BuiltInFieldComponents, FormFieldComponents } from '../field-props'
+import type {
+	ArrayButtonProps,
+	ArrayProps,
+	BuiltInFieldComponents,
+	FormFieldComponents,
+	FormPrimitives,
+} from '../field-props'
 import type { CustomFieldRegistry } from './registries'
 import type {
 	AnyArrayNode,
@@ -43,7 +47,7 @@ import type {
 	SelectOption,
 	Translate,
 } from '@ez-kit/form-core'
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 /**
  * What `renderNode` needs beyond the node and the bound components.
@@ -57,6 +61,7 @@ import type { ReactNode } from 'react'
 export type RenderNodeContext = {
 	translate: Translate | undefined
 	fields: CustomFieldRegistry | undefined
+	ArrayButton: ComponentType<ArrayButtonProps> | undefined
 	/**
 	 * The array entry the nodes below are being rendered for, as an absolute path. `undefined`
 	 * at the form root. It is what gives a `./`-prefixed condition its meaning, and it travels
@@ -77,7 +82,7 @@ export type LayoutComponents = FormComponents & FormComponentRegistry
 export type RenderNodeArgs<TValues> = {
 	node: FieldNode<TValues> | CustomFieldNode<TValues, string> | BlockNode<TValues, string> | AnyArrayNode
 	/** The bound field components already attached to the form instance — see `createForm`. */
-	form: FormFieldComponents<TValues>
+	form: FormFieldComponents<TValues> & Pick<FormPrimitives<TValues>, 'Array'>
 	layout: LayoutComponents
 	context: RenderNodeContext
 	/**
@@ -210,22 +215,13 @@ function defaultItemValue(children: readonly FormNode<unknown, string>[]): unkno
 	return item
 }
 
-/**
- * The node's `reorderable` in the shape the JSX prop takes.
- *
- * The two forms carry the same meaning and differ only in the type of their captions: a document
- * writes `LocalizedText`, a component takes a `ReactNode`. So the boolean passes straight through
- * and the object form is resolved key by key, exactly as `add` / `remove` are.
- */
-function resolveReorderable(
-	value: NonNullable<AnyArrayNode['reorderable']>,
-	translate: Translate | undefined,
-): ArrayReorderable {
-	if (typeof value === 'boolean') return value
-	return {
-		...(value.up !== undefined && { up: { label: resolveText(value.up.label, translate) } }),
-		...(value.down !== undefined && { down: { label: resolveText(value.down.label, translate) } }),
-	}
+function NativeArrayButton(props: ArrayButtonProps): ReactNode {
+	return (
+		<button
+			type='button'
+			{...props}
+		/>
+	)
 }
 
 /** An entry's caption, with its position merged in so a translation may place it. */
@@ -236,12 +232,12 @@ function itemLabelAt(label: LocalizedText | undefined, index: number, translate:
 }
 
 /**
- * The single array path of a stand-in value type, used only to spell {@link ErasedArrayField}.
+ * The single array path of a stand-in value type, used only to spell {@link ErasedArray}.
  */
 type ErasedArrayValues = { items: unknown[] }
 
 /**
- * `form.ArrayField` with its item type erased.
+ * `form.Array` with its item type erased.
  *
  * The JSX component derives the item type from `name` — right for an author writing a literal
  * path, unavailable here: a schema node's `name` is a plain `string` (relative to whatever entry
@@ -249,9 +245,7 @@ type ErasedArrayValues = { items: unknown[] }
  * stand-in's one array path gives the rest of the props their real shapes (`newItem: unknown`, a
  * scope over `unknown`) while `name` widens back to `string`.
  */
-type ErasedArrayField = (
-	props: Omit<ArrayFieldProps<ErasedArrayValues, 'items'>, 'name'> & { name: string },
-) => ReactNode
+type ErasedArray = (props: Omit<ArrayProps<ErasedArrayValues, 'items'>, 'name'> & { name: string }) => ReactNode
 
 /**
  * Turn one field or section node into the already-bound kit component for its kind.
@@ -507,52 +501,93 @@ function NodeContent<TValues>({ node, form, layout, context }: RenderNodeArgs<TV
 			// is rebuilt here the same way the runtime rebuilds it — this is what a nested array's
 			// entries resolve against.
 			const arrayPath = context.itemPath === undefined ? node.name : `${context.itemPath}.${node.name}`
-			// The item type is a property of the *node*, which the switch cannot express as a type
-			// parameter — the correlation is enforced where the schema is authored, and recovered at
-			// runtime by the path the field resolves to. See {@link ErasedArrayField}.
-			const bound: Partial<BuiltInFieldComponents<TValues>> = form
-			assertComponent(bound.ArrayField, MissingComponentMessage.ArrayField)
-			const ArrayField = bound.ArrayField as ErasedArrayField
+			// The schema supplies the path and item defaults at runtime.
+			const Array = form.Array as ErasedArray
+			const ArrayButton = context.ArrayButton ?? NativeArrayButton
+			const reorderable = node.reorderable
+			const reorderLabels = typeof reorderable === 'object' ? reorderable : undefined
+			const addLabel = resolveText(node.add?.label, context.translate) ?? 'Add'
+			const removeLabel = resolveText(node.remove?.label, context.translate) ?? 'Remove'
+			const moveUpLabel = resolveText(reorderLabels?.up?.label, context.translate) ?? 'Move up'
+			const moveDownLabel = resolveText(reorderLabels?.down?.label, context.translate) ?? 'Move down'
+
 			return (
-				<ArrayField
+				<Array
 					name={node.name}
-					label={label}
-					description={description}
 					disabled={disabledByCondition}
 					newItem={defaultItemValue(node.children)}
-					addLabel={resolveText(node.add?.label, context.translate)}
-					removeLabel={resolveText(node.remove?.label, context.translate)}
-					{...(node.reorderable !== undefined && {
-						reorderable: resolveReorderable(node.reorderable, context.translate),
-					})}
-					// Every other node kind passes no `validate` here: on the schema path the constraints
-					// are compiled into the form-level validator by `buildValidator`. An array passes the
-					// one that is also an **interaction** bound, because `maxLength` decides when the add
-					// control stops offering. The duplicate check that comes with it is harmless — both
-					// produce the same message, and a field's own error occupies the same slot.
 					{...(node.validate?.maxLength !== undefined && {
 						validate: { maxLength: node.validate.maxLength },
 					})}
-					{...(node.item?.label !== undefined && {
-						itemLabel: (index: number) => itemLabelAt(node.item?.label, index, context.translate),
-					})}
 				>
-					{({ items }) =>
-						items.map((item) => (
-							<item.Item key={item.key}>
-								{renderChildren(node.children, {
-									// The scope carries the entry's field components, but `RenderNode` also
-									// reads the live store to evaluate conditions — so the real instance goes
-									// underneath and the scoped components sit on top of it.
-									form: { ...form, ...item },
-									layout,
-									context: { ...context, itemPath: `${arrayPath}[${String(item.index)}]` },
-									columns: node.columns,
-								})}
-							</item.Item>
-						))
-					}
-				</ArrayField>
+					{({ items, field, add, canAdd, disabled, errors, invalid }) => (
+						<fieldset
+							data-slot='form-array'
+							data-field={field.name}
+							data-field-type='array'
+							data-form-id={field.form.formId}
+							data-invalid={invalid || undefined}
+							disabled={disabled}
+						>
+							{label != null && <legend>{label}</legend>}
+							{description != null && <p>{description}</p>}
+							{items.map((item) => {
+								const caption = itemLabelAt(node.item?.label, item.index, context.translate)
+								return (
+									<div
+										key={item.key}
+										data-slot='form-array-item'
+										data-index={item.index}
+									>
+										{caption != null && <div data-slot='form-array-item-label'>{caption}</div>}
+										{renderChildren(node.children, {
+											form: { ...form, ...item },
+											layout,
+											context: { ...context, itemPath: `${arrayPath}[${String(item.index)}]` },
+											columns: node.columns,
+										})}
+										<ArrayButton
+											onClick={item.remove}
+											disabled={disabled}
+										>
+											{removeLabel}
+										</ArrayButton>
+										{reorderable && (
+											<>
+												<ArrayButton
+													onClick={item.moveUp}
+													disabled={disabled || item.isFirst}
+												>
+													{moveUpLabel}
+												</ArrayButton>
+												<ArrayButton
+													onClick={item.moveDown}
+													disabled={disabled || item.isLast}
+												>
+													{moveDownLabel}
+												</ArrayButton>
+											</>
+										)}
+									</div>
+								)
+							})}
+							{invalid && (
+								<p
+									data-slot='form-array-error'
+									role='alert'
+								>
+									{errors.join(', ')}
+								</p>
+							)}
+							<ArrayButton
+								onClick={add}
+								disabled={disabled || !canAdd}
+							>
+								{addLabel}
+							</ArrayButton>
+						</fieldset>
+					)}
+				</Array>
 			)
 		}
 		case 'block': {

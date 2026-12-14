@@ -57,10 +57,7 @@ export type {
 export type {
 	AllFormComponents,
 	AllFormFieldSlots,
-	ArrayFieldRenderProps,
-	ArrayFieldSlot,
 	GridSlot,
-	ArrayItemRenderProps,
 	CheckboxFieldRenderProps,
 	CheckboxGroupFieldRenderProps,
 	DateFieldRenderProps,
@@ -81,9 +78,7 @@ export type {
 	TextFieldRenderProps,
 } from './contract'
 export type {
-	ArrayFieldProps,
-	ArrayFieldScope,
-	ArrayItemProps,
+	ArrayButtonProps,
 	ArrayItemScope,
 	ArrayProps,
 	ArrayScope,

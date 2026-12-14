@@ -28,7 +28,7 @@ export type FieldTypeDefinition<TProps = Record<string, unknown>, TValue = unkno
 
 /**
  * What `createForm({ fields })` accepts: the kit's slots (`AllFormFieldSlots` — the twelve field
- * kinds and `ArrayField`) spread beside whatever the app registers, keyed by component name.
+ * kinds) spread beside whatever the app registers, keyed by component name.
  *
  * The `any` is the same trade `CellTypeRegistry` makes in `@ez-kit/data-grid-react`, and for
  * the same reason: `FormFieldSlots`' twelve members take twelve different, mutually
@@ -107,7 +107,7 @@ export function fieldTypeIdFor(key: string): string {
  *
  * `satisfies Record<keyof FormPrimitives<unknown>, true>` is what stops this becoming a
  * hand-written list that drifts from the builder: adding a primitive there is a compile error
- * here. `ArrayField` is not among them: it is a registry key ({@link BESPOKE_FIELD_KEYS}).
+ * here.
  */
 export const PRIMITIVE_KEYS = {
 	Submit: true,
@@ -135,21 +135,7 @@ export const FIELD_KEYS = {
 	CheckboxGroupField: true,
 	DateField: true,
 	DateRangeField: true,
-	ArrayField: true,
 } satisfies Record<keyof FormFieldSlots, true>
-
-/**
- * The registry keys that are **not** field kinds a document can name — they route to a binder of
- * their own and derive no document id.
- *
- * `ArrayField` is the one: its frame is registered with the fields (it carries its entry view as
- * `ArrayField.Item`), but an array in a document is the reserved `array` node type, not a
- * registered `type`. Without this exclusion its derived id would be exactly that reserved type,
- * and every form would throw at `createForm`.
- */
-export const BESPOKE_FIELD_KEYS = {
-	ArrayField: true,
-} as const satisfies Partial<Record<keyof FormFieldSlots, true>>
 
 /**
  * Every registry key mapped to the document id it derives, checked for the two ways the
@@ -171,8 +157,6 @@ export function deriveFieldTypeIds(fields: FormFieldRegistry): Record<string, st
 	const ids: Record<string, string> = {}
 
 	for (const key of Object.keys(fields)) {
-		if (Object.hasOwn(BESPOKE_FIELD_KEYS, key)) continue
-
 		const id = fieldTypeIdFor(key)
 
 		if ((RESERVED_NODE_TYPES as readonly string[]).includes(id)) {

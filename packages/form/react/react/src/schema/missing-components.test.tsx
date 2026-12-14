@@ -1,5 +1,5 @@
 import { FormFieldType } from '@ez-kit/form-core'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createSchemaForm } from '../create-schema-form'
@@ -11,8 +11,6 @@ import type { MockInstance } from 'vitest'
 type Values = { name: string; tags: { label: string }[] }
 
 const DEFAULT_VALUES: Values = { name: '', tags: [] }
-
-const { ArrayField: _arrayField, ...fieldsWithoutArray } = testFields
 
 const { SchemaForm: FieldsOnly } = createSchemaForm({ fields: testFields })
 
@@ -134,20 +132,19 @@ describe('SchemaForm without the component a document needs', () => {
 		)
 	})
 
-	it('throws naming ArrayField when the document has an array', () => {
+	it('renders an array with only its child field registered', () => {
 		const schema: FormSchema<Values> = {
 			version: 1,
 			children: [{ type: 'array', name: 'tags', children: [{ type: FormFieldType.Text, name: 'label' }] }],
 		}
-		const { SchemaForm } = createSchemaForm({ fields: fieldsWithoutArray })
-		expect(() => {
-			render(
-				<SchemaForm
-					schema={schema}
-					{...COMMON}
-				/>,
-			)
-		}).toThrow('SchemaForm: the document has an array, but no ArrayField was passed in fields.')
+		const { SchemaForm } = createSchemaForm({ fields: { TextField: testFields.TextField } })
+		render(
+			<SchemaForm
+				schema={schema}
+				{...COMMON}
+			/>,
+		)
+		expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
 	})
 
 	it('throws naming the slot for a built-in field kind that was not registered', () => {

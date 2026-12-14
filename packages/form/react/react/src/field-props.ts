@@ -169,8 +169,7 @@ type SelectFieldPropsFor<TFormData, TValue> = BaseFieldProps<TFormData, TValue> 
 	} & CreatableProps<TValue>
 
 export type SelectFieldProps<TFormData> =
-	| SelectFieldPropsFor<TFormData, string>
-	| SelectFieldPropsFor<TFormData, number>
+	SelectFieldPropsFor<TFormData, string> | SelectFieldPropsFor<TFormData, number>
 
 type MultiSelectFieldPropsFor<TFormData, TValue> = BaseFieldProps<TFormData, TValue[]> &
 	OptionsProps<TValue> & {
@@ -187,14 +186,12 @@ type MultiSelectFieldPropsFor<TFormData, TValue> = BaseFieldProps<TFormData, TVa
 	} & CreatableProps<TValue>
 
 export type MultiSelectFieldProps<TFormData> =
-	| MultiSelectFieldPropsFor<TFormData, string>
-	| MultiSelectFieldPropsFor<TFormData, number>
+	MultiSelectFieldPropsFor<TFormData, string> | MultiSelectFieldPropsFor<TFormData, number>
 
 type CheckboxGroupFieldPropsFor<TFormData, TValue> = BaseFieldProps<TFormData, TValue[]> & OptionsProps<TValue>
 
 export type CheckboxGroupFieldProps<TFormData> =
-	| CheckboxGroupFieldPropsFor<TFormData, string>
-	| CheckboxGroupFieldPropsFor<TFormData, number>
+	CheckboxGroupFieldPropsFor<TFormData, string> | CheckboxGroupFieldPropsFor<TFormData, number>
 
 export type CheckboxFieldProps<TFormData> = BaseFieldProps<TFormData, boolean>
 
@@ -203,8 +200,7 @@ export type SwitchFieldProps<TFormData> = BaseFieldProps<TFormData, boolean>
 type RadioGroupFieldPropsFor<TFormData, TValue> = BaseFieldProps<TFormData, TValue> & OptionsProps<TValue>
 
 export type RadioGroupFieldProps<TFormData> =
-	| RadioGroupFieldPropsFor<TFormData, string>
-	| RadioGroupFieldPropsFor<TFormData, number>
+	RadioGroupFieldPropsFor<TFormData, string> | RadioGroupFieldPropsFor<TFormData, number>
 
 export type DateFieldProps<TFormData> = BaseFieldProps<TFormData, string>
 
@@ -253,45 +249,11 @@ export type ArrayItemScope<TItem, TFields extends FormFieldRegistry = AllFormFie
 	/** Remove this entry. */
 	remove: () => void
 	/**
-	 * Move this entry one position up / down. Always callable, unlike the kit's rendered arrows,
-	 * which stay governed by `reorderable` — a no-op at either end rather than `undefined` keeps
-	 * this scope's shape constant, so an author can wire a control with no null check.
+	 * Move this entry one position up or down. Does nothing at the corresponding end.
 	 */
 	moveUp: () => void
 	moveDown: () => void
-	/** This entry's chrome — heading, remove control, reorder controls. Wrap the entry's fields. */
-	Item: (props: ArrayItemProps) => ReactNode
 }
-
-/**
- * Props for one entry's chrome, `<item.Item>`.
- *
- * Inside `form.ArrayField` these are usually left to the array's own `itemLabel` / `removeLabel`
- * / `reorderable`; inside the bare `form.Array` primitive there is no outer component to hold
- * them, so `Item` takes its own — resolved **prop → the array's own setting**, falling through
- * to whatever the array did not set either: `removeLabel` falls all the way to the package
- * default (`Remove`), the reorder captions fall to the package defaults (`Move up` / `Move
- * down`) but only once something — the prop or the array — has already turned reordering on,
- * and `label` has no package default at all, so a row that gets one from neither renders no
- * heading.
- */
-export type ArrayItemProps = {
-	children: ReactNode
-	label?: ReactNode
-	removeLabel?: ReactNode
-	/** Offer the kit's move controls on this row. Off by default, as on `ArrayField`. */
-	reorderable?: ArrayReorderable
-}
-
-/**
- * Offer move-up / move-down controls, with optional captions.
- *
- * Named rather than written inline at its three sites because the internals need to spell it
- * without an array to hang it off: `ArrayFieldProps` is generic over a *name in the form data*,
- * so `ArrayFieldProps<unknown, …>['reorderable']` — which is how the resolver used to reach it —
- * has no inhabited second argument to give (`ArrayKeys<unknown>` is empty).
- */
-export type ArrayReorderable = boolean | { up?: { label?: ReactNode }; down?: { label?: ReactNode } }
 
 export type ArrayScope<TItem, TFields extends FormFieldRegistry = AllFormFieldSlots> = {
 	items: readonly ArrayItemScope<TItem, TFields>[]
@@ -308,74 +270,19 @@ export type ArrayScope<TItem, TFields extends FormFieldRegistry = AllFormFieldSl
 	insert: (index: number, value?: TItem) => void
 	remove: (index: number) => void
 	move: (from: number, to: number) => void
-	/**
-	 * `false` once `validate.maxLength` is reached; kits render their add control disabled rather
-	 * than hide it. The same option is both bounds — the one that fails with a message, and the
-	 * one that stops the control offering.
-	 */
+	/** Use this to disable the add control once `validate.maxLength` is reached. */
 	canAdd: boolean
 	/** The list's own errors — `validate.maxLength`, say — formatted the same way a flat field's are. */
 	errors: string[]
 	invalid: boolean
-	/**
-	 * The `disabled` / `required` given to `ArrayField` or `Array`, reaching the scope as **data**
-	 * — the same principle `errors` / `invalid` already follow. `ArrayField` renders `required` on
-	 * its own frame and `disabled` on `item.Item`'s chrome; `form.Array` renders no frame and
-	 * `item.Item` is optional, so reading these off the scope is the only way either fact reaches
-	 * a bare primitive's own fields. Always a `boolean`, never `undefined` — the scope hands out
-	 * facts, not the tri-state the prop itself allows.
-	 */
+	/** Presentation state for the caller to apply to its own controls. */
 	disabled: boolean
 	required: boolean
 	/** The array field's own bound field — for a `Subscribe`-style read the scope does not cover. */
 	field: BoundFieldApi
 }
 
-/** One scope serves both `form.ArrayField` and the headless `form.Array`. */
-export type ArrayFieldScope<TItem, TFields extends FormFieldRegistry = AllFormFieldSlots> = ArrayScope<TItem, TFields>
-
-/**
- * A repeatable group of fields — the JSX spelling of an `array` node.
- *
- * `newItem` is required here and has no counterpart in a schema document: a document declares
- * each field's `defaultValue`, so the renderer can build a fresh entry from the subtree, while a
- * render prop declares nothing the package can read.
- */
-export type ArrayFieldProps<
-	TFormData,
-	TName extends ArrayKeys<TFormData>,
-	TFields extends FormFieldRegistry = AllFormFieldSlots,
-> = {
-	name: TName
-	label?: ReactNode
-	description?: ReactNode
-	disabled?: boolean
-	required?: boolean
-	validate?: FieldValidateProps
-	/**
-	 * Offer move-up / move-down on every entry. The gesture itself is the kit's business.
-	 *
-	 * The object form only adds captions for the two controls; `true` **is** the plain form and
-	 * means the same thing with the kit's defaults, so nothing has to be written twice.
-	 */
-	reorderable?: ArrayReorderable
-	/** The value a newly appended entry starts from. */
-	newItem: ArrayItemOf<TFormData, TName>
-	addLabel?: ReactNode
-	removeLabel?: ReactNode
-	/** Caption for one entry, given its zero-based position. */
-	itemLabel?: (index: number) => ReactNode
-	children: (scope: ArrayFieldScope<ArrayItemOf<TFormData, TName>, TFields>) => ReactNode
-}
-
-/**
- * A repeatable group with no chrome of its own — the headless counterpart of `ArrayField`.
- *
- * `ArrayField` draws its own label, add/remove controls and item frames; `form.Array` renders
- * only what `children` return, handing them the same {@link ArrayScope} so every control and the
- * surrounding layout are the author's. Use it when the kit's own chrome does not fit — a remove
- * control in a card heading, entries laid out as table rows, and so on.
- */
+/** A repeatable group with caller-owned layout and controls. */
 export type ArrayProps<
 	TFormData,
 	TName extends ArrayKeys<TFormData>,
@@ -388,6 +295,13 @@ export type ArrayProps<
 	/** The value a newly appended entry starts from. */
 	newItem: ArrayItemOf<TFormData, TName>
 	children: (scope: ArrayScope<ArrayItemOf<TFormData, TName>, TFields>) => ReactNode
+}
+
+/** Props for the action button used by a schema array. */
+export type ArrayButtonProps = {
+	children: ReactNode
+	onClick: () => void
+	disabled: boolean
 }
 
 export type SubmitButtonProps = {
@@ -430,14 +344,11 @@ type DistributiveOmit<T, TKeys extends PropertyKey> = T extends unknown ? Omit<T
 /** The built-in kinds whose binder also resolves options — the ones that own {@link OptionFieldBindingProps}. */
 type OptionFieldKey = 'SelectField' | 'MultiSelectField' | 'RadioGroupField' | 'CheckboxGroupField'
 
-/** Every built-in field kind, without the array frame — which has no binder of this shape. */
-type FieldKindKey = Exclude<BuiltInFieldKey, 'ArrayField'>
-
 /**
  * The keys a kit component cannot receive from an author: everything its slot's render props
  * carry (computed by the binding, which wins), and everything the binding itself takes.
  */
-type OwnedKeysOf<TKey extends FieldKindKey> =
+type OwnedKeysOf<TKey extends BuiltInFieldKey> =
 	| keyof Parameters<NonNullable<FormFieldSlots[TKey]>>[0]
 	| keyof BaseFieldProps<never, never>
 	| (TKey extends OptionFieldKey ? keyof OptionFieldBindingProps : never)
@@ -464,7 +375,7 @@ type KitPropsOfComponent<TComponent, TOwned extends PropertyKey> = [NonNullable<
  * of the component registered under that key. Under `AllFormFieldSlots` — the contract's own
  * signatures — that is nothing.
  */
-export type KitFieldProps<TFields, TKey extends FieldKindKey> = TKey extends keyof TFields
+export type KitFieldProps<TFields, TKey extends BuiltInFieldKey> = TKey extends keyof TFields
 	? KitPropsOfComponent<TFields[TKey], OwnedKeysOf<TKey>>
 	: NoKitProps
 
@@ -496,15 +407,9 @@ export type BuiltInFieldComponents<TFormData, TFields extends FormFieldRegistry 
 	) => ReactNode
 	DateField: (props: DateFieldProps<TFormData> & KitFieldProps<TFields, 'DateField'>) => ReactNode
 	DateRangeField: (props: DateRangeFieldProps<TFormData> & KitFieldProps<TFields, 'DateRangeField'>) => ReactNode
-	/**
-	 * Generic per call, not per form: the item type is inferred from `name`, which is what lets
-	 * one member cover every array in `TFormData` — and what makes a nested array inside an
-	 * entry work with no extra machinery.
-	 */
-	ArrayField: <TName extends ArrayKeys<TFormData>>(props: ArrayFieldProps<TFormData, TName, TFields>) => ReactNode
 }
 
-/** The key of every built-in field kind and of the array frame. */
+/** The key of every built-in field kind. */
 export type BuiltInFieldKey = keyof FormFieldSlots
 
 /**
@@ -546,7 +451,7 @@ export type BoundFieldComponent<TFormData> = <const TName extends DeepKeys<TForm
  */
 export type FormPrimitives<TFormData, TFields extends FormFieldRegistry = AllFormFieldSlots> = {
 	/**
-	 * Generic per call, for the same reason `ArrayField` is — see its doc comment.
+	 * The item type is derived from the array path on each call.
 	 */
 	Array: <TName extends ArrayKeys<TFormData>>(props: ArrayProps<TFormData, TName, TFields>) => ReactNode
 	/** An author's own control, bound like a registered field — see {@link FieldProps}. */

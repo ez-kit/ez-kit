@@ -74,7 +74,7 @@ describe('the binding seam', () => {
 						<form.RatingField name='score' />
 						<form.NativeField name='seats'>{() => null}</form.NativeField>
 						<form.Field name='guest'>{() => null}</form.Field>
-						<form.ArrayField
+						<form.Array
 							name='tags'
 							newItem={{ label: '' }}
 						>
@@ -86,7 +86,7 @@ describe('the binding seam', () => {
 									/>
 								))
 							}
-						</form.ArrayField>
+						</form.Array>
 						<form.Array
 							name='notes'
 							newItem={{ label: '' }}

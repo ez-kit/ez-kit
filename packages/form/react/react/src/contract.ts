@@ -19,7 +19,7 @@ import type { ComponentPropsWithoutRef, ReactNode } from 'react'
  *
  * The two bags:
  *
- * - {@link FormFieldSlots} is the twelve **field kinds** plus the array frame — value-bound
+ * - {@link FormFieldSlots} is the twelve **field kinds** — value-bound
  *   components, each routed to its own binder. `createForm({ fields })` accepts *additional*
  *   keys too, which is how an app adds `RatingField` to the instance and `{ type: 'rating' }` to
  *   a schema document.
@@ -44,7 +44,7 @@ import type { ComponentPropsWithoutRef, ReactNode } from 'react'
  * which is what lets one example render under either kit:
  *
  * ```ts
- * export const allFormFields = { TextField, NumberField, …, ArrayField } satisfies FormFieldSlots
+ * export const allFormFields = { TextField, NumberField, … } satisfies FormFieldSlots
  * export const allFormComponents = { SubmitButton, Section, Grid } satisfies FormComponents
  * createForm({ FormElement, fields: allFormFields, components: allFormComponents })
  * ```
@@ -253,105 +253,10 @@ export type SliderFieldRenderProps = FieldRenderProps & {
 	onChange: (value: number) => void
 }
 
-// ── arrays ───────────────────────────────────────────────────────────────────
-
-/**
- * The chrome around **one** entry of a repeatable group.
- *
- * A separate component from {@link ArrayFieldRenderProps} for the same reason a grid cell is separate
- * from its section: the container draws the list, the item draws one row of it — and only the item
- * can place its own remove control, since it is the only component that knows where the row ends.
- *
- * The item's fields arrive as `children`, already bound to this entry's paths. A kit renders
- * them; it never needs to know the index they resolved to.
- */
-export type ArrayItemRenderProps = {
-	/** The zero-based position, spread onto the kit's root so CSS and tests can address a row. */
-	'data-index': number
-	index: number
-	/**
-	 * Caption for this entry, already resolved — a card heading, typically. Empty when the author
-	 * gave none, which is the common case for a compact row.
-	 */
-	label: ReactNode
-	/** Caption for the remove control, already resolved. */
-	removeLabel: ReactNode
-	/**
-	 * Captions for the two reorder controls, already resolved. Present whether or not the move
-	 * is currently possible, so the disabled control still has an accessible name.
-	 */
-	moveUpLabel: ReactNode
-	moveDownLabel: ReactNode
-	/**
-	 * The list is disabled. Passed down to the entry because a disabled array must not offer a
-	 * live remove or move control on every row — the fields inside may be disabled by the kit's
-	 * own `fieldset`, but these controls are the entry's chrome and belong to this slot.
-	 */
-	disabled: boolean | undefined
-	onRemove: () => void
-	/**
-	 * Move this entry one place earlier or later. `undefined` when reordering is off **or** when
-	 * the move is impossible — the first entry has no `onMoveUp` — so a kit disables or omits the
-	 * control by asking one question rather than correlating a flag with an index and a length.
-	 */
-	onMoveUp: (() => void) | undefined
-	onMoveDown: (() => void) | undefined
-	children: ReactNode
-}
-
-/**
- * A repeatable group of fields.
- *
- * `errors` are the **list's own** — a `minLength`, or a cross-item rule that blamed the list
- * rather than an entry. Errors belonging to a field inside an entry reach that field through its
- * own slot and never appear here, which is why the two are not merged: a kit that showed both in
- * one place would repeat every item's message at the top of the list.
- */
-export type ArrayFieldRenderProps = {
-	'data-field': string
-	/** Always `'array'`, for symmetry with every other field's `data-field-type`. */
-	'data-field-type': string
-	/** The form's id, as on every other field — see `FieldRenderProps['data-form-id']`. */
-	'data-form-id': string
-	name: string
-	label: ReactNode
-	description: ReactNode
-	errors: string[]
-	invalid: boolean
-	disabled: boolean | undefined
-	required: boolean | undefined
-	/** The entries, each already wrapped in the kit's own `ArrayField.Item`. */
-	children: ReactNode
-	/** Caption for the control that appends an entry, already resolved. */
-	addLabel: ReactNode
-	onAdd: () => void
-	/**
-	 * Whether appending is possible right now — `false` once a `maxLength` bound is reached. A
-	 * plain boolean rather than an absent `onAdd`, because a kit should be able to render the
-	 * control disabled rather than have it vanish under the user's cursor.
-	 */
-	canAdd: boolean
-}
-
-/**
- * The array frame, carrying its entry view as `Item`.
- *
- * The frame and the entry are one registration because they are one thing to a kit: the entry
- * is drawn inside the frame, and a kit that replaces one without the other gets a list whose
- * rows do not match their container. Registering the pair under one key in `fields` also means
- * the headless `form.Array` — which renders no frame — still finds the entry view through it.
- *
- * @example
- * export const ArrayField = Object.assign(ArrayFieldView, { Item: ArrayItemView })
- */
-export type ArrayFieldSlot = ((props: ArrayFieldRenderProps) => ReactNode) & {
-	Item: (props: ArrayItemRenderProps) => ReactNode
-}
-
 // ── layout ───────────────────────────────────────────────────────────────────
 
 /**
- * The column grid and its cell, as **one** slot — the same shape as {@link ArrayFieldSlot}.
+ * The column grid and its cell, as **one** slot.
  *
  * A grid and its cell mean nothing apart: a kit that replaced one half would draw cells that do
  * not match their grid. Under one key, `form.Grid` and `form.Grid.Item` come from the same kit,
@@ -372,13 +277,13 @@ export type FormElementProps = ComponentPropsWithoutRef<'form'>
 // ── the contract itself ──────────────────────────────────────────────────────
 
 /**
- * The twelve built-in field kinds a kit supplies, plus the array frame — every key optional.
+ * The twelve built-in field kinds a kit supplies — every key optional.
  *
  * Optional because nothing is required at any level: a kit implements whichever kinds it
  * implements, an app registers whichever subset it uses, and `form.X` exists in the types for
  * exactly the keys passed. What a kit's `satisfies FormFieldSlots` still checks is each slot's
  * **props** and every key's spelling — a typo is an excess property. A kit that means to ship
- * all thirteen writes `satisfies AllFormFieldSlots` instead.
+ * all twelve writes `satisfies AllFormFieldSlots` instead.
  *
  * The key names are load-bearing twice over. Each one routes to that field's own binder
  * (replacing `TextField` here swaps the kit's input while keeping the `asText` coercion and
@@ -386,9 +291,6 @@ export type FormElementProps = ComponentPropsWithoutRef<'form'>
  * trailing `Field` and lowercasing the rest — `RadioGroupField` → `radiogroup`. The
  * derivation runs this way round because the reverse is lossy: nothing recovers
  * `RadioGroupField` from `radiogroup`.
- *
- * `ArrayField` is the one **bespoke** key: it routes to the array binder and derives no
- * document id — an array node is the reserved `array` type, not a registered field kind.
  */
 export type FormFieldSlots = {
 	TextField?: (props: TextFieldRenderProps) => ReactNode
@@ -403,11 +305,10 @@ export type FormFieldSlots = {
 	CheckboxGroupField?: (props: CheckboxGroupFieldRenderProps) => ReactNode
 	DateField?: (props: DateFieldRenderProps) => ReactNode
 	DateRangeField?: (props: DateRangeFieldRenderProps) => ReactNode
-	ArrayField?: ArrayFieldSlot
 }
 
 /**
- * Every built-in field kind and the array frame, all present — what a full kit implements, and
+ * Every built-in field kind, all present — what a full kit implements, and
  * the field set `FormInstance<TValues>` assumes when it is given no other.
  */
 export type AllFormFieldSlots = Required<FormFieldSlots>

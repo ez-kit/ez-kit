@@ -16,7 +16,7 @@ import { assertDocumentComponents } from './required-components'
 import type { CustomFieldRegistry } from './registries'
 import type { LayoutComponents } from './render-node'
 import type { AllFormFieldSlots, FormElementProps, NoRegistry } from '../contract'
-import type { FormFieldComponents } from '../field-props'
+import type { ArrayButtonProps, FormFieldComponents, FormPrimitives } from '../field-props'
 import type { FormFieldRegistry } from '../field-registry'
 import type { FormBehaviourOptions } from '../form-behaviour'
 import type { AnyFormInstance } from '../form-context'
@@ -30,7 +30,7 @@ import type {
 	StandardSchemaV1,
 	Translate,
 } from '@ez-kit/form-core'
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 /**
  * The `<form>` element's own props, minus the ones `SchemaForm` owns.
@@ -326,6 +326,7 @@ export function renderSchemaFields<TValues>(
 	layout: LayoutComponents,
 	translate: Translate | undefined,
 	fields: CustomFieldRegistry,
+	ArrayButton: ComponentType<ArrayButtonProps> | undefined,
 ): ReactNode {
 	return (
 		<SchemaFields
@@ -334,6 +335,7 @@ export function renderSchemaFields<TValues>(
 			layout={layout}
 			translate={translate}
 			fields={fields}
+			ArrayButton={ArrayButton}
 		/>
 	)
 }
@@ -344,20 +346,21 @@ type SchemaFieldsProps = {
 	layout: LayoutComponents
 	translate: Translate | undefined
 	fields: CustomFieldRegistry
+	ArrayButton: ComponentType<ArrayButtonProps> | undefined
 }
 
 /** The body of {@link renderSchemaFields}. */
-function SchemaFields({ schema, instance, layout, translate, fields }: SchemaFieldsProps): ReactNode {
+function SchemaFields({ schema, instance, layout, translate, fields, ArrayButton }: SchemaFieldsProps): ReactNode {
 	// The instance carries exactly what its bundle registered; the renderer reads every member as
 	// possibly absent and names what a document needed and did not get.
-	const form = instance as FormFieldComponents<unknown>
+	const form = instance as FormFieldComponents<unknown> & Pick<FormPrimitives<unknown>, 'Array'>
 	useMemo(() => {
 		assertDocumentComponents(schema, layout, { instance, custom: fields })
 	}, [schema, layout, instance, fields])
 
 	// `itemPath` starts undefined: the schema root sits in no array entry, and each array node
 	// replaces it for the subtree of every entry it renders.
-	const context = { translate, fields, itemPath: undefined }
+	const context = { translate, fields, ArrayButton, itemPath: undefined }
 
 	// `SchemaTranslate` is the one thing the renderer publishes through context rather than
 	// through `RenderNode`'s props: an option source's labels are `LocalizedText` too, and the

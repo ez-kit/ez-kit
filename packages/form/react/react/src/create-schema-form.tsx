@@ -16,6 +16,7 @@ import {
 
 import type { FormComponentRegistry, NoRegistry } from './contract'
 import type { CreateFormOptions } from './create-form'
+import type { ArrayButtonProps } from './field-props'
 import type { FormFieldRegistry } from './field-registry'
 import type { FormBehaviourOptions } from './form-behaviour'
 import type { CustomFieldRegistry } from './schema/registries'
@@ -26,7 +27,7 @@ import type {
 	SchemaFormUncontrolledProps,
 } from './schema/schema-form'
 import type { FormAsyncValidateOrFn, FormOptions, FormValidateOrFn } from '@ez-kit/form-core'
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 /**
  * `createForm` plus the config-driven form: the same options, the same bundle, and `SchemaForm`
@@ -51,9 +52,15 @@ import type { ReactNode } from 'react'
 export function createSchemaForm<
 	TFields extends FormFieldRegistry = NoRegistry,
 	TComponents extends FormComponentRegistry = NoRegistry,
->(options: CreateFormOptions<TFields, TComponents> = {}) {
+>(
+	options: CreateFormOptions<TFields, TComponents> & {
+		/** A non-submitting button for the add, remove and reorder actions in schema arrays. */
+		ArrayButton?: ComponentType<ArrayButtonProps>
+	} = {},
+) {
 	const { bundle, internals } = createFormInternals<TFields, TComponents>(options, FormFactoryName.CreateSchemaForm)
 	const { useForm, FormElement, fields, components, fieldTypeIds } = internals
+	const { ArrayButton } = options
 
 	/**
 	 * The registry, re-keyed by the document id each component name derives — what the schema
@@ -155,7 +162,7 @@ export function createSchemaForm<
 				FormElement={FormElement}
 				elementProps={elementProps}
 			>
-				{renderSchemaFields(schema, instance, components, translate, customFieldsById)}
+				{renderSchemaFields(schema, instance, components, translate, customFieldsById, ArrayButton)}
 			</FormShell>
 		)
 	}
@@ -208,7 +215,7 @@ export function createSchemaForm<
 					FormElement={FormElement}
 					elementProps={elementProps}
 				>
-					{renderSchemaFields(schema, form, components, translate, customFieldsById)}
+					{renderSchemaFields(schema, form, components, translate, customFieldsById, ArrayButton)}
 				</FormShell>
 			)
 		}

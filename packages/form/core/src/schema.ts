@@ -270,7 +270,7 @@ export type FieldNode<TValues> =
 
 /**
  * Every path in `TValues` whose value is an array — the only paths an `array` node may name,
- * and the only paths `form.ArrayField` / `form.Array` accept as `name`.
+ * and the only paths `form.Array` accepts as `name`.
  *
  * Exported because the JSX side needs the *same* rule: both entry points name an array by its
  * path and derive the item type from it, so writing the constraint twice would let the two
@@ -410,10 +410,7 @@ export type CustomFieldNode<TValues, TCustom extends string = never> = FieldComm
 }
 
 export type FormNode<TValues, TCustom extends string = never> =
-	| FieldNode<TValues>
-	| ArrayNode<TValues, TCustom>
-	| BlockNode<TValues, TCustom>
-	| CustomFieldNode<TValues, TCustom>
+	FieldNode<TValues> | ArrayNode<TValues, TCustom> | BlockNode<TValues, TCustom> | CustomFieldNode<TValues, TCustom>
 
 export type FormSchema<TValues, TCustom extends string = never> = {
 	version: 1

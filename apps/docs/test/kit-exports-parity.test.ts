@@ -9,7 +9,7 @@ import { kitExports } from './kit-exports-parity/exports-of'
  * Behaviour parity is the e2e suite's job — every form spec runs against both kits. What it cannot
  * see is a name one kit exports and the other does not: an example written against shadcn and
  * copied into a HeroUI app fails to compile, and nothing in either kit's own suite notices. The
- * first divergence found was in types only (`ArrayFieldScope`, `ArrayItemScope`, `ArrayNode`).
+ * first divergence found was in types only (`ArrayItemScope`, `ArrayNode`).
  *
  * A legitimate difference goes in `ONLY_IN`, with the reason. There is none today.
  *

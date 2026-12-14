@@ -52,7 +52,7 @@ test.describe('an array composed by hand', () => {
 		await form.open(EXAMPLE)
 	})
 
-	test('adds an entry from a control the composition could not place', async ({ form, page }) => {
+	test('adds an entry from the section heading', async ({ form, page }) => {
 		await expect(lineRows(page)).toHaveCount(1)
 
 		await page.getByRole('button', { name: ADD }).click()
@@ -81,8 +81,7 @@ test.describe('an array composed by hand', () => {
 	 * do *not* prove entry identity, though: every value here re-renders from form state by path,
 	 * so a `<tr>` keyed by `item.index` instead of `item.key` — the mistake this example exists to
 	 * get right — would still show the correct value at the correct path after React reuses the
-	 * wrong DOM node for it. `arrays.spec.ts` spends a caret witness on exactly this gap for
-	 * `ArrayField`'s own row; the hand-drawn `<tr>` here is the one surface nothing else exercises.
+	 * wrong DOM node for it. The caret assertion below also checks the identity of the row.
 	 * The caret belongs to the DOM node, not to the controlled value, so it survives an insert only
 	 * if the node that already held `EZ-200` travels with its entry down to index 2, rather than
 	 * being reused in place for the freshly inserted entry at index 1.

@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { createForm } from './create-form'
 import { captureField, testComponents, testFields, testFormElement } from './test-kit'
 
-import type { ArrayFieldRenderProps, ArrayItemRenderProps } from './contract'
 import type { ReactNode } from 'react'
 
 type Person = { firstName: string }
@@ -50,26 +49,37 @@ function PeopleForm({
 		>
 			{(form) => (
 				<>
-					<form.ArrayField
+					<form.Array
 						name='people'
-						label='People'
+
 						newItem={NEW_PERSON}
-						addLabel='Add person'
-						removeLabel='Remove'
-						{...(reorderable === undefined ? {} : { reorderable })}
+
 						{...(maxLength === undefined ? {} : { validate: { maxLength } })}
 					>
-						{({ items }) =>
-							items.map((item) => (
-								<item.Item key={item.key}>
-									<item.TextField
-										name='firstName'
-										label={`Name ${String(item.index)}`}
-									/>
-								</item.Item>
-							))
-						}
-					</form.ArrayField>
+						{({ items, add, canAdd }) => (
+							<>
+								{items.map((item) => (
+									<TestRow
+										key={item.key}
+										item={item}
+										reorderable={reorderable ?? false}
+									>
+										<item.TextField
+											name='firstName'
+											label={`Name ${String(item.index)}`}
+										/>
+									</TestRow>
+								))}
+								<button
+									type='button'
+									onClick={add}
+									disabled={!canAdd}
+								>
+									Add person
+								</button>
+							</>
+						)}
+					</form.Array>
 					<form.SubmitButton>Save</form.SubmitButton>
 				</>
 			)}
@@ -77,9 +87,53 @@ function PeopleForm({
 	)
 }
 
+type RowControls = {
+	index: number
+	isFirst: boolean
+	isLast: boolean
+	remove: () => void
+	moveUp: () => void
+	moveDown: () => void
+}
+
+function TestRow({ item, reorderable, children }: { item: RowControls; reorderable?: boolean; children: ReactNode }) {
+	return (
+		<div>
+			{children}
+			<button
+				type='button'
+				onClick={item.remove}
+				aria-label={`Remove ${String(item.index)}`}
+			>
+				Remove
+			</button>
+			{reorderable && (
+				<>
+					<button
+						type='button'
+						onClick={item.moveUp}
+						disabled={item.isFirst}
+						aria-label={`up ${String(item.index)}`}
+					>
+						Move up
+					</button>
+					<button
+						type='button'
+						onClick={item.moveDown}
+						disabled={item.isLast}
+						aria-label={`down ${String(item.index)}`}
+					>
+						Move down
+					</button>
+				</>
+			)}
+		</div>
+	)
+}
+
 const nameBox = (index: number): HTMLInputElement => screen.getByLabelText(`Name ${String(index)}`)
 
-describe('form.ArrayField', () => {
+describe('array operations', () => {
 	it('appends an entry and submits it under the array path', async () => {
 		const user = userEvent.setup()
 		const onSubmit = vi.fn()
@@ -144,23 +198,26 @@ describe('form.ArrayField', () => {
 		render(
 			<Form defaultValues={{ title: '', people: [{ firstName: 'A' }, { firstName: 'B' }, { firstName: 'C' }] }}>
 				{(form) => (
-					<form.ArrayField
+					<form.Array
 						name='people'
 						newItem={NEW_PERSON}
-						removeLabel='Remove'
 					>
 						{({ items }) =>
 							items.map((item) => (
-								<item.Item key={item.key}>
+								<TestRow
+									key={item.key}
+									item={item}
+									reorderable
+								>
 									<Counted />
 									<item.TextField
 										name='firstName'
 										label={`Name ${String(item.index)}`}
 									/>
-								</item.Item>
+								</TestRow>
 							))
 						}
-					</form.ArrayField>
+					</form.Array>
 				)}
 			</Form>,
 		)
@@ -171,14 +228,8 @@ describe('form.ArrayField', () => {
 		expect(mounts).toHaveBeenCalledTimes(3)
 	})
 
-	it('keeps a field component’s own identity — not just its Item wrapper’s — across a removal from the middle', async () => {
-		// The mount-counter test above instruments `Item`'s identity, a cache that predates this
-		// task. This one instruments the *scoped field* itself — `item.TextField` here — whose
-		// own per-key cache is what lets it resolve its path without `<item.Item>` around it. A
-		// DOM node survives a re-render only if the component that rendered it kept its identity;
-		// rebuilding the scoped field per render (a plausible simplification of the cache) would
-		// still leave every value and every mount-counter-inside-`Item` assertion in this file
-		// passing, since neither witnesses the field's own identity.
+	it('keeps a field component’s own identity across a removal from the middle', async () => {
+		// Verify the scoped field keeps its own component identity.
 		const user = userEvent.setup()
 		render(
 			<PeopleForm defaults={{ title: '', people: [{ firstName: 'A' }, { firstName: 'B' }, { firstName: 'C' }] }} />,
@@ -243,70 +294,6 @@ describe('form.ArrayField', () => {
 		await user.click(add)
 		expect(screen.getByRole('button', { name: 'Add person' })).toBeDisabled()
 	})
-
-	it("passes the list's disabled state down to every entry, so its chrome is inert too", () => {
-		render(
-			<Form defaultValues={{ title: '', people: [{ firstName: 'A' }, { firstName: 'B' }] }}>
-				{(form) => (
-					<form.ArrayField
-						name='people'
-						newItem={NEW_PERSON}
-						removeLabel='Remove'
-						reorderable
-						disabled
-					>
-						{({ items }) =>
-							items.map((item) => (
-								<item.Item key={item.key}>
-									<item.TextField
-										name='firstName'
-										label={`Name ${String(item.index)}`}
-									/>
-								</item.Item>
-							))
-						}
-					</form.ArrayField>
-				)}
-			</Form>,
-		)
-
-		// A disabled list must not offer a live remove or move on any row — the fields inside may
-		// be disabled by the kit's own fieldset, but these controls are the entry's own chrome.
-		expect(screen.getByRole('button', { name: 'Remove 0' })).toBeDisabled()
-		expect(screen.getByRole('button', { name: 'down 0' })).toBeDisabled()
-		expect(screen.getByRole('button', { name: 'up 1' })).toBeDisabled()
-	})
-
-	it('takes reorder captions from the object form of `reorderable`', () => {
-		render(
-			<Form defaultValues={{ title: '', people: [{ firstName: 'A' }, { firstName: 'B' }] }}>
-				{(form) => (
-					<form.ArrayField
-						name='people'
-						newItem={NEW_PERSON}
-						removeLabel='Remove'
-						reorderable={{ up: { label: 'Выше' }, down: { label: 'Ниже' } }}
-					>
-						{({ items }) =>
-							items.map((item) => (
-								<item.Item key={item.key}>
-									<item.TextField
-										name='firstName'
-										label={`Name ${String(item.index)}`}
-									/>
-								</item.Item>
-							))
-						}
-					</form.ArrayField>
-				)}
-			</Form>,
-		)
-
-		// The object form only adds captions — it still means "offer reordering", like `true`.
-		expect(screen.getByRole('button', { name: 'down 0' })).toHaveTextContent('Ниже')
-		expect(screen.getByRole('button', { name: 'up 1' })).toHaveTextContent('Выше')
-		expect(screen.getByRole('button', { name: 'up 0' })).toBeDisabled()
-	})
 })
 
 describe('the array scope', () => {
@@ -322,19 +309,23 @@ describe('the array scope', () => {
 			>
 				{(form) => (
 					<>
-						<form.ArrayField
+						<form.Array
 							name='people'
 							newItem={NEW_PERSON}
 						>
 							{({ items, insert }) => (
 								<>
 									{items.map((item) => (
-										<item.Item key={item.key}>
+										<TestRow
+											key={item.key}
+											item={item}
+											reorderable
+										>
 											<item.TextField
 												name='firstName'
 												label='Name'
 											/>
-										</item.Item>
+										</TestRow>
 									))}
 									<button
 										type='button'
@@ -346,7 +337,7 @@ describe('the array scope', () => {
 									</button>
 								</>
 							)}
-						</form.ArrayField>
+						</form.Array>
 						<form.SubmitButton>Save</form.SubmitButton>
 					</>
 				)}
@@ -375,14 +366,18 @@ describe('the array scope', () => {
 				onSubmit={() => {}}
 			>
 				{(form) => (
-					<form.ArrayField
+					<form.Array
 						name='people'
 						newItem={NEW_PERSON}
 					>
 						{({ items, insert }) => (
 							<>
 								{items.map((item) => (
-									<item.Item key={item.key}>
+									<TestRow
+										key={item.key}
+										item={item}
+										reorderable
+									>
 										<item.TextField
 											name='firstName'
 											label={`Name ${String(item.index)}`}
@@ -391,7 +386,7 @@ describe('the array scope', () => {
 											aria-label={`scratch ${item.key}`}
 											defaultValue=''
 										/>
-									</item.Item>
+									</TestRow>
 								))}
 								<button
 									type='button'
@@ -403,7 +398,7 @@ describe('the array scope', () => {
 								</button>
 							</>
 						)}
-					</form.ArrayField>
+					</form.Array>
 				)}
 			</Form>,
 		)
@@ -426,20 +421,24 @@ describe('the array scope', () => {
 				onSubmit={() => {}}
 			>
 				{(form) => (
-					<form.ArrayField
+					<form.Array
 						name='people'
 						newItem={NEW_PERSON}
 					>
 						{({ items, move }) => (
 							<>
 								{items.map((item) => (
-									<div key={item.key}>
+									<TestRow
+										key={item.key}
+										item={item}
+										reorderable
+									>
 										<span>{`${String(item.index)}:${String(item.isFirst)}:${String(item.isLast)}`}</span>
 										<item.TextField
 											name='firstName'
 											label={`Name ${String(item.index)}`}
 										/>
-									</div>
+									</TestRow>
 								))}
 								<button
 									type='button'
@@ -451,7 +450,7 @@ describe('the array scope', () => {
 								</button>
 							</>
 						)}
-					</form.ArrayField>
+					</form.Array>
 				)}
 			</Form>,
 		)
@@ -505,24 +504,27 @@ describe('the array scope', () => {
 			>
 				{(form) => (
 					<>
-						<form.ArrayField
+						<form.Array
 							name='people'
 							newItem={NEW_PERSON}
-							reorderable
 						>
 							{({ items }) => (
 								<>
 									{items.map((item) => (
-										<item.Item key={item.key}>
+										<TestRow
+											key={item.key}
+											item={item}
+											reorderable
+										>
 											<Row
 												Field={item.TextField}
 												label={item.key}
 											/>
-										</item.Item>
+										</TestRow>
 									))}
 								</>
 							)}
-						</form.ArrayField>
+						</form.Array>
 						<form.SubmitButton>Save</form.SubmitButton>
 					</>
 				)}
@@ -589,23 +591,29 @@ describe('the array scope', () => {
 			>
 				{(form) => (
 					<>
-						<form.ArrayField
+						<form.Array
 							name='teams'
 							newItem={newTeam}
-							reorderable
 						>
 							{({ items: teamItems }) => (
 								<>
 									{teamItems.map((team) => (
-										<team.Item key={team.key}>
-											<team.ArrayField
+										<TestRow
+											key={team.key}
+											item={team}
+											reorderable
+										>
+											<team.Array
 												name='members'
 												newItem={newMember}
 											>
 												{({ items: memberItems }) => (
 													<>
 														{memberItems.map((member) => (
-															<member.Item key={member.key}>
+															<TestRow
+																key={member.key}
+																item={member}
+															>
 																{/* Keyed to both entries' stable keys, never to either's index, so
 																the memoized row's props stay identical across the outer swap and
 																`memo` genuinely bails instead of re-rendering because a prop
@@ -614,16 +622,16 @@ describe('the array scope', () => {
 																	Field={member.TextField}
 																	label={`${team.key}:${member.key}`}
 																/>
-															</member.Item>
+															</TestRow>
 														))}
 													</>
 												)}
-											</team.ArrayField>
-										</team.Item>
+											</team.Array>
+										</TestRow>
 									))}
 								</>
 							)}
-						</form.ArrayField>
+						</form.Array>
 						<form.SubmitButton>Save</form.SubmitButton>
 					</>
 				)}
@@ -650,67 +658,6 @@ describe('the array scope', () => {
 })
 
 describe('the array slot', () => {
-	it('takes the frame from fields.ArrayField and the entry from fields.ArrayField.Item', () => {
-		const Frame = Object.assign((props: ArrayFieldRenderProps) => <div data-testid='frame'>{props.children}</div>, {
-			Item: (props: ArrayItemRenderProps) => <div data-testid='entry'>{props.children}</div>,
-		})
-		const { Form: FramedForm } = createForm({
-			FormElement: testFormElement,
-			fields: { ...testFields, ArrayField: Frame },
-			components: testComponents,
-		})
-		render(
-			<FramedForm defaultValues={{ tags: [{ label: 'a' }] }}>
-				{(form) => (
-					<form.ArrayField
-						name='tags'
-						newItem={{ label: '' }}
-					>
-						{({ items }) =>
-							items.map((item) => (
-								<item.Item key={item.key}>
-									<item.TextField name='label' />
-								</item.Item>
-							))
-						}
-					</form.ArrayField>
-				)}
-			</FramedForm>,
-		)
-		expect(screen.getByTestId('frame')).toBeInTheDocument()
-		expect(screen.getByTestId('entry')).toBeInTheDocument()
-	})
-
-	it('takes the headless entry from fields.ArrayField.Item as well', () => {
-		const Frame = Object.assign((props: ArrayFieldRenderProps) => <div>{props.children}</div>, {
-			Item: (props: ArrayItemRenderProps) => <div data-testid='entry'>{props.children}</div>,
-		})
-		const { Form: FramedForm } = createForm({
-			FormElement: testFormElement,
-			fields: { ...testFields, ArrayField: Frame },
-			components: testComponents,
-		})
-		render(
-			<FramedForm defaultValues={{ tags: [{ label: 'a' }] }}>
-				{(form) => (
-					<form.Array
-						name='tags'
-						newItem={{ label: '' }}
-					>
-						{({ items }) =>
-							items.map((item) => (
-								<item.Item key={item.key}>
-									<item.TextField name='label' />
-								</item.Item>
-							))
-						}
-					</form.Array>
-				)}
-			</FramedForm>,
-		)
-		expect(screen.getByTestId('entry')).toBeInTheDocument()
-	})
-
 	it('scopes only field components to an entry', () => {
 		let scopeKeys: string[] = []
 		render(
@@ -728,7 +675,7 @@ describe('the array slot', () => {
 				)}
 			</Form>,
 		)
-		expect(scopeKeys).toEqual(expect.arrayContaining(['TextField', 'ArrayField', 'Array', 'Item']))
+		expect(scopeKeys).toEqual(expect.arrayContaining(['TextField', 'Array', 'NativeField']))
 		for (const layoutKey of ['SubmitButton', 'Submit', 'Section', 'Grid']) {
 			expect(scopeKeys).not.toContain(layoutKey)
 		}
@@ -743,7 +690,7 @@ describe('array entries — props beyond the binding reach the kit', () => {
 		render(
 			<kit.Form defaultValues={{ title: '', people: [{ firstName: 'Ada' }] }}>
 				{(form) => (
-					<form.ArrayField
+					<form.Array
 						name='people'
 						newItem={NEW_PERSON}
 					>
@@ -756,7 +703,7 @@ describe('array entries — props beyond the binding reach the kit', () => {
 								/>
 							))
 						}
-					</form.ArrayField>
+					</form.Array>
 				)}
 			</kit.Form>,
 		)

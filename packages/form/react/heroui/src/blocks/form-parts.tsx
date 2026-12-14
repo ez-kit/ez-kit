@@ -2,7 +2,7 @@ import { useFormContext } from '@ez-kit/form-react'
 import { Button as HeroButton, Form as HeroForm } from '@heroui/react'
 import { useRef } from 'react'
 
-import type { FormElementProps, SubmitButtonProps } from '@ez-kit/form-react'
+import type { ArrayButtonProps, FormElementProps, SubmitButtonProps } from '@ez-kit/form-react'
 import type { ReactNode } from 'react'
 
 /** The form-level parts of the HeroUI kit: the `<form>` element and the submit button. */
@@ -41,6 +41,20 @@ export function FormElement({ className, children, ...props }: FormElementProps)
 		>
 			{children}
 		</HeroForm>
+	)
+}
+
+export function ArrayButton({ children, onClick, disabled }: ArrayButtonProps): ReactNode {
+	return (
+		<HeroButton
+			type='button'
+			variant='secondary'
+			size='sm'
+			onPress={onClick}
+			isDisabled={disabled}
+		>
+			{children}
+		</HeroButton>
 	)
 }
 

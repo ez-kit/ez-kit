@@ -3,7 +3,7 @@ import { useFormContext } from '@ez-kit/form-react'
 import { Button as ButtonPrimitive } from '@form-shadcn/components/ui/button'
 import { cn } from '@form-shadcn/lib/utils'
 
-import type { FormElementProps, SubmitButtonProps } from '@ez-kit/form-react'
+import type { ArrayButtonProps, FormElementProps, SubmitButtonProps } from '@ez-kit/form-react'
 import type { ReactNode } from 'react'
 
 /** The form-level parts of the shadcn kit: the `<form>` element and the submit button. */
@@ -16,6 +16,20 @@ export function FormElement({ className, children, ...props }: FormElementProps)
 		>
 			{children}
 		</form>
+	)
+}
+
+export function ArrayButton({ children, onClick, disabled }: ArrayButtonProps): ReactNode {
+	return (
+		<ButtonPrimitive
+			type='button'
+			variant='outline'
+			size='sm'
+			onClick={onClick}
+			disabled={disabled}
+		>
+			{children}
+		</ButtonPrimitive>
 	)
 }
 

@@ -85,7 +85,7 @@ describe('createForm options', () => {
 		expectTypeOf(Probe).toBeFunction()
 	})
 
-	it('runs a headless form.Array without a registered ArrayField, rendering item.Item as its children', () => {
+	it('runs a headless form.Array with a single registered field', () => {
 		const { Form } = createForm({ fields: { TextField: testFields.TextField } })
 		const { container } = render(
 			<Form defaultValues={{ people: [{ name: 'Ada' }] }}>
@@ -96,12 +96,12 @@ describe('createForm options', () => {
 					>
 						{({ items }) =>
 							items.map((item) => (
-								<item.Item key={item.key}>
+								<div key={item.key}>
 									<item.TextField
 										name='name'
 										label={`Name ${String(item.index)}`}
 									/>
-								</item.Item>
+								</div>
 							))
 						}
 					</form.Array>
@@ -184,7 +184,7 @@ describe('createForm options — what the instance carries', () => {
 			expectTypeOf(componentsOnly.useForm(v)).toHaveProperty('SubmitButton')
 			expectTypeOf(both.useForm(v)).toHaveProperty('DateRangeField')
 			expectTypeOf(both.useForm(v)).toHaveProperty('Grid')
-			expectTypeOf(override.useForm(v)).toHaveProperty('ArrayField')
+			expectTypeOf(override.useForm(v)).toHaveProperty('Array')
 			expectTypeOf(fromAnnotated.useForm(v)).toHaveProperty('Section')
 			expectTypeOf(bare.useForm(v)).toHaveProperty('Submit')
 			// @ts-expect-error — nothing registered

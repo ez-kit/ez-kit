@@ -242,7 +242,7 @@ describe('a custom field inside an array entry', () => {
 		render(
 			<ArrayForm defaultValues={{ items: [{ score: 3 }] }}>
 				{(form) => (
-					<form.ArrayField
+					<form.Array
 						name='items'
 						newItem={{ score: 0 }}
 					>
@@ -255,7 +255,7 @@ describe('a custom field inside an array entry', () => {
 								/>
 							))
 						}
-					</form.ArrayField>
+					</form.Array>
 				)}
 			</ArrayForm>,
 		)

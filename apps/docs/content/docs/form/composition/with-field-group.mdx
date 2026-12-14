@@ -7,7 +7,7 @@ description: One set of fields, written once in its own coordinates, placed into
 
 That is the difference from [`withForm`](/docs/form/composition/with-form), whose part is written against one form's paths. A block knows nothing about the form it lands in, and in exchange it can land in any of them — at a branch, twice in the same form, or with its keys spread across the root.
 
-Its `render` receives a `group` carrying every field your bundle registered, with names relative to the block: `group.TextField name='street'`, `group.ArrayField`, your own registered fields, `group.Field` and `group.NativeField`.
+Its `render` receives a `group` carrying every field your bundle registered, with names relative to the block: `group.TextField name='street'`, `group.Array`, your own registered fields, `group.Field` and `group.NativeField`.
 
 ## A block on a branch
 

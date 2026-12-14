@@ -23,7 +23,7 @@ export const BUILT_IN_SLOT_BY_TYPE = {
 	[FormFieldType.DateRange]: 'DateRangeField',
 	[FormFieldType.MultiSelect]: 'MultiSelectField',
 	[FormFieldType.CheckboxGroup]: 'CheckboxGroupField',
-} as const satisfies Record<FormFieldType, Exclude<keyof FormFieldSlots, 'ArrayField'>>
+} as const satisfies Record<FormFieldType, keyof FormFieldSlots>
 
 /** Whether `type` is a built-in field kind, i.e. a key of {@link BUILT_IN_SLOT_BY_TYPE}. */
 export function isBuiltInFieldType(type: string): type is FormFieldType {
@@ -47,7 +47,7 @@ export function missingBlockMessage(component: string): string {
 
 /** What the up-front walk needs to know about the fields the form registered. */
 export type RegisteredFields = {
-	/** The bound instance — it carries exactly the built-in slots (and `ArrayField`) its bundle registered. */
+	/** The bound instance with the fields registered by its bundle. */
 	instance: object
 	/** The custom fields, keyed by the document id each component name derives. */
 	custom: CustomFieldRegistry
@@ -66,7 +66,6 @@ function hasSlot(instance: object, slot: string): boolean {
 export const MissingComponentMessage = {
 	Grid: 'SchemaForm: the document sets columns, but no Grid component was passed in components.',
 	GridBlock: 'SchemaForm: "Grid" is not a block; set "columns" on the container instead.',
-	ArrayField: 'SchemaForm: the document has an array, but no ArrayField was passed in fields.',
 } as const
 
 export type MissingComponentMessage = (typeof MissingComponentMessage)[keyof typeof MissingComponentMessage]
@@ -125,10 +124,6 @@ export function assertDocumentComponents(
 		if (columnsOf(node) !== undefined) assertGrid(layout)
 		if (isBlockNode(node)) {
 			assertBlockComponent(layout, node.component)
-			return
-		}
-		if (node.type === 'array') {
-			if (!hasSlot(registered.instance, 'ArrayField')) throw new Error(MissingComponentMessage.ArrayField)
 			return
 		}
 		assertFieldKind(node.type, registered)

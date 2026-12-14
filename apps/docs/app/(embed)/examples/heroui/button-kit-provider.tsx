@@ -8,12 +8,13 @@ import type { ButtonProps } from '@/shared/form/Button'
 import type { ReactNode } from 'react'
 
 /** Supplies the HeroUI button to every form example rendered under this route. */
-
-function Button({ children, onClick, disabled }: ButtonProps) {
+function Button({ children, onClick, disabled, ...props }: ButtonProps) {
 	return (
 		<HeroButton
+			{...props}
+			type='button'
 			variant='secondary'
-			onPress={onClick}
+			{...(onClick !== undefined && { onPress: onClick })}
 			{...(disabled !== undefined && { isDisabled: disabled })}
 		>
 			{children}

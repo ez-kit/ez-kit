@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 
+import { Button } from 'shared/form/Button'
 import { Form } from 'shared/form/FormKit'
 
 const ROLES = [
@@ -50,40 +51,68 @@ export function ArraysExample() {
 							label='Team'
 						/>
 
-						<form.ArrayField
+						<form.Array
 							name='members'
-							label='Members'
-							description='At least one, at most four.'
 							newItem={NEW_MEMBER}
 							validate={{ minLength: 1, maxLength: MAX_MEMBERS }}
-							reorderable
-							addLabel='Add member'
-							removeLabel='Remove'
-							itemLabel={(index) => `Member ${String(index + 1)}`}
 						>
-							{({ items }) =>
-								items.map((item) => (
-									<item.Item key={item.key}>
-										<item.TextField
-											name='name'
-											label='Name'
-											validate={{ required: true }}
-										/>
-										<item.TextField
-											name='email'
-											label='Email'
-											type='email'
-											validate={{ required: true, format: 'email' }}
-										/>
-										<item.SelectField
-											name='role'
-											label='Role'
-											options={ROLES}
-										/>
-									</item.Item>
-								))
-							}
-						</form.ArrayField>
+							{({ items, field, add, canAdd, errors, invalid }) => (
+								<fieldset
+									className='flex flex-col gap-3'
+									data-field={field.name}
+								>
+									<legend className='font-medium'>Members</legend>
+									<p>At least one, at most four.</p>
+									{items.map((item) => (
+										<div
+											key={item.key}
+											data-slot='form-array-item'
+											className='rounded-md border p-3'
+										>
+											<h3>Member {item.index + 1}</h3>
+											<item.TextField
+												name='name'
+												label='Name'
+												validate={{ required: true }}
+											/>
+											<item.TextField
+												name='email'
+												label='Email'
+												type='email'
+												validate={{ required: true, format: 'email' }}
+											/>
+											<item.SelectField
+												name='role'
+												label='Role'
+												options={ROLES}
+											/>
+											<div className='mt-2 flex gap-3'>
+												<Button onClick={item.remove}>Remove</Button>
+												<Button
+													onClick={item.moveUp}
+													disabled={item.isFirst}
+												>
+													Move up
+												</Button>
+												<Button
+													onClick={item.moveDown}
+													disabled={item.isLast}
+												>
+													Move down
+												</Button>
+											</div>
+										</div>
+									))}
+									{invalid && <p role='alert'>{errors.join(', ')}</p>}
+									<Button
+										onClick={add}
+										disabled={!canAdd}
+									>
+										Add member
+									</Button>
+								</fieldset>
+							)}
+						</form.Array>
 
 						<form.SubmitButton>Save</form.SubmitButton>
 					</>

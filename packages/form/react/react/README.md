@@ -174,7 +174,6 @@ export const allFormFields = {
 	CheckboxGroupField,
 	DateField,
 	DateRangeField,
-	ArrayField: Object.assign(ArrayFieldView, { Item: ArrayItemView }),
 } satisfies AllFormFieldSlots
 
 export const allFormComponents = { SubmitButton, Section, Grid } satisfies AllFormComponents

@@ -3,7 +3,7 @@ import { expect, test } from '../../../fixtures'
 import type { Locator, Page } from '@playwright/test'
 
 /**
- * Repeatable groups, driven through the JSX API (`form.ArrayField`).
+ * Repeatable groups, driven through the JSX API (`form.Array`).
  *
  * This is the form package's first browser coverage, and the array is the right place for it:
  * every other field can be proved in jsdom, while an array's central defect cannot. Removing an
@@ -13,10 +13,8 @@ import type { Locator, Page } from '@playwright/test'
  * `specs/005-form-array-fields/design.md`). Hence every case here ends at the payload and, where
  * it can, at what the boxes on screen still say.
  *
- * Nothing addresses a kit. Fields are reached by `data-field` — the field's full path, which the
- * react layer stamps and both kits spread — and controls by their accessible name, which is the
- * only thing the two kits' very different buttons agree on (shadcn: an icon with an `aria-label`;
- * HeroUI: a glyph beside an `sr-only` caption).
+ * Fields are reached by their full `data-field` path and the example's controls by their
+ * accessible names.
  */
 
 /** `form-arrays`: one member (Ada), at most four of them, reorderable. */
@@ -24,7 +22,7 @@ const EXAMPLE = 'form-arrays'
 
 const MAX_MEMBERS = 4
 
-/** Captions the example gives its controls; the reorder pair takes the package's defaults. */
+/** Captions the example gives its controls; including the reorder buttons. */
 const ADD = 'Add member'
 const REMOVE = 'Remove'
 const MOVE_UP = 'Move up'

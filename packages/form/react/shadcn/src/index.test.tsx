@@ -148,8 +148,7 @@ describe('@ez-kit/form-shadcn package root', () => {
 	it('exports the factory, both contract bags and every field component', () => {
 		expect(typeof kit.createForm).toBe('function')
 		expect(typeof kit.defineFieldType).toBe('function')
-		expect(Object.keys(kit.allFormFields)).toHaveLength(13)
-		expect(kit.allFormFields.ArrayField.Item).toBeTypeOf('function')
+		expect(Object.keys(kit.allFormFields)).toHaveLength(12)
 		expect(Object.keys(kit.allFormComponents).sort()).toEqual(['Grid', 'Section', 'SubmitButton'])
 		expect(kit.allFormComponents.SubmitButton).toBe(kit.SubmitButton)
 		expect(kit.FormElement).toBeTypeOf('function')
