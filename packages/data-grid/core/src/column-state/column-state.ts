@@ -1,3 +1,5 @@
+import { mappedColumnId, visitMappedColumns } from '../column/visit-mapped-columns'
+
 import type { MappedColumnDef } from '../column/types'
 import type { ColumnPinningState, TableFeatures, TableState } from '@tanstack/table-core'
 
@@ -28,10 +30,6 @@ export type PinningSeed = {
 	readonly end: readonly string[]
 }
 
-function getColumnId<TRow extends object>(col: MappedColumnDef<TRow>): string | undefined {
-	return col.id ?? (col as { accessorKey?: string }).accessorKey
-}
-
 /**
  * Derives the invariants from the final column list (system columns included).
  *
@@ -47,15 +45,15 @@ export function buildColumnInvariants<TRow extends object>(columns: MappedColumn
 	const forcedEnd: string[] = []
 	const alwaysVisible: string[] = []
 
-	for (const col of columns) {
-		const colId = getColumnId(col)
-		if (colId === undefined) continue
+	visitMappedColumns(columns, (col) => {
+		const colId = mappedColumnId(col)
+		if (colId === undefined) return
 		const meta = col.meta
 		if (meta?.isSystemColumn === true || meta?.visibility === false) alwaysVisible.push(colId)
 		const pin = meta?.pinning === false ? undefined : meta?.pinning?.side
 		if (pin === 'start') forcedStart.push(colId)
 		else if (pin === 'end') forcedEnd.push(colId)
-	}
+	})
 
 	return { forcedStart, forcedEnd, alwaysVisible }
 }
@@ -101,7 +99,9 @@ function withForcedAtEdges(
 	trailing: readonly string[],
 	excluded: readonly string[],
 ): string[] {
-	const middle = ids.filter((id) => !leading.includes(id) && !trailing.includes(id) && !excluded.includes(id))
+	if (leading.length + trailing.length + excluded.length === 0) return ids
+	const forced = new Set([...leading, ...trailing, ...excluded])
+	const middle = ids.filter((id) => !forced.has(id))
 	const arranged = [...leading, ...middle, ...trailing]
 	return sameIds(arranged, ids) ? ids : arranged
 }
@@ -244,7 +244,8 @@ export function stripColumnInvariants<TState extends Partial<TableState<TableFea
 	if (pinningChanged && start !== undefined && end !== undefined) next.columnPinning = { start, end }
 	if (orderChanged && nextOrder !== undefined) next.columnOrder = nextOrder
 	if (visibleIds.length > 0 && visibility !== undefined) {
-		next.columnVisibility = Object.fromEntries(Object.entries(visibility).filter(([id]) => !visibleIds.includes(id)))
+		const alwaysVisible = new Set(visibleIds)
+		next.columnVisibility = Object.fromEntries(Object.entries(visibility).filter(([id]) => !alwaysVisible.has(id)))
 	}
 	return next
 }

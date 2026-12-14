@@ -1,13 +1,15 @@
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { TEST_FEATURES, renderWithComponents, TEST_COLUMNS, TEST_ROWS } from '../test-utils'
 import { useDataGrid } from '../use-data-grid'
 
 import { DataGrid } from './data-grid'
+import { VirtualProvider } from './virtual-context'
 
 import type { GridFeatures } from '../types'
 import type { UseDataGridConfig } from '../use-data-grid'
+import type { Virtualizer } from '@tanstack/react-virtual'
 import type { ReactElement, ReactNode } from 'react'
 
 type TestRow = (typeof TEST_ROWS)[number]
@@ -68,14 +70,15 @@ describe('DataGrid.Table — children', () => {
 		expect(screen.getByTestId('tfoot')).toHaveTextContent('footer')
 	})
 
-	it('passes table, headerGroups and rows to a render function', () => {
+	it('passes the table handle to a render function', () => {
 		renderComposed(
 			<DataGrid.Table>
-				{({ table, headerGroups, rows }) => (
+				{({ table }) => (
 					<tbody data-testid='render-prop'>
 						<tr>
 							<td>
-								{String(rows.length)}/{String(headerGroups.length)}/{String(table.getAllColumns().length)}
+								{String(table.getRowModel().rows.length)}/{String(table.getHeaderGroups().length)}/
+								{String(table.getAllColumns().length)}
 							</td>
 						</tr>
 					</tbody>
@@ -104,16 +107,7 @@ describe('DataGrid.Body — children', () => {
 			<DataGrid.Table>
 				<DataGrid.Header />
 				<DataGrid.Body>
-					{({ rows }) =>
-						rows
-							.filter((row) => row.getValue<string>('name') !== 'Bob')
-							.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								/>
-							))
-					}
+					{({ row }) => (row.getValue<string>('name') === 'Bob' ? null : <DataGrid.Row row={row} />)}
 				</DataGrid.Body>
 			</DataGrid.Table>,
 		)
@@ -122,31 +116,24 @@ describe('DataGrid.Body — children', () => {
 		expect(screen.queryByText('Bob')).not.toBeInTheDocument()
 	})
 
-	/**
-	 * The loading skeleton, both empty states and the virtualized body each render a `<tbody>` of
-	 * their own, so none of them can be handed to `children` as content. They are therefore
-	 * checked *before* a custom body rather than after it.
-	 *
-	 * This inverts what the grid used to do. Supplying `children` silently switched all four off,
-	 * which was survivable while a custom body was a rare, deliberate act and stopped being so
-	 * once `content` made "keep the built-in body and add a row" the recommended shape. The
-	 * capability is not lost — it moved to the switch that already existed.
-	 */
 	const PENDING = { loading: { isPending: true, isFetching: false, isError: false, error: null } }
 
 	it('shows the loading fallback rather than the custom body', () => {
 		renderComposed(
 			<DataGrid.Table>
 				<DataGrid.Body>
-					<tr data-testid='mine'>
-						<td>mine</td>
-					</tr>
+					{({ row }) => (
+						<DataGrid.Row
+							row={row}
+							data-testid={`mine-${row.id}`}
+						/>
+					)}
 				</DataGrid.Body>
 			</DataGrid.Table>,
 			{ initialState: PENDING },
 		)
 
-		expect(screen.queryByTestId('mine')).not.toBeInTheDocument()
+		expect(screen.queryByTestId('mine-1')).not.toBeInTheDocument()
 		expect(screen.getAllByText('Loading…').length).toBeGreaterThan(0)
 	})
 
@@ -154,54 +141,60 @@ describe('DataGrid.Body — children', () => {
 		renderComposed(
 			<DataGrid.Table>
 				<DataGrid.Body>
-					<tr data-testid='mine'>
-						<td>mine</td>
-					</tr>
+					{({ row }) => (
+						<DataGrid.Row
+							row={row}
+							data-testid={`mine-${row.id}`}
+						/>
+					)}
 				</DataGrid.Body>
 			</DataGrid.Table>,
 			{ initialState: PENDING, fallbacks: { loading: false } },
 		)
 
-		expect(screen.getByTestId('mine')).toBeInTheDocument()
+		expect(screen.getByTestId('mine-1')).toBeInTheDocument()
 		expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
 	})
 
-	// Virtualization is the one branch with no opt-out: it positions rows itself, so it owns the
-	// body, and a custom one cannot be merged into it. Ignoring it silently is the failure this
-	// whole reordering exists to remove, so it is the one case that warns.
-	it('warns and keeps the virtualized body when a virtualized grid is given children', () => {
-		const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-		try {
-			renderComposed(
-				<DataGrid.Table>
+	it('renders only the mounted items with row virtualization', () => {
+		const virtualizer = {
+			getVirtualItems: () => [{ index: 1, start: 50, end: 100, size: 50 }],
+			getTotalSize: () => 150,
+		} as unknown as Virtualizer<HTMLDivElement, Element>
+		renderComposed(
+			<DataGrid.Table>
+				<VirtualProvider rowVirtualizer={virtualizer}>
 					<DataGrid.Body>
-						<tr data-testid='mine'>
-							<td>mine</td>
-						</tr>
+						{({ row }) => (
+							<DataGrid.Row
+								row={row}
+								data-testid={`mine-${row.id}`}
+							/>
+						)}
 					</DataGrid.Body>
-				</DataGrid.Table>,
-				{ virtualization: true },
-			)
+				</VirtualProvider>
+			</DataGrid.Table>,
+		)
 
-			expect(screen.queryByTestId('mine')).not.toBeInTheDocument()
-			expect(error).toHaveBeenCalledWith(expect.stringContaining('virtualized grid'))
-		} finally {
-			error.mockRestore()
-		}
+		expect(screen.getByTestId('mine-2')).toHaveAttribute('data-virtual', 'row')
+		expect(screen.queryByTestId('mine-1')).not.toBeInTheDocument()
 	})
 
 	it('renders the custom body once the grid has rows again', () => {
 		renderComposed(
 			<DataGrid.Table>
 				<DataGrid.Body>
-					<tr data-testid='mine'>
-						<td>mine</td>
-					</tr>
+					{({ row }) => (
+						<DataGrid.Row
+							row={row}
+							data-testid={`mine-${row.id}`}
+						/>
+					)}
 				</DataGrid.Body>
 			</DataGrid.Table>,
 		)
 
-		expect(screen.getByTestId('mine')).toBeInTheDocument()
+		expect(screen.getByTestId('mine-1')).toBeInTheDocument()
 	})
 })
 
@@ -320,70 +313,22 @@ describe('the sort builder is mounted by composition', () => {
 	})
 })
 
-/**
- * Owning the `<tbody>` used to mean giving up everything the built-in body puts in it. The parts
- * are handed back now, so a custom body adds rather than replaces.
- */
-describe('DataGrid.Body — content', () => {
-	const rowCount = (container: HTMLElement) => container.querySelectorAll('[data-slot="tr"][data-row-id]').length
-
-	it('composes to the same rows the built-in body renders', () => {
-		const builtIn = renderComposed(
-			<DataGrid.Table>
-				<DataGrid.Body />
-			</DataGrid.Table>,
-		)
-		const expected = rowCount(builtIn.container)
-		expect(expected).toBeGreaterThan(0)
-		builtIn.unmount()
-
-		const composed = renderComposed(
-			<DataGrid.Table>
-				<DataGrid.Body>{({ content }) => content}</DataGrid.Body>
-			</DataGrid.Table>,
-		)
-		expect(rowCount(composed.container)).toBe(expected)
-	})
-
-	it('keeps the rows while the body adds to them', () => {
+describe('DataGrid.Body — feature rows', () => {
+	it('keeps creating and pinned rows while replacing mounted data items', () => {
 		const { container } = renderComposed(
 			<DataGrid.Table>
-				<DataGrid.Body>
-					{({ content }) => (
-						<>
-							{content}
-							<tr
-								data-slot='tr'
-								data-testid='summary'
-							>
-								<td>Σ</td>
-							</tr>
-						</>
-					)}
-				</DataGrid.Body>
+				<DataGrid.Body>{({ row }) => <DataGrid.Row row={row} />}</DataGrid.Body>
 			</DataGrid.Table>,
+			{
+				creating: { mode: 'pin-row', onSave: () => {} },
+				pinning: { row: true },
+				initialState: { rowPinning: { top: ['1'], bottom: ['3'] } },
+			},
 		)
 
-		expect(rowCount(container)).toBe(TEST_ROWS.length)
-		expect(screen.getByTestId('summary')).toBeInTheDocument()
-	})
-
-	it('hands the parts over one at a time', () => {
-		const { container } = renderComposed(
-			<DataGrid.Table>
-				<DataGrid.Body>
-					{({ creatingRow, centerRows, pinnedTopRows, pinnedBottomRows }) => {
-						// Nothing is creating and nothing is pinned, so those three are empty and the
-						// centre carries the whole model.
-						expect(creatingRow).toBeNull()
-						expect(pinnedTopRows).toHaveLength(0)
-						expect(pinnedBottomRows).toHaveLength(0)
-						return centerRows
-					}}
-				</DataGrid.Body>
-			</DataGrid.Table>,
-		)
-
-		expect(rowCount(container)).toBe(TEST_ROWS.length)
+		expect(container.querySelector('[data-creating-row]')).toBeInTheDocument()
+		expect(container.querySelector('[data-row-id="1"]')).toHaveAttribute('data-pinned', 'top')
+		expect(container.querySelector('[data-row-id="3"]')).toHaveAttribute('data-pinned', 'bottom')
+		expect(container.querySelectorAll('tbody [data-row-id]')).toHaveLength(TEST_ROWS.length)
 	})
 })

@@ -1,15 +1,17 @@
 import { useGridComponents } from '../components-context'
 
+import { useFullColumnSpan } from './column-window-context'
 import { flexRender } from './flex-render'
 import { useDataGridState, useDataGridTable } from './table-context'
 
 import type { GridFeatures } from '../types'
 import type { ExpandedRowProps } from '../use-data-grid'
 import type { Row } from '@tanstack/table-core'
-import type { ComponentType } from 'react'
+import type { ComponentType, Ref } from 'react'
 
 type ExpandedRowComponentProps<TRow extends object> = {
 	row: Row<GridFeatures, TRow>
+	rowRef?: Ref<HTMLTableRowElement> | undefined
 }
 
 type ExpandConfig = {
@@ -20,9 +22,10 @@ type ExpandConfig = {
  * Renders a full-width row below an expanded row for the sub-content variant.
  * Reads `expandedComponent` from the grid's resolved options (`table.grid.expanding`).
  */
-export function ExpandedRow<TRow extends object>({ row }: ExpandedRowComponentProps<TRow>) {
+export function ExpandedRow<TRow extends object>({ row, rowRef }: ExpandedRowComponentProps<TRow>) {
 	const table = useDataGridTable()
-	const colSpan = useDataGridState(() => row.getVisibleCells().length)
+	const columnCount = useDataGridState(() => table.getVisibleLeafColumns().length)
+	const span = useFullColumnSpan(columnCount)
 	const { Tr, Td } = useGridComponents().core
 
 	const expandedComponent = table.grid.expanding.component as ExpandConfig['component']
@@ -43,10 +46,11 @@ export function ExpandedRow<TRow extends object>({ row }: ExpandedRowComponentPr
 		<Tr
 			data-slot='tr'
 			data-expanded-row='true'
+			ref={rowRef}
 		>
 			<Td
 				data-slot='td'
-				colSpan={colSpan}
+				{...span}
 				pinned={false}
 			>
 				{flexRender(expandedComponent, { row, table })}

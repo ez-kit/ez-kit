@@ -1,9 +1,7 @@
 'use client'
 
 import { baseCellTypes } from '@ez-kit/data-grid-react/cell-types'
-import { useGridComponents } from '@ez-kit/data-grid-react/kit'
 
-import { Field, FieldDescription, FieldError, FieldLabel } from '@grid-shadcn/components/ui/field'
 import { Progress } from '@grid-shadcn/components/ui/progress'
 
 import { NumberCellInput } from './NumberCell'
@@ -26,21 +24,13 @@ function ProgressCellView({ value, config }: CellViewProps<ProgressCellConfig>) 
 	)
 }
 
-/** Progress (numeric) cell input. Wraps shadcn Field/NumberInput. */
-function ProgressCellInput({ id, value, onChange, onBlur, label, description, errors }: FieldState) {
-	const { NumberInput } = useGridComponents().core
-	const hasError = errors.length > 0
+/** Progress values use the same numeric editor and inline session text as number cells. */
+function ProgressCellInput(props: FieldState) {
 	return (
-		<Field data-error={hasError || undefined}>
-			{label !== undefined && <FieldLabel htmlFor={id}>{label}</FieldLabel>}
-			<NumberInput
-				value={typeof value === 'number' ? value : undefined}
-				onChange={onChange}
-				onBlur={onBlur}
-			/>
-			{description !== undefined && <FieldDescription>{description}</FieldDescription>}
-			{hasError && <FieldError errors={errors.map((message) => ({ message }))} />}
-		</Field>
+		<NumberCellInput
+			{...props}
+			placeholder={props.placeholder ?? '0'}
+		/>
 	)
 }
 

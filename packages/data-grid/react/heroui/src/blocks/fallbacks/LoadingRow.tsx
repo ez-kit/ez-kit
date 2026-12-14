@@ -30,8 +30,7 @@ import type { LoadingRowProps } from '@ez-kit/data-grid-react'
  * which this kit's `styles.css` imports, so it needs no Tailwind utility of its own.
  *
  * It goes in every cell rather than in the one that becomes the rowheader, because which column
- * that is is a function of visibility and pinning (`useRowHeaderId`) and is not knowable here —
- * the shared layer hands this component a `columnCount` and nothing else. A skeleton cell reading
+ * that is depends on the mounted columns and pinning. A skeleton cell reading
  * "Loading" is also the better answer for the other nine: the alternative a screen reader gets
  * while the rows are placeholders is "blank".
  *
@@ -39,24 +38,45 @@ import type { LoadingRowProps } from '@ez-kit/data-grid-react'
  * difference is real rather than an omission — labelling its skeleton too would change the shadcn
  * registry payload every `npx shadcn add` copies, for a violation that kit does not have.
  */
-export function LoadingRow({ columnCount }: LoadingRowProps) {
+export function LoadingRow({ cells, columnCount }: LoadingRowProps) {
 	const messages = useGridMessages()
+	if (columnCount === 0) {
+		// The adapter uses a native table when no columns can be registered.
+		return (
+			<tr
+				data-slot='tr'
+				data-loading-row='true'
+			>
+				<td data-slot='td'>{messages.fallbacks.loading}</td>
+			</tr>
+		)
+	}
+	const tracks = cells ?? Array.from({ length: columnCount }, (_, index) => ({ id: index, props: undefined }))
 
 	return (
 		<Table.Row
 			data-slot='tr'
 			data-loading-row='true'
 		>
-			{Array.from({ length: columnCount }, (_, i) => (
-				<Table.Cell
-					key={i}
-					data-slot='td'
-					className='py-3 px-4'
-				>
-					<span data-slot='sr-only'>{messages.fallbacks.loading}</span>
-					<Skeleton className='h-4 w-full rounded' />
-				</Table.Cell>
-			))}
+			{tracks.map(({ id, props }) => {
+				const style = props?.pinned
+					? { backgroundColor: 'var(--dg-pin-cell-background)', ...props.style }
+					: props?.style
+				return (
+					<Table.Cell
+						key={id}
+						data-slot='td'
+						className='py-3 px-4'
+						data-column-track={props?.['data-column-track']}
+						data-pinned={props?.['data-pinned']}
+						data-aria-colindex={props?.['aria-colindex']}
+						{...(style === undefined ? {} : { style })}
+					>
+						<span data-slot='sr-only'>{messages.fallbacks.loading}</span>
+						<Skeleton className='h-4 w-full rounded' />
+					</Table.Cell>
+				)
+			})}
 		</Table.Row>
 	)
 }

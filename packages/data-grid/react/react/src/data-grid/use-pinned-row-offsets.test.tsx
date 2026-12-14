@@ -17,7 +17,7 @@ import type { ReactElement } from 'react'
 const ROW_HEIGHT = 40
 const PIN_OFFSET_VAR = '--dg-row-pin-offset'
 
-let restoreOffsetHeight: (() => void) | undefined
+let restoreRects: (() => void) | undefined
 
 beforeAll(() => {
 	// JSDOM lacks ResizeObserver; the offsets layout effect needs one.
@@ -29,20 +29,20 @@ beforeAll(() => {
 			disconnect(): void {}
 		},
 	)
-	// JSDOM reports every offsetHeight as 0, which would make all offsets collapse to 0 and hide
+	// JSDOM reports every height as 0, which would make all offsets collapse to 0 and hide
 	// exactly the stacking bug these tests exist to catch.
-	const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
-	Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-		configurable: true,
-		get: () => ROW_HEIGHT,
+	const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+		this: HTMLElement,
+	) {
+		return new DOMRect(0, 0, 0, this.tagName === 'TR' ? ROW_HEIGHT : 0)
 	})
-	restoreOffsetHeight = () => {
-		if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original)
+	restoreRects = () => {
+		rects.mockRestore()
 	}
 })
 
 afterAll(() => {
-	restoreOffsetHeight?.()
+	restoreRects?.()
 })
 
 type Row = { id: number; name: string }

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { Fragment } from 'react'
 
 import { useGridComponents } from '../components-context'
 
 import { DataGridHeaderRow } from './header-row'
 import { useRenderCallbackState, useDataGridTable, useDataGridState } from './table-context'
+import { useRowSectionRef } from './virtual-context'
 
 import type { ErasedRow, DataTable, GridFeatures } from '../types'
 import type { HeaderGroup } from '@tanstack/table-core'
@@ -23,28 +24,8 @@ export type DataGridHeaderProps<TRow extends object = ErasedRow> = {
 	 * `<DataGrid.GlobalFilterInput placeholder>`).
 	 */
 	sticky?: boolean
-	/**
-	 * Custom header content, rendered inside the kit's `<Thead>` — so sticky positioning and
-	 * the measured header-height CSS variable still apply.
-	 *
-	 * Omit it for the built-in header rows: sort affordances, the column menu, resize
-	 * handles and the inline / popover filter controls. Supplying `children` opts out of all
-	 * of that in exchange for full control over the markup.
-	 *
-	 * @example
-	 * ```tsx
-	 * <DataGrid.Header>
-	 *   {({ headerGroups }) =>
-	 *     headerGroups.map((group) => (
-	 *       <tr key={group.id}>
-	 *         {group.headers.map((header) => <th key={header.id}>{header.column.id}</th>)}
-	 *       </tr>
-	 *     ))
-	 *   }
-	 * </DataGrid.Header>
-	 * ```
-	 */
-	children?: ReactNode | ((args: DataGridHeaderRenderArgs<TRow>) => ReactNode)
+	/** Render each header group. Omit for the built-in header rows. */
+	children?: (args: DataGridHeaderRenderArgs<TRow>) => ReactNode
 }
 
 /**
@@ -56,41 +37,7 @@ export type DataGridHeaderProps<TRow extends object = ErasedRow> = {
  */
 export type DataGridHeaderRenderArgs<TRow extends object = ErasedRow> = {
 	table: DataTable<GridFeatures, TRow>
-	headerGroups: HeaderGroup<GridFeatures, TRow>[]
-}
-
-/**
- * Publishes the rendered thead height as `--dg-header-height` on the table wrapper so pinned-top
- * rows can be offset below the sticky header (consumed by the structural stylesheet).
- *
- * Measures through a ref rather than by querying the DOM for the thead: a kit may commit its
- * header in a later pass than the one that mounts this component — HeroUI builds it through a
- * react-aria collection — and a query that runs too early finds nothing and never retries (#140).
- * The ref lands in state so the effect re-runs whenever the element actually attaches.
- *
- * Returns the ref callback to hand to the thead. No-op when sticky header is disabled.
- */
-function useHeaderHeightVar(enabled: boolean): (node: HTMLTableSectionElement | null) => void {
-	const [thead, setThead] = useState<HTMLTableSectionElement | null>(null)
-
-	useEffect(() => {
-		if (!enabled || !thead) return
-		const wrapper = thead.closest("[data-slot='table-wrapper']")
-		if (!(wrapper instanceof HTMLElement)) return
-
-		const update = () => {
-			wrapper.style.setProperty('--dg-header-height', `${String(thead.offsetHeight)}px`)
-		}
-		update()
-		const ro = new ResizeObserver(update)
-		ro.observe(thead)
-		return () => {
-			ro.disconnect()
-			wrapper.style.removeProperty('--dg-header-height')
-		}
-	}, [enabled, thead])
-
-	return setThead
+	headerGroup: HeaderGroup<GridFeatures, TRow>
 }
 
 /**
@@ -111,7 +58,7 @@ function useHeaderHeightVar(enabled: boolean): (node: HTMLTableSectionElement | 
 export function Header<TRow extends object = ErasedRow>({ sticky, children }: DataGridHeaderProps<TRow> = {}) {
 	const table = useDataGridTable<TRow>()
 	const isSticky = sticky ?? table.grid.layout.stickyHeader
-	const theadRef = useHeaderHeightVar(isSticky)
+	const ref = useRowSectionRef<HTMLTableSectionElement>('header', isSticky)
 
 	// A render callback may inspect mutable table answers inline. Keep its existing live
 	// behaviour while the default structure observes only its memoized group model.
@@ -122,20 +69,15 @@ export function Header<TRow extends object = ErasedRow>({ sticky, children }: Da
 
 	return (
 		<Thead
-			ref={theadRef}
+			ref={ref}
 			data-slot='thead'
 			{...(isSticky ? { 'data-sticky': 'true' } : {})}
 		>
-			{children === undefined
-				? headerGroups.map((headerGroup) => (
-						<DataGridHeaderRow
-							key={headerGroup.id}
-							headerGroup={headerGroup}
-						/>
-					))
-				: typeof children === 'function'
-					? children({ table, headerGroups })
-					: children}
+			{headerGroups.map((headerGroup) => (
+				<Fragment key={headerGroup.id}>
+					{children ? children({ table, headerGroup }) : <DataGridHeaderRow headerGroup={headerGroup} />}
+				</Fragment>
+			))}
 		</Thead>
 	)
 }

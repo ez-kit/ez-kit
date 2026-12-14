@@ -30,15 +30,16 @@ export type { ColumnDef, CellDef, ColumnHelper } from './react-columns'
 
 // React hook
 export { useDataGrid } from './use-data-grid'
+export type {
+	DataGridScroll,
+	GridScrollAlignment,
+	GridScrollCellOptions,
+	GridScrollOptions,
+} from './data-grid/grid-scroll'
+export type { NormalizedVirtualizationConfig } from './resolved-options'
 /**
- * `useDataGrid`'s return type — **this package's** `DataTable`, not core's.
- *
- * An explicit re-export shadows the same name from the `export * from '@ez-kit/data-grid-core'`
- * above, exactly as `ColumnDef` / `createColumns` / `createColumnHelper` already do, and that is
- * the point: the two are no longer the same type. Task 14 gave the React table
- * `grid: ResolvedGridOptions` in place of core's `grid: GridOptions`, so a consumer who wrote
- * `DataTable<Features, Invoice>` against this entry point and got core's would be holding a type
- * that describes `table.grid` wrongly and does not declare `table.gridContext` at all.
+ * React's `DataTable` shadows core's re-export above. It narrows `table.grid` to the normalized
+ * resolver output and adds `table.gridContext` and `table.scroll`.
  */
 export type { DataTable } from './types'
 export type {
@@ -58,7 +59,6 @@ export type {
 	NormalizedGlobalFilteringConfig,
 	NormalizedInfiniteConfig,
 	NormalizedSelectionBarConfig,
-	NormalizedVirtualizationConfig,
 	ReactExpandingConfig,
 	ReactFilteringConfig,
 	ReactGlobalFilteringConfig,
@@ -251,7 +251,7 @@ export { DataGridHeaderRow } from './data-grid/header-row'
 export { DataGridHeaderCell } from './data-grid/header-cell'
 export { HeaderMain as DataGridHeaderMain, HeaderExtras as DataGridHeaderExtras } from './data-grid/header-slots'
 export { Body as DataGridBody } from './data-grid/body'
-export { DataGridRow } from './data-grid/row'
+export { DataGridRow, DataGridRowCells } from './data-grid/row'
 export { DataGridCell } from './data-grid/cell'
 export { Footer as DataGridFooter } from './data-grid/footer'
 export { DataGridFooterRow } from './data-grid/footer-row'
@@ -294,7 +294,8 @@ export type { DataGridHeaderCellProps, DataGridHeaderCellRenderArgs } from './da
 export type { DataGridFooterProps, DataGridFooterRenderArgs } from './data-grid/footer'
 export type { DataGridFooterRowProps, DataGridFooterRowRenderArgs } from './data-grid/footer-row'
 export type { DataGridFooterCellProps, DataGridFooterCellRenderArgs } from './data-grid/footer-cell'
-export type { DataGridRowProps, DataGridRowRenderArgs } from './data-grid/row'
+export type { DataGridRowProps, DataGridRowRenderArgs, DataGridRowCellsProps } from './data-grid/row'
+export type { DataGridRowScope, RowRootProps } from './data-grid/row-context'
 export type { DataGridRowDragHandleProps } from './data-grid/row-drag-handle'
 export type { DataGridColumnDragHandleProps } from './data-grid/column-drag-handle'
 export type { DataGridCellProps, DataGridCellRenderArgs } from './data-grid/cell'

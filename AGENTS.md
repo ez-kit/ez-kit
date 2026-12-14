@@ -31,6 +31,14 @@ Regression tests retain JSX elements across updates and check the DOM after each
 unrelated host renders must still leave cells, headers and rows alone.
 Rationale: [ADR 0026](openspec/decisions/0026-composed-grid-reactivity.md).
 
+### Grid composition, virtualization and scroll
+
+- The grid iterates and keys mounted row, cell, header and footer items. Keep the table shell and leaf content hooks. Use `useDataGridRow().rowProps` and `RowCells` with a compatible custom row host. [ADR 0039](openspec/decisions/0039-grid-owned-item-composition.md)
+- Both virtual axes share one declared scrollport and can be enabled independently. Bare `true` enables rows only. Keep full logical column geometry, pinned tracks and an adaptive fit layout. [ADR 0040](openspec/decisions/0040-grid-virtualization-axes.md)
+- Fixed row estimates remain the default. Dynamic rows measure mounted roots and retain the largest observed height by ID until the content or layout changes. [ADR 0041](openspec/decisions/0041-grid-dynamic-row-measurement.md)
+- The grid owns edit interactions and keeps session values through eviction. Give remounted editors controlled values and reserve focus for explicit editing actions. [ADR 0042](openspec/decisions/0042-grid-edit-session-ownership.md)
+- React table scroll commands resolve IDs in the visible model, preserve focus and use the registered scrollport. Keyboard navigation uses logical coordinates. [ADR 0043](openspec/decisions/0043-grid-scroll-by-identity.md)
+
 ### Column filters belong to columns
 
 Grid filter controls resolve against filterable columns, including hidden ones. Application query

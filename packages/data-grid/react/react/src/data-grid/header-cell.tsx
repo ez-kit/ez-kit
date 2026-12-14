@@ -24,6 +24,7 @@ import { ariaSortAttrs } from './aria-state'
 import { ColumnDragShell } from './column-drag'
 import { ColumnDragHandle } from './column-drag-handle'
 import { buildColumnMenuSections } from './column-menu-sections'
+import { useHeaderTrackAttrs } from './column-window-context'
 import { HeaderCellProvider } from './composition-context'
 import { useDndEnabled } from './dnd'
 import { COLUMN_DRAGGING_SELECTOR } from './dnd/dragging-attrs'
@@ -181,7 +182,13 @@ export function DataGridHeaderCell<TRow extends object = ErasedRow>({
 	// rather than throw. See `feature-optionality.test.tsx`, which builds a grid without each one.
 	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional feature slice; see the FEATURE GUARDS note in types.ts
 	const canSort = header.column.getCanSort?.() ?? false
-	const { pinned, pinVars } = useColumnPin(header.column)
+	const pin = useColumnPin(header.column)
+	const {
+		attrs: { style: trackStyle, ...trackAttrs },
+		pinned: trackPin,
+	} = useHeaderTrackAttrs(header)
+	const pinned = trackPin ?? pin.pinned
+	const cellStyle = trackPin === undefined ? { ...pin.pinVars, ...trackStyle } : trackStyle
 	// One check, not two: `createTable` now emits `enableColumnResizing: false` when the feature
 	// is off, so `getCanResize()` accounts for the table-level gate as well as the column's own
 	// `resizing: false`. Anything composing its own header can rely on the same single call.
@@ -314,8 +321,8 @@ export function DataGridHeaderCell<TRow extends object = ErasedRow>({
 				'data-slot': 'th',
 				'data-slot-selection-th': 'true',
 				'data-column-id': header.column.id,
-				colSpan: header.colSpan,
-				style: pinVars,
+				...trackAttrs,
+				style: cellStyle,
 				pinned,
 				...(pinned ? { 'data-pinned': pinned } : {}),
 				...getAlignAttrs(meta, 'header'),
@@ -469,6 +476,7 @@ export function DataGridHeaderCell<TRow extends object = ErasedRow>({
 				BetweenInput,
 				MultiSelectFilter,
 				debounce: table.grid.filtering.debounce,
+				retainPending: table.grid.virtualization?.column !== undefined,
 				messages: table.grid.messages,
 				table,
 			})
@@ -629,8 +637,8 @@ export function DataGridHeaderCell<TRow extends object = ErasedRow>({
 			...navigationProps,
 			'data-slot': 'th',
 			'data-column-id': header.column.id,
-			colSpan: header.colSpan,
-			style: pinVars,
+			...trackAttrs,
+			style: cellStyle,
 			pinned,
 			...(onHeaderKeyDown ? { onKeyDown: onHeaderKeyDown } : {}),
 			...(canMove ? { 'data-movable': 'true' } : {}),

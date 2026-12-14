@@ -9,6 +9,10 @@ Most apps should use a UI flavour instead:
 
 Use this package directly only when building your own adapter.
 
+`VirtualizationConfig` carries independent `row` and `column` options for React renderers.
+`RowVirtualizationConfig` supports dynamic measurement and `ColumnVirtualizationConfig` supports
+overscan. The headless table keeps the configuration and owns the complete model.
+
 ## Install
 
 ```bash

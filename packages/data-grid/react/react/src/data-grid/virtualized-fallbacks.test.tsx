@@ -1,10 +1,11 @@
 import { createColumns } from '@ez-kit/data-grid-core'
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createDataGrid } from '../create-data-grid'
 import { TEST_FEATURES, testComponents } from '../test-utils'
 
+import { useDataGridRow } from './composition-context'
 import { VirtualRefetchOverlay } from './refetch-overlay'
 import { VirtualProvider } from './virtual-context'
 
@@ -16,7 +17,7 @@ const DATA: Person[] = [
 	{ id: 1, name: 'Alice' },
 	{ id: 2, name: 'Bob' },
 ]
-const COLUMNS = createColumns<Person>([{ accessorKey: 'name', header: 'Name' }])
+const COLUMNS = createColumns<Person>([{ accessorKey: 'name', header: 'Name', footer: 'People' }])
 const { DataGrid: Grid } = createDataGrid({ components: testComponents })
 
 // jsdom has no viewport; fix the window while keeping Body and VirtualBody real.
@@ -26,7 +27,22 @@ const virtualizer = {
 	getTotalSize: () => 80,
 } as unknown as Virtualizer<HTMLDivElement, Element>
 
-function Fixture(props: Partial<UseDataGridConfig<typeof TEST_FEATURES, Person>>) {
+function CustomRow() {
+	const { rowProps } = useDataGridRow<Person>()
+	return (
+		<tr
+			{...rowProps}
+			data-testid='custom-row'
+		>
+			<Grid.RowCells />
+		</tr>
+	)
+}
+
+function Fixture({
+	composed,
+	...props
+}: Partial<UseDataGridConfig<typeof TEST_FEATURES, Person>> & { composed?: boolean }) {
 	return (
 		<Grid
 			features={TEST_FEATURES}
@@ -38,14 +54,125 @@ function Fixture(props: Partial<UseDataGridConfig<typeof TEST_FEATURES, Person>>
 			<Grid.Table>
 				<Grid.Header />
 				<VirtualProvider rowVirtualizer={virtualizer}>
-					<Grid.Body />
+					{composed ? <Grid.Body>{() => <CustomRow />}</Grid.Body> : <Grid.Body />}
 				</VirtualProvider>
+				{composed ? <Grid.Footer /> : null}
 			</Grid.Table>
 		</Grid>
 	)
 }
 
 describe('virtualized fallbacks', () => {
+	it.each([
+		{ mode: 'ordinary', virtualization: false, inScrollport: true },
+		{ mode: 'rows', virtualization: true, inScrollport: false },
+		{ mode: 'columns', virtualization: { column: true }, inScrollport: false },
+		{ mode: 'both axes', virtualization: { row: true, column: true }, inScrollport: false },
+	] as const)('renders a single refetch overlay in $mode mode', ({ virtualization, inScrollport }) => {
+		render(
+			<Grid
+				features={TEST_FEATURES}
+				data={DATA}
+				columns={COLUMNS}
+				virtualization={virtualization}
+				state={{ loading: { isFetching: true } }}
+			>
+				<Grid.Table>
+					<Grid.Header />
+					<Grid.Body />
+				</Grid.Table>
+			</Grid>,
+		)
+		const overlays = screen.getAllByTestId('refetch-overlay')
+		expect(overlays).toHaveLength(1)
+		const overlay = overlays[0]
+		expect(Boolean(overlay?.closest('[data-slot="table-scroll"]'))).toBe(inScrollport)
+		expect(overlay?.closest('[data-slot="table-wrapper"]')).toBeInTheDocument()
+	})
+
+	it('keeps expansion, creation and footer present beside a single composed infinite loader', async () => {
+		const loadMore = vi.fn()
+		const { container } = render(
+			<Fixture
+				composed
+				creating={{ mode: 'pin-row', onSave: () => {} }}
+				expanding={{ component: () => <span>Expanded person</span> }}
+				initialState={{ expanded: { '1': true } }}
+				pagination={{ mode: 'infinite', trigger: 'manual', hasNextPage: true, onLoadMore: loadMore }}
+			/>,
+		)
+		expect(container.querySelectorAll('[data-creating-row]')).toHaveLength(1)
+		expect(screen.getByText('Expanded person')).toBeInTheDocument()
+		expect(container.querySelector('tfoot')).toHaveTextContent('People')
+		expect(container.querySelectorAll('[data-slot="load-more-row"]')).toHaveLength(1)
+		await act(async () => {
+			fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+			await Promise.resolve()
+		})
+		expect(loadMore).toHaveBeenCalledTimes(1)
+	})
+
+	it('keeps fallbacks, virtual positioning and the overlay with custom row roots', () => {
+		const { container, rerender } = render(
+			<Fixture
+				composed
+				data={[]}
+				state={{ loading: { isPending: true } }}
+			/>,
+		)
+		expect(screen.getAllByText('Loading…')).toHaveLength(5)
+		expect(screen.queryByTestId('custom-row')).not.toBeInTheDocument()
+
+		rerender(
+			<Fixture
+				composed
+				data={[]}
+				state={{ loading: { isPending: false } }}
+			/>,
+		)
+		expect(container.querySelector('[data-slot="empty-state-cell"]')).toBeInTheDocument()
+		rerender(
+			<Fixture
+				composed
+				filtering
+			/>,
+		)
+		const alice = screen.getByText('Alice')
+		expect(alice.closest('tr')).toHaveAttribute('data-virtual', 'row')
+		expect(alice.closest('tr')).toHaveStyle({ height: '40px' })
+		expect(screen.getAllByTestId('custom-row')).toHaveLength(2)
+
+		rerender(
+			<Fixture
+				composed
+				filtering
+				state={{ columnFilters: [{ id: 'name', value: 'missing' }] }}
+			/>,
+		)
+		expect(container.querySelector('[data-slot="no-results-cell"]')).toBeInTheDocument()
+		expect(screen.queryByTestId('custom-row')).not.toBeInTheDocument()
+
+		rerender(
+			<Fixture
+				composed
+				filtering
+				state={{ columnFilters: [], loading: { isFetching: true } }}
+			/>,
+		)
+		expect(screen.getAllByTestId('custom-row')).toHaveLength(2)
+		expect(screen.getAllByTestId('refetch-overlay')).toHaveLength(1)
+		const mountedAlice = screen.getByText('Alice')
+		rerender(
+			<Fixture
+				composed
+				filtering
+				state={{ columnFilters: [], loading: { isFetching: false } }}
+			/>,
+		)
+		expect(screen.getByText('Alice')).toBe(mountedAlice)
+		expect(screen.queryByTestId('refetch-overlay')).not.toBeInTheDocument()
+	})
+
 	it('updates a retained overlay when filtering changes the row model during a fetch', () => {
 		const content = <VirtualRefetchOverlay />
 		function RetainedFixture({ filtered }: { filtered: boolean }) {

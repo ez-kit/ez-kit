@@ -1,5 +1,8 @@
+import { useMemo } from 'react'
+
 import { useGridComponents } from '../components-context'
 
+import { HeaderLayoutProvider, useWindowedHeaders } from './column-window-context'
 import { DataGridFooterCell } from './footer-cell'
 import { useRenderCallbackState } from './table-context'
 
@@ -16,8 +19,7 @@ import type { ReactNode } from 'react'
  */
 export type DataGridFooterRowRenderArgs<TRow extends object = ErasedRow> = {
 	footerGroup: HeaderGroup<GridFeatures, TRow>
-	/** The group's cells, in column order — already reflecting visibility and pinning. */
-	headers: Header<GridFeatures, TRow>[]
+	header: Header<GridFeatures, TRow>
 }
 
 export type DataGridFooterRowProps<TRow extends object = ErasedRow> = {
@@ -28,24 +30,8 @@ export type DataGridFooterRowProps<TRow extends object = ErasedRow> = {
 	 * `headerGroup` — TanStack builds both from the same `HeaderGroup` shape.
 	 */
 	footerGroup: HeaderGroup<GridFeatures, TRow>
-	/**
-	 * Custom cells for this footer row, rendered inside the kit's `Tr`.
-	 *
-	 * Omit it for one {@link DataGridFooterCell} per column. Supply it to give one column a
-	 * footer cell of its own while every other keeps the default — the thing a
-	 * `<DataGrid.Footer>` render function alone could not do, since it hands back the footer
-	 * groups and nothing to render them with.
-	 *
-	 * @example
-	 * ```tsx
-	 * <DataGrid.FooterRow footerGroup={group}>
-	 *   {({ headers }) =>
-	 *     headers.map((header) => <DataGrid.FooterCell key={header.id} header={header} />)
-	 *   }
-	 * </DataGrid.FooterRow>
-	 * ```
-	 */
-	children?: ReactNode | ((args: DataGridFooterRowRenderArgs<TRow>) => ReactNode)
+	/** Render each header in this footer row. Omit for the built-in cells. */
+	children?: (args: DataGridFooterRowRenderArgs<TRow>) => ReactNode
 }
 
 /** One `<tr>` of the table footer. */
@@ -56,20 +42,22 @@ export function DataGridFooterRow<TRow extends object = ErasedRow>({
 }: DataGridFooterRowProps<TRow>) {
 	const { Tr } = useGridComponents().core
 	useRenderCallbackState(typeof children === 'function')
-	const headers = footerGroup.headers
+	const headers = useWindowedHeaders(footerGroup.headers)
+	const spanned = useMemo(() => footerGroup.headers.some((header) => header.colSpan > 1), [footerGroup.headers])
 
 	return (
-		<Tr data-slot='tr'>
-			{children === undefined
-				? headers.map((header) => (
-						<DataGridFooterCell
-							key={header.id}
-							header={header}
-						/>
-					))
-				: typeof children === 'function'
-					? children({ footerGroup, headers })
-					: children}
+		<Tr
+			data-slot='tr'
+			data-spanned-footer={spanned ? 'true' : undefined}
+		>
+			{headers.map(({ header, layout }) => (
+				<HeaderLayoutProvider
+					key={layout?.key ?? header.id}
+					value={layout}
+				>
+					{children ? children({ footerGroup, header }) : <DataGridFooterCell header={header} />}
+				</HeaderLayoutProvider>
+			))}
 		</Tr>
 	)
 }

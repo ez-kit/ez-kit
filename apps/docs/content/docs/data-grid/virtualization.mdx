@@ -1,26 +1,73 @@
 ---
 title: Virtualization
-description: Render thousands of rows smoothly by only mounting the rows currently in the viewport.
+description: Limit mounted rows and columns to the visible window and scroll to an item by ID.
 ---
 
-For grids with thousands of rows, render only the rows currently in view. Memory usage stays flat; scroll stays buttery.
+Enable row virtualization for tall grids and column virtualization for wide grids. With both
+enabled, the two windows share one scroll container. Pinned columns stay mounted and all
+surfaces use the same column positions. Column-only mode uses the normal table height.
 
-## Usage
+## Rows
 
 <DataGridDocsExample exampleId='virtualized' />
 
 ```tsx
 <DataGrid
 	features={features}
-	data={data} // 10_000+ rows
+	data={data}
 	columns={columns}
 	virtualization={{ row: { estimateSize: 44, overscan: 10 } }}
 />
 ```
 
-Virtualization is enabled entirely through this option — there is no separate component or prop to set on the body.
+A bare `virtualization` prop is shorthand for `virtualization={{ row: true }}`. It enables
+rows with a 50 px estimate and five rows of overscan.
 
-When the defaults suit you, a bare `virtualization` prop is shorthand for `virtualization={{ row: true }}`, which uses an `estimateSize` of 50 and an `overscan` of 5.
+## Columns
+
+<DataGridDocsExample exampleId='virtualized-columns' />
+
+```tsx
+<DataGrid
+	features={features}
+	data={data}
+	columns={columns}
+	virtualization={{ column: { overscan: 3 } }}
+/>
+```
+
+The grid mounts the center columns that intersect the viewport, plus overscan on each side.
+Pinned widths reduce the center's available space. Header, data, creation and footer cells use
+the same window. All visible columns render when their width floors fit, and flexible columns
+continue to share the available space. Hidden columns are excluded from the logical order.
+
+With both axes enabled, the number of mounted data cells depends on both windows, with
+additional mounted items for pinned bands and active interactions. The table still holds the
+data and column models. Use paging or a server-backed source if the dataset itself is too large.
+
+For server rendering, the grid starts with a bounded, deterministic column range and all pins.
+The first client render uses the same range, then the scroll container's measured size and
+position determine the window. [Item renderers and custom row roots](/docs/data-grid/layout/composition)
+work in both modes.
+
+## Dynamic rows
+
+<DataGridDocsExample exampleId='virtualized-dynamic-rows' />
+
+```tsx
+<DataGrid
+	features={features}
+	data={data}
+	columns={columns}
+	virtualization={{ row: { estimateSize: 44, dynamic: true }, column: true }}
+/>
+```
+
+Fixed-height rows use the configured estimate. Dynamic rows start with that estimate and
+measure mounted row roots as their content lays out. The first measurement can be smaller.
+As new columns come into view, a row keeps its largest measured height so the page stays
+steady when a tall cell leaves the window. Changes to content, widths or typography let the
+row measure again. Use dynamic height for wrapping text or variable-height cell content.
 
 ## With pinned rows
 
@@ -40,7 +87,7 @@ When the defaults suit you, a bare `virtualization` prop is shorthand for `virtu
 />
 ```
 
-With `layout.stickyHeader`, pinned rows stack below the header rather than under it, in this mode as in the non-virtualized one. Virtualized, `layout.stickyHeader` is **required** for pinned rows to render correctly.
+Enable `layout.stickyHeader` to keep the header in view above the pinned top band.
 
 ## With cell flashing
 
@@ -69,18 +116,44 @@ within three ticks; scroll and only the rows already on screen flash.
 />
 ```
 
+## Scroll by row or column ID
+
+<DataGridDocsExample exampleId='virtualized-scroll' />
+
+Use the table returned by `useDataGrid()` or obtained from `useDataGridTable()`. The same
+commands work for tables with or without virtualization.
+
+```tsx
+table.scroll.toRow('r500')
+table.scroll.toColumn('amount', { align: 'end' })
+table.scroll.toCell('r500', 'amount', {
+	align: { row: 'start', column: 'center' },
+	behavior: 'smooth',
+})
+```
+
+Alignment defaults to `auto`: a fully visible target stays in place. `start`, `center` and
+`end` align the target in the space left by sticky headers, footers and pins when scroll bounds
+allow it. The default motion is instant. Smooth motion can fall back to instant for positions
+that need measurement. A pinned target leaves its pinned axis in place.
+
+Commands resolve stable IDs in the current visible row and column models. A missing, hidden,
+filtered or off-page target leaves both axes alone. A command also has no effect before the
+scroll container mounts or after it is disposed. Commands preserve the current page, filters
+and visibility. They leave focus on any element that stays mounted and do not focus the scroll
+target. To move focus, use the grid's keyboard navigation.
+
 ## Options
 
-| Option                   | Type                                 | Description                                                                                                                    |
-| ------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `virtualization`         | `boolean \| VirtualizationConfig`    | Master switch. Default off. `true` is shorthand for `{ row: true }`.                                                           |
-| `virtualization.row`     | `boolean \| RowVirtualizationConfig` | Row virtualization. `true` uses the defaults below. Column virtualization is not implemented yet.                              |
-| `row.estimateSize`       | `number \| (index) => number`        | Estimated row height in px. Default `50`. Pass a function when rows have variable heights.                                     |
-| `row.overscan`           | `number`                             | Extra rows rendered above/below the viewport. Default `5`.                                                                     |
-| `virtualization.enabled` | `boolean`                            | Explicit off-switch for a config that came from a defaults layer — the settings survive, the feature does not. Default `true`. |
-
-## Notes
-
-- If your data set is small (≤ 200 rows), leave virtualization off — the overhead is not worth it.
-- Column sizing works the same virtualized or not — [resizing](/docs/data-grid/columns/resizing) needs no extra configuration.
-- Both shadcn and HeroUI honor `virtualization` — toggle the flavor above to see equivalent behavior.
+| Option                            | Type                                    | Description                                                            |
+| --------------------------------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| `virtualization`                  | `boolean \| VirtualizationConfig`       | Default off. `true` is shorthand for `{ row: true }`.                  |
+| `virtualization.enabled`          | `boolean`                               | Master switch. An explicit `false` disables both axes.                 |
+| `virtualization.row`              | `boolean \| RowVirtualizationConfig`    | Row virtualization. `true` uses the row defaults.                      |
+| `virtualization.row.enabled`      | `boolean`                               | Enable the row axis when using a config object. Defaults to `true`.    |
+| `virtualization.row.estimateSize` | `number \| (index) => number`           | Row height or initial measurement estimate in px. Defaults to `50`.    |
+| `virtualization.row.overscan`     | `number`                                | Extra rows per side. Defaults to `5`.                                  |
+| `virtualization.row.dynamic`      | `boolean`                               | Measure the height of mounted rows. Defaults to `false`.               |
+| `virtualization.column`           | `boolean \| ColumnVirtualizationConfig` | Column virtualization. `true` uses the column defaults.                |
+| `virtualization.column.enabled`   | `boolean`                               | Enable the column axis when using a config object. Defaults to `true`. |
+| `virtualization.column.overscan`  | `number`                                | Extra center columns per side. Defaults to `3`.                        |

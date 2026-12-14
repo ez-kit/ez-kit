@@ -64,31 +64,21 @@ function ColumnDragGrid({ rtl }: { rtl?: boolean }) {
 			>
 				<DataGrid.Table>
 					<DataGrid.Header>
-						{({ headerGroups }) =>
-							headerGroups.map((group) => (
-								<DataGrid.HeaderRow
-									key={group.id}
-									headerGroup={group}
-								>
-									{({ headers }) =>
-										headers.map((header) => (
-											<DataGrid.HeaderCell
-												key={header.id}
-												header={header}
-											>
-												{({ sortTrigger, menu }) => (
-													<DataGrid.HeaderMain>
-														<ColumnDragHandle />
-														{sortTrigger}
-														{menu}
-													</DataGrid.HeaderMain>
-												)}
-											</DataGrid.HeaderCell>
-										))
-									}
-								</DataGrid.HeaderRow>
-							))
-						}
+						{({ headerGroup: group }) => (
+							<DataGrid.HeaderRow headerGroup={group}>
+								{({ header }) => (
+									<DataGrid.HeaderCell header={header}>
+										{({ sortTrigger, menu }) => (
+											<DataGrid.HeaderMain>
+												<ColumnDragHandle />
+												{sortTrigger}
+												{menu}
+											</DataGrid.HeaderMain>
+										)}
+									</DataGrid.HeaderCell>
+								)}
+							</DataGrid.HeaderRow>
+						)}
 					</DataGrid.Header>
 					<DataGrid.Body />
 				</DataGrid.Table>

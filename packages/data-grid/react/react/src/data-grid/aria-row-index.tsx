@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useMemo } from 'react'
 
+import { getRowDropOrder } from '../utils/row-drop-order'
+
 import { resolvePageStartIndex } from './aria-state'
 import { useDataGridState } from './table-context'
 
@@ -34,7 +36,7 @@ export function AriaRowIndexProvider<TRow extends object = ErasedRow>({
 	enabled,
 	children,
 }: AriaRowIndexProviderProps<TRow>) {
-	const rows = useDataGridState(() => table.getRowModel().rows)
+	const rows = useDataGridState(() => (enabled ? getRowDropOrder(table) : null))
 	const headerRowCount = useDataGridState(() => table.getHeaderGroups().length)
 	// Read through the store rather than off the table: this is a subscription, so a page change
 	// rebuilds the map, and `pagination` is absent altogether without `rowPaginationFeature`.
@@ -49,15 +51,14 @@ export function AriaRowIndexProvider<TRow extends object = ErasedRow>({
 	 * the model itself changed.
 	 */
 	const resolve = useMemo(() => {
-		if (!enabled) return undefined
+		if (!rows) return undefined
 
-		const positions = new Map<string, number>()
-		rows.forEach((row: Row<GridFeatures, TRow>, index: number) => positions.set(row.id, index))
+		const positions = new Map(rows.map((row, index) => [row.id, index]))
 
 		// ARIA counts the header rows, so the first body row of the first page is
 		// `headerRowCount + 1`.
 		return (row: Row<GridFeatures, never>): number => (positions.get(row.id) ?? 0) + pageStart + headerRowCount + 1
-	}, [enabled, rows, pageStart, headerRowCount])
+	}, [rows, pageStart, headerRowCount])
 
 	return <AriaRowIndexContext.Provider value={resolve}>{children}</AriaRowIndexContext.Provider>
 }

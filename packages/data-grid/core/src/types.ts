@@ -849,11 +849,18 @@ export type RowVirtualizationConfig = FeatureToggle & {
 	estimateSize?: number | ((index: number) => number)
 	/** Extra rows rendered outside the visible viewport. Default: 5. */
 	overscan?: number
+	/** Measure mounted rows as their content grows. Default: false. */
+	dynamic?: boolean
+}
+
+export type ColumnVirtualizationConfig = FeatureToggle & {
+	/** Extra unpinned columns on each side of the viewport. Default: 3. */
+	overscan?: number
 }
 
 export type VirtualizationConfig = FeatureToggle & {
 	row?: boolean | RowVirtualizationConfig
-	// column virtualization — reserved for future
+	column?: boolean | ColumnVirtualizationConfig
 }
 
 /**

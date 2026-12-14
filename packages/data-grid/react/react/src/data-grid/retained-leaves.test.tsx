@@ -8,6 +8,7 @@ import { renderGrid } from '../test-utils'
 import { CreatingRow } from './creating-row'
 import { DataGrid } from './data-grid'
 import { ExpandedRow } from './expanded-row'
+import { useDataGridTable } from './table-context'
 
 import type { ReactNode } from 'react'
 
@@ -27,56 +28,40 @@ const COLUMNS = createColumns<(typeof DATA)[number]>([
 
 // A parent may retain the leaf elements. Recreating them would mask a missing subscription.
 function retainedLayout() {
-	let headers: ReactNode
-	let rows: ReactNode
-	let footers: ReactNode
+	const headers = new Map<string, ReactNode>()
+	const cells = new Map<string, ReactNode>()
+	const footers = new Map<string, ReactNode>()
 	return (
 		<DataGrid.Table>
 			<DataGrid.Header>
-				{({ headerGroups }) =>
-					(headers ??= (
-						<tr>
-							{required(headerGroups[0]).headers.map((header) => (
-								<DataGrid.HeaderCell
-									key={header.id}
-									header={header}
-								/>
-							))}
-						</tr>
-					))
-				}
+				{({ headerGroup }) => (
+					<DataGrid.HeaderRow headerGroup={headerGroup}>
+						{({ header }) => {
+							if (!headers.has(header.id)) headers.set(header.id, <DataGrid.HeaderCell header={header} />)
+							return headers.get(header.id)
+						}}
+					</DataGrid.HeaderRow>
+				)}
 			</DataGrid.Header>
 			<DataGrid.Body>
-				{({ rows: model }) =>
-					(rows ??= model.map((row) => (
-						<DataGrid.Row
-							key={row.id}
-							row={row}
-						>
-							{row.getVisibleCells().map((cell) => (
-								<DataGrid.Cell
-									key={cell.id}
-									cell={cell}
-									row={row}
-								/>
-							))}
-						</DataGrid.Row>
-					)))
-				}
+				{({ row }) => (
+					<DataGrid.Row row={row}>
+						{({ cell }) => {
+							if (!cells.has(cell.id)) cells.set(cell.id, <DataGrid.Cell cell={cell} />)
+							return cells.get(cell.id)
+						}}
+					</DataGrid.Row>
+				)}
 			</DataGrid.Body>
 			<DataGrid.Footer>
-				{({ footerGroups }) =>
-					(footers ??= (
-						<tr>
-							{required(footerGroups[0]).headers.map((header) => (
-								<DataGrid.FooterCell
-									key={header.id}
-									header={header}
-								/>
-							))}
-						</tr>
-					))
-				}
+				{({ footerGroup }) => (
+					<DataGrid.FooterRow footerGroup={footerGroup}>
+						{({ header }) => {
+							if (!footers.has(header.id)) footers.set(header.id, <DataGrid.FooterCell header={header} />)
+							return footers.get(header.id)
+						}}
+					</DataGrid.FooterRow>
+				)}
 			</DataGrid.Footer>
 		</DataGrid.Table>
 	)
@@ -101,7 +86,24 @@ describe('retained leaf composition', () => {
 	})
 
 	it('updates a retained grouped column header menu from group to ungroup', () => {
-		const { container, table } = renderGrid({ data: DATA, columns: COLUMNS, grouping: true }, retainedLayout())
+		let retainedHeader: ReactNode
+		const { container, table } = renderGrid(
+			{ data: DATA, columns: COLUMNS, grouping: true },
+			<DataGrid.Table>
+				{({ table }) => {
+					retainedHeader ??= (
+						<DataGrid.HeaderCell
+							header={required(table.getLeafHeaders().find(({ column }) => column.id === 'amount'))}
+						/>
+					)
+					return (
+						<thead>
+							<tr>{retainedHeader}</tr>
+						</thead>
+					)
+				}}
+			</DataGrid.Table>,
+		)
 		const header = required(container.querySelector<HTMLElement>('th[data-column-id="amount"]'))
 		expect(within(header).getByRole('button', { name: 'Group by this column' })).toBeInTheDocument()
 		act(() => {
@@ -199,9 +201,9 @@ describe('retained leaf composition', () => {
 				resizing: true,
 			},
 			<DataGrid.Table>
-				<DataGrid.Body>
+				<tbody>
 					<CreatingRow />
-				</DataGrid.Body>
+				</tbody>
 			</DataGrid.Table>,
 		)
 		const names = () =>
@@ -234,10 +236,17 @@ describe('retained leaf composition', () => {
 
 	it('updates a retained detail row colspan when grouping removes a column', () => {
 		let detail: ReactNode
+		function RetainedDetail() {
+			const table = useDataGridTable()
+			return (detail ??= <ExpandedRow row={required(table.getRowModel().rows[0])} />)
+		}
+
 		const { container, table } = renderGrid(
 			{ data: DATA, columns: COLUMNS, grouping: true, expanding: { component: () => <span>Detail</span> } },
 			<DataGrid.Table>
-				<DataGrid.Body>{({ rows }) => (detail ??= <ExpandedRow row={required(rows[0])} />)}</DataGrid.Body>
+				<tbody>
+					<RetainedDetail />
+				</tbody>
 			</DataGrid.Table>,
 		)
 		const cell = required(container.querySelector('[data-expanded-row] td'))

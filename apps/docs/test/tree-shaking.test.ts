@@ -532,9 +532,12 @@ describe('@ez-kit/data-grid-react', () => {
 	 * call site renders, while a grid composed from named components pays for the ones it names. If
 	 * a named import reached `FilterPanel`, the compound would be back and the saving with it.
 	 */
-	it('does not reach one through a named component export', async () => {
-		expect(await bundledCodeOf(ADAPTER_ENTRY, ['DataGridFooter'])).not.toContain(FILTER_PANEL_MARKER)
-	})
+	it.each(['DataGridFooter', 'DataGridRowCells', 'useDataGridRow'])(
+		'does not reach a compound member through %s',
+		async (name) => {
+			expect(await bundledCodeOf(ADAPTER_ENTRY, [name])).not.toContain(FILTER_PANEL_MARKER)
+		},
+	)
 
 	/**
 	 * The filter-panel hook shares its module with `FilterPanel`; a panel built on a kit's own

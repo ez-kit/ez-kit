@@ -251,19 +251,17 @@ describe('displayed model selectors', () => {
 			{ ...config, ordering: { row: true }, sorting: true },
 			<DataGrid.Table>
 				<DataGrid.Body>
-					{({ rows }) =>
-						rows.map((row) => {
-							if (!elements.has(row.id))
-								elements.set(
-									row.id,
-									<DataGrid.Row
-										key={row.id}
-										row={row}
-									/>,
-								)
-							return elements.get(row.id)
-						})
-					}
+					{({ row }) => {
+						if (!elements.has(row.id))
+							elements.set(
+								row.id,
+								<DataGrid.Row
+									key={row.id}
+									row={row}
+								/>,
+							)
+						return elements.get(row.id)
+					}}
 				</DataGrid.Body>
 			</DataGrid.Table>,
 			wrap,
@@ -360,19 +358,17 @@ describe('selector isolation and callback compatibility', () => {
 			{ ...config, ordering: { row: { controls: 'step' } }, editing: { onSave: () => {} } },
 			<DataGrid.Table>
 				<DataGrid.Body>
-					{({ rows }) =>
-						rows.map((row) => {
-							if (!cached.has(row.id))
-								cached.set(
-									row.id,
-									<DataGrid.Row
-										key={row.id}
-										row={row}
-									/>,
-								)
-							return cached.get(row.id)
-						})
-					}
+					{({ row }) => {
+						if (!cached.has(row.id))
+							cached.set(
+								row.id,
+								<DataGrid.Row
+									key={row.id}
+									row={row}
+								/>,
+							)
+						return cached.get(row.id)
+					}}
 				</DataGrid.Body>
 			</DataGrid.Table>,
 		)
@@ -434,10 +430,15 @@ describe('selector isolation and callback compatibility', () => {
 		const { table } = renderGrid<TreeRow>(
 			{ ...config, data, pagination: { pageSize: 10 }, expanding: { mode: 'tree', getSubRows: (row) => row.children } },
 			<DataGrid.Table>
-				{({ rows }) => (
+				{({ table }) => (
 					<tbody>
 						<tr>
-							<td data-testid='model-rows'>{rows.map((row) => row.id).join(',')}</td>
+							<td data-testid='model-rows'>
+								{table
+									.getRowModel()
+									.rows.map((row) => row.id)
+									.join(',')}
+							</td>
 						</tr>
 					</tbody>
 				)}
@@ -523,19 +524,17 @@ describe('selector isolation and callback compatibility', () => {
 			},
 			<DataGrid.Table>
 				<DataGrid.Body>
-					{({ rows }) =>
-						rows.map((row) => {
-							if (!cached.has(row.id))
-								cached.set(
-									row.id,
-									<DataGrid.Row
-										key={row.id}
-										row={row}
-									/>,
-								)
-							return cached.get(row.id)
-						})
-					}
+					{({ row }) => {
+						if (!cached.has(row.id))
+							cached.set(
+								row.id,
+								<DataGrid.Row
+									key={row.id}
+									row={row}
+								/>,
+							)
+						return cached.get(row.id)
+					}}
 				</DataGrid.Body>
 			</DataGrid.Table>,
 		)

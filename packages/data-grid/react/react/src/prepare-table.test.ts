@@ -36,6 +36,16 @@ describe('prepareDataGridTable', () => {
 		expect(prepareDataGridTable(table)).toBe(table)
 	})
 
+	it('exposes stable scroll commands before a scrollport mounts', () => {
+		const table = prepareDataGridTable(makeTable())
+		const scroll = table.scroll
+		expect(scroll).toBeDefined()
+		scroll.toRow('1', { align: 'start' })
+		scroll.toColumn('name', { align: 'end', behavior: 'instant' })
+		scroll.toCell('1', 'name', { align: { row: 'center', column: 'auto' } })
+		expect(table.scroll).toBe(scroll)
+	})
+
 	it('seeds table.grid so every compound component can read it unguarded', () => {
 		const table = prepareDataGridTable(makeTable())
 

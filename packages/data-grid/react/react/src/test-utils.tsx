@@ -77,9 +77,14 @@ const TestThead = forwardRef<HTMLTableSectionElement, TheadProps>(function TestT
 function TestTbody(props: TbodyProps) {
 	return <tbody {...props} />
 }
-function TestTfoot(props: TfootProps) {
-	return <tfoot {...props} />
-}
+const TestTfoot = forwardRef<HTMLTableSectionElement, TfootProps>(function TestTfoot(props, ref) {
+	return (
+		<tfoot
+			{...props}
+			ref={ref}
+		/>
+	)
+})
 const TestTr = forwardRef<HTMLTableRowElement, TrProps>(function TestTr(props, ref) {
 	return (
 		<tr

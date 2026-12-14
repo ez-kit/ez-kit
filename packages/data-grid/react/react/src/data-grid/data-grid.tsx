@@ -6,7 +6,7 @@ import {
 	featureConfig,
 	isFeatureEnabled,
 } from '@ez-kit/data-grid-core'
-import { useCallback, useId, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 
 import { CellTypesProvider, mergeCellTypes } from '../cell-types-context'
 import { GridComponentsProvider, useGridComponents } from '../components-context'
@@ -25,6 +25,7 @@ import { ActiveFiltersBar } from './active-filters-bar'
 import { Body } from './body'
 import { BottomBar } from './bottom-bar'
 import { DataGridCell } from './cell'
+import { CellEditSession } from './cell-edit-session'
 import { ClearFiltersButton } from './clear-filters-button'
 import { ColumnDragHandle } from './column-drag-handle'
 import { ComponentGuard } from './component-guard'
@@ -36,6 +37,7 @@ import { buildDndAnnouncements } from './dnd-announcements'
 import { EditingModal } from './editing-modal'
 import { EmptyStateRow } from './empty-state-row'
 import { Filter } from './filter'
+import { filterInputCommands } from './filter-input-commands'
 import { FilterPanel } from './filter-panel'
 import { Footer } from './footer'
 import { DataGridFooterCell } from './footer-cell'
@@ -51,7 +53,7 @@ import { NoResultsRow } from './no-results-row'
 import { PageSizer } from './page-sizer'
 import { Pagination } from './pagination'
 import { useReorderModeWarnings } from './reorder-mode-warnings'
-import { DataGridRow } from './row'
+import { DataGridRow, DataGridRowCells } from './row'
 import { RowCountStatus } from './row-count-status'
 import { RowDragHandle } from './row-drag-handle'
 import { RowDragRegistryProvider, useDisplaceRow, useRenderedRowIdsReader } from './row-drag-registry'
@@ -311,18 +313,25 @@ function GridRoot({ children }: { children: ReactNode }) {
 	// rather than for the slot so the two do not collide in one scope.
 	const { Root = 'div' } = useGridComponents().core
 	const table = useDataGridTable()
+	useEffect(
+		() => () => {
+			filterInputCommands(table).cancelPending()
+		},
+		[table],
+	)
 
 	return (
 		<GridEventScopeContext.Provider value={eventScope}>
 			<Root
 				data-slot='grid-root'
 				data-grid-event-scope={eventScope}
+				tabIndex={-1}
 				onKeyDownCapture={(event) => {
 					markGridEvent(event.nativeEvent, eventScope)
 				}}
 				className={joinClassNames(GRID_ROOT_CLASS_NAME, table.grid.layout.classNames?.root)}
 			>
-				{children}
+				<CellEditSession>{children}</CellEditSession>
 			</Root>
 		</GridEventScopeContext.Provider>
 	)
@@ -828,6 +837,7 @@ export type DataGridStatics = {
 	HeaderExtras: typeof HeaderExtras
 	Body: typeof Body
 	Row: typeof DataGridRow
+	RowCells: typeof DataGridRowCells
 	Cell: typeof DataGridCell
 	Pagination: typeof Pagination
 	PageSizer: typeof PageSizer
@@ -900,6 +910,7 @@ export const DataGrid: DataGridType = /* @__PURE__ */ Object.assign(DataGridRoot
 	HeaderExtras,
 	Body,
 	Row: DataGridRow,
+	RowCells: DataGridRowCells,
 	Cell: DataGridCell,
 	Pagination,
 	PageSizer,

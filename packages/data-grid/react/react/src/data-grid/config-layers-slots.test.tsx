@@ -162,13 +162,21 @@ describe('filtering.config — MultiSelectFilter', () => {
 
 	it('hands the same config object to every render while the column and its list stay the same', () => {
 		const { received, table } = renderWithLayout(DefaultLayout)
+		const tagConfigs = () =>
+			received.multiSelect.filter((props) => props.label === 'Filter Tag…').map((props) => props.config)
+		const initialCount = tagConfigs().length
 
 		act(() => {
 			table().setColumnFilters([{ id: 'status', value: { operator: 'in', value: ['open'] } }])
 		})
+		expect(tagConfigs()).toHaveLength(initialCount)
 
-		const configs = received.multiSelect.filter((props) => props.label === 'Filter Tag…').map((props) => props.config)
-		expect(configs.length).toBeGreaterThan(1)
+		act(() => {
+			table().setColumnFilters((filters) => [...filters, { id: 'tag', value: { operator: 'in', value: ['a'] } }])
+		})
+
+		const configs = tagConfigs()
+		expect(configs.length).toBeGreaterThan(initialCount)
 		expect(new Set(configs).size).toBe(1)
 	})
 

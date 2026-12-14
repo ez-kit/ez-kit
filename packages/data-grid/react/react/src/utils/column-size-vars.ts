@@ -1,8 +1,13 @@
+import { columnWindowing } from '@ez-kit/data-grid-core'
+
 import { getVisualLeafColumns } from './visual-column-order'
 
 import type { DataTable, GridFeatures } from '../types'
-import type { Column, ColumnSizingState } from '@tanstack/table-core'
+import type { ColumnSizingState } from '@tanstack/table-core'
 import type { CSSProperties } from 'react'
+
+const { getColumnTrackFloor } = columnWindowing
+export const { isFixedTrack } = columnWindowing
 
 /**
  * Builds a CSS custom property map for all column widths.
@@ -30,9 +35,7 @@ export function getColumnSizeVars<TRow extends object>(table: DataTable<GridFeat
 	}
 
 	const { columnSizing } = table.store.state
-	const minWidth = table
-		.getVisibleLeafColumns()
-		.reduce((acc, col) => acc + (isFixedTrack(col, columnSizing) ? col.getSize() : getFillFloor(col)), 0)
+	const minWidth = table.getVisibleLeafColumns().reduce((acc, col) => acc + getColumnTrackFloor(col, columnSizing), 0)
 	vars['--dg-table-min-width'] = `${String(minWidth)}px`
 
 	return vars
@@ -47,38 +50,10 @@ function hasMaxWidth(maxSize: number | undefined): maxSize is number {
 }
 
 /**
- * Whether a column keeps an exact width rather than filling the grid's free width:
- * - its author named a starting width (`width: 60`, `width: { default: 60 }`);
- * - it is pinned or a system column — sticky offsets depend on exact widths;
- * - it has `resizing: false`, which pins its width;
- * - the user has resized it (an entry in `columnSizing`), which a drag does to every column so
- *   that it moves the one being dragged and no neighbour.
- */
-function isFixedTrack<TRow extends object>(col: Column<GridFeatures, TRow>, columnSizing: ColumnSizingState): boolean {
-	const { meta, enableResizing } = col.columnDef
-	return (
-		meta?.width?.default !== undefined ||
-		Boolean(col.getIsPinned()) ||
-		Boolean(meta?.isSystemColumn) ||
-		enableResizing === false ||
-		Object.hasOwn(columnSizing, col.id)
-	)
-}
-
-/**
- * The narrowest a filling column gets: its `min`, or TanStack's default width when it names
- * none — a column with neither would otherwise be crushed to TanStack's 20px floor before the
- * grid scrolls.
- */
-function getFillFloor<TRow extends object>(col: Column<GridFeatures, TRow>): number {
-	return col.columnDef.meta?.width?.min ?? col.getSize()
-}
-
-/**
  * Builds the `grid-template-columns` value from visible leaf columns.
  *
  * A fixed column (see {@link isFixedTrack}) gets its exact width. Every other column fills the
- * grid's free width from {@link getFillFloor} up: `minmax(floor, 1fr)`, or `minmax(floor, max)`
+ * grid's free width from {@link getColumnTrackFloor} up: `minmax(floor, 1fr)`, or `minmax(floor, max)`
  * when it has a `max` — a `fr` track cannot be capped, and a bounded track grows to its limit
  * before the `fr` tracks share what is left. When every column is fixed nothing fills, and the
  * row's background carries on past the last track.
@@ -100,4 +75,30 @@ export function getGridTemplateColumns<TRow extends object>(table: DataTable<Gri
 			return hasMaxWidth(maxSize) ? `minmax(${floor}, ${String(maxSize)}px)` : `minmax(${floor}, 1fr)`
 		})
 		.join(' ')
+}
+
+type ColumnLayoutCSS = {
+	sizeVars: CSSProperties
+	gridTemplateColumns: string
+}
+
+const layoutCache = new WeakMap<
+	object,
+	{
+		headers: readonly unknown[]
+		sizing: ColumnSizingState
+		layout: ColumnLayoutCSS
+	}
+>()
+
+/** Header identity changes with definitions, visibility, grouping, pinning and visual order. */
+export function getColumnLayoutCSS<TRow extends object>(table: DataTable<GridFeatures, TRow>): ColumnLayoutCSS {
+	const headers = table.getFlatHeaders()
+	const sizing = table.store.state.columnSizing
+	const cached = layoutCache.get(table)
+	if (cached?.headers === headers && cached.sizing === sizing) return cached.layout
+
+	const layout = { sizeVars: getColumnSizeVars(table), gridTemplateColumns: getGridTemplateColumns(table) }
+	layoutCache.set(table, { headers, sizing, layout })
+	return layout
 }

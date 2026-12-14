@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,6 +7,7 @@ import { TEST_COLUMNS, TEST_FEATURES, testComponents } from '../test-utils'
 
 import { DataGrid } from './data-grid'
 import { usePublishRenderedRows, useRenderedRowIds } from './row-drag-registry'
+import { useDataGridTable } from './table-context'
 import { VirtualProvider } from './virtual-context'
 
 import type { TestRow } from '../test-utils'
@@ -136,11 +137,11 @@ function renderVirtualGrid(
 			ordering={{ row: true }}
 			{...config}
 		>
-			<VirtualProvider rowVirtualizer={current}>
-				<DataGrid.Table>
+			<DataGrid.Table>
+				<VirtualProvider rowVirtualizer={current}>
 					<DataGrid.Body />
-				</DataGrid.Table>
-			</VirtualProvider>
+				</VirtualProvider>
+			</DataGrid.Table>
 			<PublishedProbe />
 		</BoundDataGrid>
 	)
@@ -156,6 +157,17 @@ function renderVirtualGrid(
 }
 
 describe('what a virtualized body publishes', () => {
+	it('shows the changed order after the row keyboard shortcut', () => {
+		const { adapter } = makeDrivableAdapter()
+		const { container } = renderVirtualGrid(adapter, makeVirtualizer(6, [2, 3, 4]))
+		const row = container.querySelector('[data-row-id="3"]')
+		if (!row) throw new Error('Expected the source row in the window')
+
+		expect(fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true })).toBe(false)
+		expect(rowsOf(container)).toEqual(['4', '3', '5'])
+		expect(container.querySelector('[data-row-id="3"]')).toBe(row)
+	})
+
 	it('is the window, and the rows register dense indices across it', () => {
 		// Arrange / Act — rows 3..5 of six.
 		const { adapter, indexOf } = makeDrivableAdapter()
@@ -351,6 +363,12 @@ describe('a published list that omits a rendered row', () => {
 	 */
 	const rowsWithIds = (ids: number[]): TestRow[] => ids.map((id) => ({ id, name: `Row ${String(id)}`, age: 30 }))
 
+	function PublishedRow({ index }: { index: number }) {
+		const table = useDataGridTable()
+		const row = table.getRowModel().rows[index]
+		return row ? <DataGrid.Row row={row} /> : null
+	}
+
 	function renderWithPublishedList(data: TestRow[], ids: readonly string[]) {
 		const { adapter } = makeDrivableAdapter()
 		const { DataGrid: BoundDataGrid } = createDataGrid({ components: testComponents, dnd: adapter })
@@ -362,19 +380,15 @@ describe('a published list that omits a rendered row', () => {
 				ordering={{ row: true }}
 			>
 				<DataGrid.Table>
-					<DataGrid.Body>
-						{({ rows }) => (
-							<>
-								<Publisher ids={ids} />
-								{rows.map((row) => (
-									<DataGrid.Row
-										key={row.id}
-										row={row}
-									/>
-								))}
-							</>
-						)}
-					</DataGrid.Body>
+					<Publisher ids={ids} />
+					<tbody>
+						{data.map((original, index) => (
+							<PublishedRow
+								key={original.id}
+								index={index}
+							/>
+						))}
+					</tbody>
 				</DataGrid.Table>
 			</BoundDataGrid>
 		)

@@ -29,6 +29,7 @@ function NumberCellField({
 	placeholder,
 	errors,
 	withSteppers,
+	inputText,
 	live,
 }: NumberCellFieldProps) {
 	const hasError = errors.length > 0
@@ -40,6 +41,7 @@ function NumberCellField({
 			onBlur={onBlur}
 			isInvalid={hasError}
 			withSteppers={withSteppers}
+			inputText={inputText}
 			{...(live ? { live: true } : {})}
 			{...(placeholder === undefined ? {} : { placeholder })}
 			header={label === undefined ? null : <Label htmlFor={id}>{label}</Label>}
@@ -88,4 +90,4 @@ const numberCellType: CellTypeDefinition<NumberCellConfig> & { __config?: Number
 	filtering: NumberFilterInput,
 }
 
-export { NumberCellInput, numberCellType, NumberFilterInput }
+export { NumberCellField, NumberCellInput, numberCellType, NumberFilterInput }

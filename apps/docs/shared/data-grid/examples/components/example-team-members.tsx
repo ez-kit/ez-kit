@@ -160,33 +160,23 @@ export function ExampleTeamMembersExample() {
 			</DataGrid.Toolbar>
 			<DataGrid.Table>
 				<DataGrid.Header>
-					{({ headerGroups }) =>
-						headerGroups.map((headerGroup) => (
-							<DataGrid.HeaderRow
-								key={headerGroup.id}
-								headerGroup={headerGroup}
-							>
-								{({ headers }) =>
-									headers.map((header) => (
-										<DataGrid.HeaderCell
-											key={header.id}
-											header={header}
-										>
-											{/* No `filter`: this card filters through the one status control in its
+					{({ headerGroup }) => (
+						<DataGrid.HeaderRow headerGroup={headerGroup}>
+							{({ header }) => (
+								<DataGrid.HeaderCell header={header}>
+									{/* No `filter`: this card filters through the one status control in its
 											    header bar, so the column headers stay a single line. Not rendering it
 											    is what `filtering: { variant: 'panel' }` used to say. */}
-											{({ sortTrigger, menu }) => (
-												<DataGrid.HeaderMain>
-													{sortTrigger}
-													{menu}
-												</DataGrid.HeaderMain>
-											)}
-										</DataGrid.HeaderCell>
-									))
-								}
-							</DataGrid.HeaderRow>
-						))
-					}
+									{({ sortTrigger, menu }) => (
+										<DataGrid.HeaderMain>
+											{sortTrigger}
+											{menu}
+										</DataGrid.HeaderMain>
+									)}
+								</DataGrid.HeaderCell>
+							)}
+						</DataGrid.HeaderRow>
+					)}
 				</DataGrid.Header>
 				<DataGrid.Body />
 			</DataGrid.Table>

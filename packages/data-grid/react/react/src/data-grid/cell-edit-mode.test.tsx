@@ -215,26 +215,11 @@ describe('editing.mode: cell — a hand-composed cell', () => {
 			>
 				<DataGrid.Table>
 					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									{({ cells }) =>
-										cells.map((cell) => (
-											<DataGrid.Cell
-												key={cell.id}
-												cell={cell}
-												row={row}
-											>
-												{children}
-											</DataGrid.Cell>
-										))
-									}
-								</DataGrid.Row>
-							))
-						}
+						{({ row }) => (
+							<DataGrid.Row row={row}>
+								{({ cell }) => <DataGrid.Cell cell={cell}>{children}</DataGrid.Cell>}
+							</DataGrid.Row>
+						)}
 					</DataGrid.Body>
 				</DataGrid.Table>
 			</DataGrid>,

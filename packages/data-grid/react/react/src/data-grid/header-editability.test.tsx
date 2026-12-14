@@ -42,29 +42,19 @@ function Grid({
 		>
 			<DataGrid.Table>
 				<DataGrid.Header>
-					{({ headerGroups }) =>
-						headerGroups.map((group) => (
-							<DataGrid.HeaderRow
-								key={group.id}
-								headerGroup={group}
-							>
-								{({ headers }) =>
-									headers.map((header) => (
-										<DataGrid.HeaderCell
-											key={header.id}
-											header={header}
-										>
-											{({ canEdit }) => (
-												<div data-render-editable={String(canEdit)}>
-													<EditabilityProbe />
-												</div>
-											)}
-										</DataGrid.HeaderCell>
-									))
-								}
-							</DataGrid.HeaderRow>
-						))
-					}
+					{({ headerGroup: group }) => (
+						<DataGrid.HeaderRow headerGroup={group}>
+							{({ header }) => (
+								<DataGrid.HeaderCell header={header}>
+									{({ canEdit }) => (
+										<div data-render-editable={String(canEdit)}>
+											<EditabilityProbe />
+										</div>
+									)}
+								</DataGrid.HeaderCell>
+							)}
+						</DataGrid.HeaderRow>
+					)}
 				</DataGrid.Header>
 			</DataGrid.Table>
 		</DataGrid>

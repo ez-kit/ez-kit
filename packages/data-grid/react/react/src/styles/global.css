@@ -9,6 +9,26 @@
 		@apply grid;
 	}
 
+	& [data-slot='table'][data-column-virtualized='true'] > :is(thead, tbody, tfoot) > tr {
+		display: grid;
+		grid-template-columns: var(--grid-template-columns);
+	}
+	& [data-slot='table'][data-column-virtualized='true'] [data-column-track] {
+		grid-column: var(--dg-column-start) / span var(--dg-column-span);
+		grid-row: 1;
+	}
+	& [data-slot='table-scroll'][data-row-dynamic='true'] {
+		overflow-anchor: none;
+
+		& [data-slot='tbody'][data-virtualized='true'] {
+			align-content: start;
+		}
+
+		& [data-slot='tr'][data-row-id] {
+			min-height: var(--dg-virtual-row-min-height, 0px);
+		}
+	}
+
 	& [data-slot='table-wrapper'] {
 		@apply relative;
 	}
@@ -104,7 +124,8 @@
 	   the box a sticky child sticks to, not the scrollport), and must not centre the box itself
 	   (a kit that centres a spanning cell's content would push it off the start edge). */
 	& [data-slot='empty-state-cell'],
-	& [data-slot='no-results-cell'] {
+	& [data-slot='no-results-cell'],
+	& [data-slot='load-more-row'] > [data-column-track] {
 		@apply p-0 overflow-visible justify-start;
 	}
 	/* Only while a fallback is showing: `container-type` puts the scrollport under size
@@ -140,13 +161,10 @@
 		@apply sticky z-[2];
 	}
 	& [data-slot='tr'][data-pinned='top'] {
-		top: var(--dg-row-pin-offset, 0);
+		top: calc(var(--dg-row-pin-offset, 0px) + var(--dg-header-height, 0px));
 	}
 	& [data-slot='tr'][data-pinned='bottom'] {
-		bottom: var(--dg-row-pin-offset, 0);
-	}
-	& [data-slot='table-scroll'][data-sticky-header='true'] [data-slot='tr'][data-pinned='top'] {
-		top: calc(var(--dg-row-pin-offset, 0px) + var(--dg-header-height, 0px));
+		bottom: calc(var(--dg-row-pin-offset, 0px) + var(--dg-footer-height, 0px));
 	}
 
 	& [data-slot='pin-shadow-overlay'] {

@@ -77,6 +77,14 @@ Composing a set governs **behaviour** — an unregistered feature contributes no
 
 Full documentation: [ez-kit-docs.vercel.app/docs/data-grid](https://ez-kit-docs.vercel.app/docs/data-grid).
 
+## Virtualization and composition
+
+Use `virtualization={{ row: true, column: true }}` to window both axes, or a bare
+`virtualization` prop for rows alone. Collection callbacks receive a mounted item. Replace
+manual maps with the item callback and pass only `cell` to `DataGrid.Cell`.
+
+[Virtualization](https://ez-kit-docs.vercel.app/docs/data-grid/virtualization) · [Composition and migration](https://ez-kit-docs.vercel.app/docs/data-grid/layout/composition#migrate-collection-callbacks)
+
 ## Drag and drop
 
 The separate drag registry item installs `@/components/data-grid/dnd`, a compatibility

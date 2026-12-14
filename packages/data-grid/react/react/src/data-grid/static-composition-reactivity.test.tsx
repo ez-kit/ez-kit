@@ -47,37 +47,27 @@ const virtualizer = {
 } as unknown as Virtualizer<HTMLDivElement, Element>
 
 function layout(virtual: boolean, customHeader: boolean, bodyContent: boolean): ReactNode {
-	const table = (
+	const body = bodyContent ? (
+		<DataGrid.Body>{({ row }) => <DataGrid.Row row={row} />}</DataGrid.Body>
+	) : (
+		<DataGrid.Body />
+	)
+	return (
 		<DataGrid.Table>
 			{customHeader ? (
 				<DataGrid.Header>
-					{({ headerGroups }) =>
-						headerGroups.map((group) => (
-							<DataGrid.HeaderRow
-								key={group.id}
-								headerGroup={group}
-							>
-								{({ headers }) =>
-									headers.map((header) => (
-										<DataGrid.HeaderCell
-											key={header.id}
-											header={header}
-										>
-											{({ label }) => label}
-										</DataGrid.HeaderCell>
-									))
-								}
-							</DataGrid.HeaderRow>
-						))
-					}
+					{({ headerGroup: group }) => (
+						<DataGrid.HeaderRow headerGroup={group}>
+							{({ header }) => <DataGrid.HeaderCell header={header}>{({ label }) => label}</DataGrid.HeaderCell>}
+						</DataGrid.HeaderRow>
+					)}
 				</DataGrid.Header>
 			) : (
 				<DataGrid.Header />
 			)}
-			{bodyContent ? <DataGrid.Body>{({ content }) => content}</DataGrid.Body> : <DataGrid.Body />}
+			{virtual ? <VirtualProvider rowVirtualizer={virtualizer}>{body}</VirtualProvider> : body}
 		</DataGrid.Table>
 	)
-	return virtual ? <VirtualProvider rowVirtualizer={virtualizer}>{table}</VirtualProvider> : table
 }
 
 describe('static table composition reacts to column state', () => {

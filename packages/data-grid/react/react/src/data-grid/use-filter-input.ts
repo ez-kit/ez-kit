@@ -14,20 +14,40 @@ type Options<T> = {
 	table?: { store: object } | undefined
 	scope?: FilterInputScope | undefined
 	read?: (() => T) | undefined
+	retainPending?: boolean
 }
 
 /** A trailing commit scheduled only by an edit. Commands can cancel even a same-value reset. */
-export function useFilterInput<T>({ value, onCommit, debounce, context, table, scope, read }: Options<T>) {
-	const [draft, setDraft] = useState(value)
+export function useFilterInput<T>({
+	value,
+	onCommit,
+	debounce,
+	context,
+	table,
+	scope,
+	read,
+	retainPending = false,
+}: Options<T>) {
+	const axis = scope?.axis
+	const id = scope?.axis === 'columnFilters' ? scope.id : undefined
+	const source = table ? filterInputCommands(table) : undefined
+	const retain = retainPending && source !== undefined && id !== undefined
+	const [draft, setDraft] = useState(() => {
+		const saved = retain ? source.getPending(id) : undefined
+		return saved === undefined ? value : (saved.value as T)
+	})
 	const [version, setVersion] = useState(0)
 	const current = useRef({ value, onCommit, debounce, context, table, scope, read })
 	current.current = { value, onCommit, debounce, context, table, scope, read }
 	const owner = useRef({})
-	const pending = useRef<{ value: T; timer: ReturnType<typeof setTimeout> } | undefined>(undefined)
+	const pending = useRef<{ value: T; timer: ReturnType<typeof setTimeout>; forget?: () => void } | undefined>(undefined)
 	const echoes = useRef<T[]>([])
 	const previous = useRef({ value, debounce, context })
 	const cancel = useCallback(() => {
-		if (pending.current) clearTimeout(pending.current.timer)
+		if (pending.current) {
+			clearTimeout(pending.current.timer)
+			pending.current.forget?.()
+		}
 		pending.current = undefined
 	}, [])
 	const commit = useCallback((next: T) => {
@@ -47,17 +67,21 @@ export function useFilterInput<T>({ value, onCommit, debounce, context, table, s
 				commit(next)
 				return
 			}
-			const edit = {
+			const edit: NonNullable<typeof pending.current> = {
 				value: next,
 				timer: setTimeout(() => {
 					if (pending.current !== edit) return
 					pending.current = undefined
+					edit.forget?.()
 					commit(edit.value)
 				}, current.current.debounce),
 			}
 			pending.current = edit
+			if (retain && scope !== undefined) {
+				edit.forget = source.retainInput(id, { scope, owner: owner.current, value: next, cancel })
+			}
 		},
-		[cancel, commit],
+		[cancel, commit, retain, scope, source, id],
 	)
 
 	useSafeLayoutEffect(() => {
@@ -77,9 +101,6 @@ export function useFilterInput<T>({ value, onCommit, debounce, context, table, s
 		}
 	}, [value, debounce, context, cancel, commit, onChange])
 
-	const axis = scope?.axis
-	const id = scope?.axis === 'columnFilters' ? scope.id : undefined
-	const source = table ? filterInputCommands(table) : undefined
 	useSafeLayoutEffect(() => {
 		if (!source || !axis) return undefined
 		const subscribed: FilterInputScope =
@@ -94,6 +115,6 @@ export function useFilterInput<T>({ value, onCommit, debounce, context, table, s
 			}
 		})
 	}, [source, axis, id, cancel])
-	useEffect(() => cancel, [cancel])
+	useEffect(() => (retain ? undefined : cancel), [cancel, retain])
 	return { value: draft, onChange, version }
 }

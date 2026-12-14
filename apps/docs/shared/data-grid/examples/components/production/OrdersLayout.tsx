@@ -55,30 +55,20 @@ export function OrdersLayout() {
 			<DataGrid.ActiveFiltersBar />
 			<DataGrid.Table>
 				<DataGrid.Header>
-					{({ headerGroups }) =>
-						headerGroups.map((headerGroup) => (
-							<DataGrid.HeaderRow
-								key={headerGroup.id}
-								headerGroup={headerGroup}
-							>
-								{({ headers }) =>
-									headers.map((header) => (
-										<DataGrid.HeaderCell
-											key={header.id}
-											header={header}
-										>
-											{/*
-											 * A component, not a render function — see `OrdersHeaderCell`, which reads
-											 * the same parts through `useDataGridHeaderCell()`. Either form works; this
-											 * one keeps the layout about layout.
-											 */}
-											<OrdersHeaderCell />
-										</DataGrid.HeaderCell>
-									))
-								}
-							</DataGrid.HeaderRow>
-						))
-					}
+					{({ headerGroup }) => (
+						<DataGrid.HeaderRow headerGroup={headerGroup}>
+							{({ header }) => (
+								<DataGrid.HeaderCell header={header}>
+									{/*
+									 * A component, not a render function — see `OrdersHeaderCell`, which reads
+									 * the same parts through `useDataGridHeaderCell()`. Either form works; this
+									 * one keeps the layout about layout.
+									 */}
+									<OrdersHeaderCell />
+								</DataGrid.HeaderCell>
+							)}
+						</DataGrid.HeaderRow>
+					)}
 				</DataGrid.Header>
 				<DataGrid.Body />
 			</DataGrid.Table>

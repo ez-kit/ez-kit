@@ -42,6 +42,17 @@ A filling column never gets narrower than its `min`, or 150px when it has no `mi
 
 When the user starts dragging a border, every column keeps the width it has on screen, so the drag moves that one column and nothing else. Narrowing it leaves empty space on the right; widening it past the grid scrolls. A double-click on a border hands that column back: to the width it names, or to filling when it names none.
 
+## With column virtualization
+
+When columns overflow, the grid uses the widths of both mounted and offscreen tracks to
+preserve the total scroll width. Starting a resize freezes the relevant widths even when
+some headers are outside the window. Both resize modes and controlled sizing work with the
+same configuration. When widths or column order change, the grid keeps the leading visible
+center column at its previous position where the scroll bounds allow it.
+
+When all width floors fit, the grid renders all columns and the usual flexible sizing rules
+apply. See [Virtualization](/docs/data-grid/virtualization#columns).
+
 ## Options
 
 | Option               | Type                                 | Description                                                                                                                                                                                                |

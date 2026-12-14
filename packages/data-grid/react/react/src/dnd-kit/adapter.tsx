@@ -444,6 +444,7 @@ export type SortableDragEndEvent = {
 			sortable?: { index?: number; initialIndex?: number; group?: string | number | symbol }
 		} | null
 		target: { id: string | number; type?: string | number | symbol } | null
+		position?: { current: { x: number; y: number } }
 		/** See {@link SortableDragStartEvent.operation.activatorEvent}. */
 		activatorEvent?: Event | null
 	}
@@ -462,6 +463,7 @@ export type SortableDragStartEvent = {
 		source: {
 			id: string | number
 			type?: string | number | symbol
+			element?: Element | null
 			sortable?: { group?: string | number | symbol }
 		} | null
 		/**
@@ -824,6 +826,49 @@ function toDragInput(operation: { activatorEvent?: Event | null }): DragInput {
 	return typeof (activatorEvent as { key?: unknown }).key === 'string' ? DragInput.Keyboard : DragInput.Pointer
 }
 
+type WindowedColumnDrag = { root: Element; sourceId: string }
+
+function windowedColumnDrag(event: SortableDragStartEvent): WindowedColumnDrag | null {
+	const source = event.operation.source
+	const kind = fromDragKey(source?.type)
+	if (
+		kind?.axis !== DragAxis.Column ||
+		kind.surface !== DragSurface.Table ||
+		toDragInput(event.operation) !== DragInput.Pointer
+	)
+		return null
+	const root = source?.element?.closest('[data-column-virtualized="true"]')
+	const port = root?.closest('[data-scrollport~="x"]')
+	if (!port || port.scrollWidth <= port.clientWidth) return null
+	const sourceId = source ? fromSortableId(source.id) : null
+	return root && sourceId !== null ? { root, sourceId } : null
+}
+
+/**
+ * When a horizontal window turns over, registered sortable neighbours can disappear even
+ * though the source stays registered. Resolve the visible header at the pointer's release
+ * position instead of inferring movement from a window-local neighbour.
+ */
+function windowedColumnDrop(
+	drag: WindowedColumnDrag,
+	event: SortableDragEndEvent,
+	canDrop: DndProviderProps['canDrop'],
+): DndDropEvent | null {
+	const source = event.operation.source
+	const point = event.operation.position?.current
+	if (event.canceled || !point || !source || fromSortableId(source.id) !== drag.sourceId || !drag.root.isConnected)
+		return null
+	for (const hit of drag.root.ownerDocument.elementsFromPoint(point.x, point.y)) {
+		const cell = hit.closest<HTMLElement>('[data-slot="th"][data-column-id]')
+		if (cell?.closest('[data-slot="table"]') !== drag.root) continue
+		const targetId = cell.dataset.columnId
+		if (targetId === undefined || targetId === drag.sourceId) continue
+		const drop = { axis: DragAxis.Column, surface: DragSurface.Table, sourceId: drag.sourceId, targetId }
+		return canDrop(drop) ? drop : null
+	}
+	return null
+}
+
 /**
  * The held item alone, as the port's {@link DndDragSourceEvent} — a pickup, or a cancellation.
  *
@@ -1026,6 +1071,7 @@ function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: D
 	 * cannot land in the next one.
 	 */
 	const operation = useRef(0)
+	const windowedColumn = useRef<WindowedColumnDrag | null>(null)
 
 	/**
 	 * This operation's drop as the refs above currently stand — a **read**, and the only call to
@@ -1108,6 +1154,7 @@ function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: D
 				hoveredTargetId.current = null
 				startAnchor.current = sourceAnchor(event as SortableDragStartEvent, manager)
 				endAnchor.current = null
+				windowedColumn.current = windowedColumnDrag(event as SortableDragStartEvent)
 			}}
 			onDragOver={(event, manager) => {
 				/*
@@ -1167,12 +1214,16 @@ function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: D
 				// The one commit, on every path and on this listener alone. An announcement callback may
 				// have read the same refs a moment ago to describe this drop; it did not perform it.
 				// Clearing comes after, which is what the ordering in `toAccessibilityOptions` rests on.
-				const drop = resolveDrop(event as SortableDragEndEvent)
+				const ended = event as SortableDragEndEvent
+				const drop = windowedColumn.current
+					? windowedColumnDrop(windowedColumn.current, ended, canDrop)
+					: resolveDrop(ended)
 				if (drop) onDrop(drop)
 				operation.current += 1
 				hoveredTargetId.current = null
 				startAnchor.current = null
 				endAnchor.current = null
+				windowedColumn.current = null
 			}}
 		>
 			{children}

@@ -800,6 +800,48 @@
 		"exportName": "VirtualizedExample"
 	},
 	{
+		"id": "virtualized-columns",
+		"label": "Virtualized columns",
+		"sourceFile": "components/virtualized-columns.tsx",
+		"exportName": "VirtualizedColumnsExample"
+	},
+	{
+		"id": "virtualized-dynamic-rows",
+		"label": "Dynamic row heights",
+		"sourceFile": "components/virtualized-scenarios.tsx",
+		"exportName": "VirtualizedDynamicRowsExample"
+	},
+	{
+		"id": "virtualized-composed",
+		"label": "Composed virtual rows",
+		"sourceFile": "components/virtualized-scenarios.tsx",
+		"exportName": "VirtualizedComposedExample"
+	},
+	{
+		"id": "virtualized-scroll",
+		"label": "Scroll to a row or column",
+		"sourceFile": "components/virtualized-scenarios.tsx",
+		"exportName": "VirtualizedScrollExample"
+	},
+	{
+		"id": "virtualized-interactions",
+		"label": "Editing in a virtualized grid",
+		"sourceFile": "components/virtualized-interactions.tsx",
+		"exportName": "VirtualizedInteractionsExample"
+	},
+	{
+		"id": "virtualized-navigation",
+		"label": "Keyboard navigation in a virtualized grid",
+		"sourceFile": "components/virtualized-navigation.tsx",
+		"exportName": "VirtualizedNavigationExample"
+	},
+	{
+		"id": "virtualized-column-drag",
+		"label": "Column dragging across windows",
+		"sourceFile": "components/virtualized-column-drag.tsx",
+		"exportName": "VirtualizedColumnDragExample"
+	},
+	{
 		"id": "virtualized-row-pinning",
 		"label": "Virtualized with pinned rows",
 		"sourceFile": "components/virtualized-row-pinning.tsx",
