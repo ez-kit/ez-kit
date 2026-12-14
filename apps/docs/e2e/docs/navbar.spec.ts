@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 const packages = [
 	{ name: 'Data Grid', href: '/docs/data-grid' },
 	{ name: 'Form', href: '/docs/form' },
+	{ name: 'Overlay React', href: '/docs/overlay-react' },
 	{ name: 'qc-react', href: '/docs/qc-react' },
 	{ name: 'Query', href: '/docs/query-react' },
 	{ name: 'zu-store', href: '/docs/zu-store' },

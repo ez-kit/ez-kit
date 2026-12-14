@@ -5,6 +5,7 @@ import type { BaseLayoutProps, MainItemType } from 'fumadocs-ui/layouts/shared'
 export const packageLinks: MainItemType[] = [
 	{ text: 'Data Grid', url: '/docs/data-grid', active: 'nested-url' },
 	{ text: 'Form', url: '/docs/form', active: 'nested-url' },
+	{ text: 'Overlay React', url: '/docs/overlay-react', active: 'nested-url' },
 	{ text: 'qc-react', url: '/docs/qc-react', active: 'nested-url' },
 	{ text: 'Query', url: '/docs/query-react', active: 'nested-url' },
 	{ text: 'zu-store', url: '/docs/zu-store', active: 'nested-url' },
