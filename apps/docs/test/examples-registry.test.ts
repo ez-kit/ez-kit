@@ -40,7 +40,7 @@ function sourcePathOf(product: ExampleProduct, sourceFile: string): string {
 
 describe('example manifests', () => {
 	it.each([
-		['virtualized-columns', 'virtualization.mdx'],
+		['column-virtualization', 'virtualization.mdx'],
 		['virtualized-dynamic-rows', 'virtualization.mdx'],
 		['virtualized-composed', 'layout/composition.mdx'],
 		['virtualized-scroll', 'virtualization.mdx'],

@@ -25,7 +25,9 @@ rows with a 50 px estimate and five rows of overscan.
 
 ## Columns
 
-<DataGridDocsExample exampleId='virtualized-columns' />
+Scroll horizontally through monthly revenue in thousands of euros. The **Region** column stays pinned.
+
+<DataGridDocsExample exampleId='column-virtualization' />
 
 ```tsx
 <DataGrid
@@ -36,6 +38,7 @@ rows with a 50 px estimate and five rows of overscan.
 />
 ```
 
+`virtualization={{ column: true }}` uses the default overscan of three columns per side.
 The grid mounts the center columns that intersect the viewport, plus overscan on each side.
 Pinned widths reduce the center's available space. Header, data, creation and footer cells use
 the same window. All visible columns render when their width floors fit, and flexible columns

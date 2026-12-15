@@ -800,6 +800,12 @@
 		"exportName": "VirtualizedExample"
 	},
 	{
+		"id": "column-virtualization",
+		"label": "Monthly revenue with virtualized columns",
+		"sourceFile": "components/column-virtualization.tsx",
+		"exportName": "ColumnVirtualizationExample"
+	},
+	{
 		"id": "virtualized-columns",
 		"label": "Virtualized columns",
 		"sourceFile": "components/virtualized-columns.tsx",
