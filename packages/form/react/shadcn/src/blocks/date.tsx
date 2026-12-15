@@ -51,7 +51,10 @@ function toDate(value: string | undefined): Date | undefined {
 	const [year, month, day] = value.split('-').map(Number)
 	if (year === undefined || month === undefined || day === undefined) return undefined
 
-	return new Date(year, month - 1, day, 12)
+	// The multi-argument constructor adds 1900 to years below 100.
+	const date = new Date(2000, 0, 1, 12)
+	date.setFullYear(year, month - 1, day)
+	return date
 }
 
 /** A `Date` → `YYYY-MM-DD`, read in the local zone so it names the day the user clicked. */
