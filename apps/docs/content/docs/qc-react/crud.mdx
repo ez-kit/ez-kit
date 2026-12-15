@@ -53,7 +53,7 @@ const dataSource = createDataGridSource({
 })
 ```
 
-Create gets the draft `values`. Update also gets the original `row` when it is available and the grid's `rowId`. Delete gets the original row, so you can use the API identifier on the record. Bulk delete gets the selected records that the grid can resolve for the action and calls `deleteUsers` once with their IDs. If your API reports partial success, decide in your application how to display those results and refresh affected data.
+Create gets the draft `values`. Update also gets the original `row` when it is available and the grid's `rowId`. Delete gets the original row, so you can use the API identifier on the record. Bulk delete passes every selected ID in `rowIds`, including IDs from other pages. The example calls `deleteUsers` once with those IDs. If your API reports partial success, use the per-user results to explain the failures and refresh the list.
 
 ### Follow one edit from the grid to the API
 
@@ -113,7 +113,9 @@ Use mutation `options.onSuccess` for lifecycle work such as a toast. `onMutate`,
 
 ## Try all four operations
 
-Edit a name, create a user, confirm the deletion of one row, then select several and delete them together. Try a blank name to see an error, or edit in infinite mode to watch the loaded rows refresh. The fake API delays writes so the pending state is visible. Expand the source for the full grid, source and fake API.
+Edit a name, create a user, confirm the deletion of one row, then select several and delete them together. Try saving a name another user already has to see the HTTP validation error, or edit in infinite mode to watch the loaded rows refresh. The source sends HTTP requests to a demo route in the docs app. Each example instance starts with the same sample users and keeps its changes in its own browser cookie.
+
+Select users on different pages and delete them together to send one request with every selected ID. Include Grace to see partial success. The API protects that demo record, so the grid reloads the list and the example reports which user remains and why. Use **Simulate refresh failure** to make the API return `503`, then **Retry refresh** to load the same results again.
 
 <DataGridDocsExample exampleId='query-source' />
 
