@@ -1,8 +1,8 @@
 'use client'
 
-import { createDataGrid } from '@ez-kit/data-grid-react'
+import { createDataGrid, DefaultLayout, ValidationError } from '@ez-kit/data-grid-react'
 import { allDataGridFeatures } from '@ez-kit/data-grid-react/features/all'
-import { createDataGridSource, withQuery } from '@ez-kit/qc-react/data-grid'
+import { createDataGridSource, useGridQuery, withQuery } from '@ez-kit/qc-react/data-grid'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -12,29 +12,57 @@ const defaultKit = withQuery(createDataGrid({ components: allComponents, cellTyp
 type User = { id: string; name: string }
 type Criteria = { search: string; sorted: boolean; descending: boolean; limit: number }
 type Page = { items: User[]; total: number; next: number | null }
-function createDemoSource() {
-	let users: User[] = ['Ada', 'Barbara', 'Carol', 'Dorothy', 'Evelyn', 'Frances', 'Grace', 'Hedy', 'Ida'].map(
-		(name) => ({ id: name, name }),
-	)
-	let nextId = 0
-	const delay = () => new Promise<void>((resolve) => setTimeout(resolve, 350))
-	const prepareName = (value: string | undefined) => {
-		if (!value?.trim()) throw new Error('Name is required')
-		return value.trim()
-	}
-	// A deterministic in-memory API; a real fetcher receives the same args and signal.
+type DeleteResult = { deletedIds: string[]; failed: (User & { reason: string })[] }
+async function ensureSuccess(response: Response, isFormSubmission = false) {
+	if (response.ok) return
+
+	const body = (await response.json().catch(() => undefined)) as { message?: string } | undefined
+	const message = body?.message ?? `Request failed (HTTP ${String(response.status)})`
+	if (isFormSubmission && response.status === 422) throw new ValidationError({ formError: message })
+
+	throw new Error(message)
+}
+
+function createDemoApi() {
+	const endpoint = `/api/examples/query-source/${crypto.randomUUID()}`
+	let pendingWrite = Promise.resolve()
+	let failNextRead = false
+
 	async function fetchUsers(args: Criteria & { offset: number }, { signal }: { signal: AbortSignal }): Promise<Page> {
-		await new Promise<void>((resolve) => setTimeout(resolve, 150))
-		signal.throwIfAborted()
-		const rows = users.filter((row) => row.name.toLowerCase().includes(args.search.toLowerCase()))
-		if (args.sorted) rows.sort((a, b) => a.name.localeCompare(b.name) * (args.descending ? -1 : 1))
-		return {
-			items: rows.slice(args.offset, args.offset + args.limit),
-			total: rows.length,
-			next: args.offset + args.limit < rows.length ? args.offset + args.limit : null,
-		}
+		const params = new URLSearchParams(Object.entries(args).map(([key, value]) => [key, String(value)]))
+		const headers = new Headers()
+		if (failNextRead) headers.set('x-demo-fail-read', '1')
+		failNextRead = false
+
+		const response = await fetch(`${endpoint}?${params.toString()}`, { signal, headers })
+		await ensureSuccess(response)
+		return response.json() as Promise<Page>
 	}
-	return createDataGridSource({
+
+	function writeUsers(method: 'POST' | 'PATCH' | 'DELETE', body: object) {
+		// Each write reads the snapshot saved by the previous response.
+		const write = pendingWrite.then(async () => {
+			const response = await fetch(endpoint, {
+				method,
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(body),
+			})
+			await ensureSuccess(response, method !== 'DELETE')
+			return response
+		})
+		pendingWrite = write.then(
+			() => undefined,
+			() => undefined,
+		)
+		return write
+	}
+
+	async function deleteUsers(values: { ids: string[] }): Promise<DeleteResult> {
+		const response = await writeUsers('DELETE', values)
+		return response.json() as Promise<DeleteResult>
+	}
+
+	const source = createDataGridSource({
 		key: ['query-example-users'],
 		read: {
 			fetcher: fetchUsers,
@@ -53,60 +81,81 @@ function createDemoSource() {
 			},
 		},
 		create: {
-			prepareArgs: ({ values }) => prepareName(values.name),
-			fetcher: async (name: string) => {
-				await delay()
-				const user = { id: `created-${String(++nextId)}`, name }
-				users = [user, ...users]
-				return user
+			prepareArgs: ({ values }) => ({ name: values.name ?? '' }),
+			fetcher: async (values: { name: string }) => {
+				await writeUsers('POST', values)
 			},
 		},
 		update: {
 			prepareArgs: ({ row, values }) => {
 				if (!row) throw new Error('User is no longer available')
-				return { id: row.id, name: prepareName(values.name) }
+				return { id: row.id, name: values.name ?? '' }
 			},
-			fetcher: async (user: User) => {
-				await delay()
-				users = users.map((row) => (row.id === user.id ? user : row))
-				return user
+			fetcher: async (values: User) => {
+				await writeUsers('PATCH', values)
 			},
 		},
 		delete: {
-			prepareArgs: ({ row }) => row.id,
-			fetcher: async (id: string) => {
-				await delay()
-				users = users.filter((row) => row.id !== id)
+			prepareArgs: ({ row }) => ({ ids: [row.id] }),
+			fetcher: async (values: { ids: string[] }) => {
+				const result = await deleteUsers(values)
+				const failure = result.failed[0]
+				if (failure) throw new Error(failure.reason)
 			},
 		},
 		deleteMany: {
-			prepareArgs: ({ rowIds }) => rowIds,
-			fetcher: async (ids: string[]) => {
-				await delay()
-				users = users.filter((row) => !ids.includes(row.id))
-			},
+			prepareArgs: ({ rowIds }) => ({ ids: rowIds }),
+			fetcher: deleteUsers,
 		},
 	})
+	return {
+		source,
+		failNextRead: () => {
+			failNextRead = true
+		},
+	}
 }
+
+function QueryControls({ failNextRead }: { failNextRead: () => void }) {
+	const { query, deleteMany } = useGridQuery<ReturnType<typeof createDemoApi>['source']>()
+	const deletion = deleteMany.data
+	return (
+		<div className='space-y-2'>
+			{query.isError ? <p role='alert'>{query.error.message}</p> : null}
+			<button
+				type='button'
+				className='rounded-md border px-3 py-1.5 text-sm disabled:opacity-50'
+				disabled={query.isFetching}
+				onClick={() => {
+					if (!query.isError) failNextRead()
+					void query.refetch()
+				}}
+			>
+				{query.isError ? 'Retry refresh' : 'Simulate refresh failure'}
+			</button>
+			{deletion && deletion.failed.length > 0 ? (
+				<div role='status'>
+					<p>
+						Deleted {deletion.deletedIds.length}. Could not delete {deletion.failed.length}.
+					</p>
+					<ul>
+						{deletion.failed.map(({ id, name, reason }) => (
+							<li key={id}>
+								{name}: {reason}
+							</li>
+						))}
+					</ul>
+				</div>
+			) : null}
+		</div>
+	)
+}
+
 const columns = [{ accessorKey: 'name' as const, header: 'Name', cell: { type: 'text' as const } }]
 function ConnectedExample({ kit }: { kit: typeof defaultKit }) {
-	const [source] = useState(createDemoSource)
+	const { DataGrid } = kit
+	const [api] = useState(createDemoApi)
 	const [mode, setMode] = useState<'pages' | 'infinite'>('pages')
-	const table = kit.useDataGrid({
-		dataSource: source,
-		columns,
-		getRowId: (row) => row.id,
-		pagination: { mode, pageSize: 3, trigger: 'manual' },
-		sorting: true,
-		globalFiltering: true,
-		selection: true,
-		creating: { mode: 'modal' },
-		editing: { mode: 'modal' },
-		deleting: {
-			confirmation: { title: 'Delete this user?' },
-			bulk: { confirmation: { title: 'Delete selected users?' } },
-		},
-	})
 	return (
 		<>
 			<label>
@@ -121,10 +170,28 @@ function ConnectedExample({ kit }: { kit: typeof defaultKit }) {
 					<option value='infinite'>Infinite</option>
 				</select>
 			</label>
-			<kit.DataGrid table={table} />
+			<DataGrid
+				dataSource={api.source}
+				columns={columns}
+				getRowId={(row) => row.id}
+				pagination={{ mode, pageSize: 3, trigger: 'manual' }}
+				sorting
+				globalFiltering
+				selection
+				creating={{ mode: 'modal' }}
+				editing={{ mode: 'modal' }}
+				deleting={{
+					confirmation: { title: 'Delete this user?' },
+					bulk: { confirmation: { title: 'Delete selected users?' } },
+				}}
+			>
+				<QueryControls failNextRead={api.failNextRead} />
+				<DefaultLayout />
+			</DataGrid>
 		</>
 	)
 }
+
 function ExampleRoot({ kit }: { kit: typeof defaultKit }) {
 	const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }))
 	return (
