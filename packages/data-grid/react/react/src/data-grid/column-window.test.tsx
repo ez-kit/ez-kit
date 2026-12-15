@@ -1,6 +1,6 @@
 import { createColumns, createTable } from '@ez-kit/data-grid-core'
 import { tableFeatures } from '@tanstack/table-core'
-import { act, fireEvent, render, renderHook } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import { hydrateRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -278,12 +278,16 @@ describe('column virtualization', () => {
 		vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(2000)
 		const onRecoverableError = vi.fn()
 		const root = hydrateRoot(host, fixture, { onRecoverableError })
-		await act(async () => {})
-		expect(onRecoverableError).not.toHaveBeenCalled()
-		expect(leafIds(host)).toEqual(['c0', 'c1', 'c2', 'c3'])
-		act(() => {
-			root.unmount()
-		})
-		host.remove()
+		try {
+			await waitFor(() => {
+				expect(leafIds(host)).toEqual(['c0', 'c1', 'c2', 'c3'])
+			})
+			expect(onRecoverableError).not.toHaveBeenCalled()
+		} finally {
+			act(() => {
+				root.unmount()
+			})
+			host.remove()
+		}
 	})
 })
