@@ -1,5 +1,6 @@
 import {
 	canDropColumn,
+	columnWindowing,
 	CreatingMode,
 	dropColumn,
 	EditingMode,
@@ -556,10 +557,9 @@ function GridDndProvider({ children }: { children: ReactNode }) {
 	 * rather than the model's for the rest of the gesture — see `DndProviderProps.onDisplace`, which has
 	 * the defect this closes and the measurement.
 	 *
-	 * The row axis on the table surface only. Columns are never virtualized, and the panel lists every
-	 * column at once, so neither surface re-renders mid-gesture into an order that could disagree with
-	 * the library's. The order handed over is the list the rows are drawn in — the one the library's
-	 * group is ordered by, and so the one whose arrangement a displacement steps from. `O(n)` per
+	 * Only table rows use this rendered projection. Column targets resolve separately by ID.
+	 * The order handed over is the list the rows are drawn in — the one the library's group is
+	 * ordered by, and so the one whose arrangement a displacement steps from. `O(n)` per
 	 * displacement, which happens at most once per row the pointer crosses.
 	 */
 	const onDisplace = useCallback(
@@ -574,6 +574,15 @@ function GridDndProvider({ children }: { children: ReactNode }) {
 		[table, displaceRow],
 	)
 
+	const stepKeyboardColumn = useCallback(
+		(sourceId: string, targetId: string, direction: 'left' | 'right' | 'cancel') => {
+			const id = columnWindowing.stepColumnDrag(table, sourceId, targetId, direction)
+			if (id !== undefined) table.scroll.toColumn(id)
+			return id
+		},
+		[table],
+	)
+
 	if (!adapter) return <>{children}</>
 
 	return (
@@ -581,6 +590,7 @@ function GridDndProvider({ children }: { children: ReactNode }) {
 			onDrop={onDrop}
 			canDrop={canDrop}
 			onDisplace={onDisplace}
+			stepKeyboardColumn={stepKeyboardColumn}
 			announcements={announcements}
 		>
 			{children}

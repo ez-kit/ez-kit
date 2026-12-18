@@ -108,9 +108,12 @@ const PACKAGES: readonly Package[] = [
 	{
 		name: '@ez-kit/data-grid-react',
 		entry: entryOf('data-grid/react/react'),
-		shakeable: [],
+		shakeable: ['@ez-kit/data-grid-core/virtualization'],
 		cases: [
-			{ imports: ['DataGrid'], pulls: ['@ez-kit/data-grid-core', '@ez-kit/data-grid-react'] },
+			{
+				imports: ['DataGrid'],
+				pulls: ['@ez-kit/data-grid-core', '@ez-kit/data-grid-core/virtualization', '@ez-kit/data-grid-react'],
+			},
 			{ imports: ['useFilters', 'FilterEditor'], pulls: ['@ez-kit/data-grid-core', '@ez-kit/data-grid-react'] },
 		],
 	},
@@ -927,7 +930,11 @@ describe.each(['react', 'heroui', 'shadcn'])('@ez-kit/data-grid-%s and the optio
 it('classifies the dedicated shared adapter entry without the grid compound', async () => {
 	const entry = subpathEntryOf('data-grid/react/react', 'dnd-kit/index.js')
 	expect(await entryPointsPulledBy(entry, ['adapter'])).toEqual([
+		'@ez-kit/data-grid-core',
 		'@ez-kit/data-grid-react',
 		'@ez-kit/data-grid-react/dnd-kit',
 	])
+	const code = await bundledCodeOf(entry, ['adapter'])
+	expect(code).not.toContain('filter-panel')
+	expect(code).not.toContain(EDITING_MARKER)
 })

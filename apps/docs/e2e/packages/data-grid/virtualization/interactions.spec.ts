@@ -79,6 +79,29 @@ test.describe('windowed row measurements and editors', () => {
 		await expect(page.getByLabel('Save count')).toHaveText('1')
 	})
 
+	test('leaves Enter and Escape in a header filter to the filter after editor eviction', async ({ page }) => {
+		const first = cell(page, 'r0', 'c0')
+		const input = first.locator('input')
+		const saves = page.getByLabel('Save count')
+		await first.dblclick()
+		await input.fill('Still editing')
+		await expect(input).toBeFocused()
+
+		await scrollTo(page, 0, 5000)
+		await expect(input).toHaveCount(0)
+		const filter = page.getByRole('textbox', { name: 'Filter c0' })
+		await filter.focus()
+		await expect(filter).toBeFocused()
+		await filter.press('Enter')
+		await expect(saves).toHaveText('0')
+		await filter.press('Escape')
+
+		await scrollTo(page, 0, 0)
+		await expect(input).toHaveValue('Still editing')
+		await input.press('Enter')
+		await expect(saves).toHaveText('1')
+	})
+
 	test('holds the cell and row of an active IME composition through a diagonal scroll', async ({ page }) => {
 		const first = cell(page, 'r0', 'c0')
 		await first.dblclick()

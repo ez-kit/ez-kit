@@ -14,8 +14,8 @@ export type ColumnGeometry<TRow extends object> = CoreGeometry<Column<GridFeatur
 export type ColumnTrack<TRow extends object> = CoreTrack<Column<GridFeatures, TRow>>
 export type ColumnWindow<TRow extends object> = CoreWindow<Column<GridFeatures, TRow>>
 
-export const { getColumnGeometry, getColumnRange, materializeColumnWindow, captureColumnAnchor, restoreColumnAnchor } =
-	columnWindowing
+export const getColumnGeometry: (typeof columnWindowing)['getColumnGeometry'] = columnWindowing.getColumnGeometry
+export const { getColumnRange, materializeColumnWindow, captureColumnAnchor, restoreColumnAnchor } = columnWindowing
 
 type ScrollBounds = Pick<HTMLElement, 'scrollLeft' | 'clientWidth' | 'scrollWidth'>
 type ScrollElement = ScrollBounds & { scrollTo?(options: ScrollToOptions): void }

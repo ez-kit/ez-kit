@@ -18,6 +18,32 @@ async function pickUp(page: Page, rtl: boolean) {
 	return y
 }
 
+async function pickUpWithKeyboard(page: Page) {
+	const handle = page
+		.getByRole('columnheader', { name: 'Reorder column c1', exact: true })
+		.getByRole('button', { name: 'Reorder column', exact: true })
+	await expect(handle).toHaveAttribute('aria-describedby', /dnd-kit/)
+	// Wait for collection focus to settle without scrolling the header during fixture setup.
+	await expect
+		.poll(() =>
+			handle.evaluate(async (element) => {
+				element.focus({ preventScroll: true })
+				await new Promise<void>((resolve) => {
+					requestAnimationFrame(() => {
+						requestAnimationFrame(() => {
+							resolve()
+						})
+					})
+				})
+				return element.ownerDocument.activeElement === element
+			}),
+		)
+		.toBe(true)
+	await page.keyboard.press('Space')
+	await expect(page.locator(`${SOURCE}[data-column-dragging]`).first()).toBeVisible()
+	return handle
+}
+
 async function scrollWhileHeld(page: Page, y: number, rtl: boolean, minimum: number) {
 	const port = page.locator(PORT)
 	const box = await boxOf(port)
@@ -73,7 +99,73 @@ test.describe('dragging a column past the horizontal window', () => {
 			expected.splice(destination, 0, 'c1')
 			await expect(order).toHaveText(expected.join(' '))
 		})
+
+		test(`moves a keyboard drag through multiple windows in ${rtl ? 'RTL' : 'LTR'}`, async ({ grid, page }) => {
+			await grid.open(EXAMPLE)
+			if (rtl) {
+				await page.getByLabel('Right to left').check()
+				await expect
+					.poll(() => page.locator(PORT).evaluate((element) => getComputedStyle(element).direction))
+					.toBe('rtl')
+			}
+			await pickUpWithKeyboard(page)
+
+			// A step into the start pin is refused. Reversing after later steps still moves by one.
+			await page.keyboard.press(rtl ? 'ArrowRight' : 'ArrowLeft')
+			for (let step = 0; step < 15; step++) {
+				await page.keyboard.press(rtl ? 'ArrowLeft' : 'ArrowRight')
+			}
+			await page.keyboard.press(rtl ? 'ArrowRight' : 'ArrowLeft')
+
+			const port = page.locator(PORT)
+			await expect.poll(() => port.evaluate((element) => Math.abs(element.scrollLeft))).toBeGreaterThan(850)
+			await expect(page.locator(HELD).first()).toBeAttached()
+			await expect(page.getByText('Moved column c1 to position 16 of 32.', { exact: true })).toBeAttached()
+			await expect(page.getByLabel('Committed column order')).toBeEmpty()
+
+			await page.keyboard.press('Space')
+			const expected = Array.from({ length: 31 }, (_, index) => `c${String(index)}`)
+			expected.splice(1, 1)
+			expected.splice(15, 0, 'c1')
+			await expect(page.getByLabel('Committed column order')).toHaveText(expected.join(' '))
+			await expect(page.getByText('Dropped column c1 at position 16 of 32.', { exact: true })).toBeAttached()
+		})
 	}
+
+	test('moves several keyboard steps when the virtualized tracks all fit', async ({ grid, page }) => {
+		await page.setViewportSize({ width: 4000, height: 900 })
+		await grid.open(EXAMPLE)
+		const order = page.getByLabel('Committed column order')
+		await order.locator('..').evaluate((fixture) => {
+			fixture.style.maxWidth = 'none'
+		})
+		await expect.poll(() => page.locator(PORT).evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+		await pickUpWithKeyboard(page)
+		for (let step = 0; step < 3; step++) {
+			await page.keyboard.press('ArrowRight')
+		}
+		await page.keyboard.press('Space')
+
+		await expect(order).toHaveText(/^c0 c2 c3 c4 c1 c5 /)
+		await expect(page.getByText('Dropped column c1 at position 5 of 32.', { exact: true })).toBeAttached()
+	})
+
+	test('cancels a keyboard drag after its source leaves the window', async ({ grid, page }) => {
+		await grid.open(EXAMPLE)
+		// Start at c1 and move beyond the original viewport.
+		const handle = await pickUpWithKeyboard(page)
+		for (let step = 0; step < 12; step++) {
+			await page.keyboard.press('ArrowRight')
+		}
+		await expect.poll(() => page.locator(PORT).evaluate((element) => element.scrollLeft)).toBeGreaterThan(700)
+		await expect(page.locator(HELD).first()).toBeAttached()
+
+		await page.keyboard.press('Escape')
+		await expect(page.getByLabel('Committed column order')).toBeEmpty()
+		await expect(page.locator(`${SOURCE}[data-column-dragging]`)).toHaveCount(0)
+		await expect(handle).toBeFocused()
+		await expect(page.getByText('Cancelled, column c1 is back at position 2 of 32.', { exact: true })).toBeAttached()
+	})
 
 	for (const finish of ['escape', 'outside release'] as const) {
 		test(`releases the held column on ${finish} without committing`, async ({ grid, page }) => {

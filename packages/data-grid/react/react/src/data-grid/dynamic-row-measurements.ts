@@ -1,4 +1,5 @@
 import { createVirtualRowHeights } from '@ez-kit/data-grid-core'
+import { createVirtualRowAnchor } from '@ez-kit/data-grid-core/virtualization'
 import { useMemo } from 'react'
 
 import { useSafeLayoutEffect } from '../utils/use-safe-layout-effect'
@@ -13,6 +14,7 @@ const ROW_MIN_HEIGHT = '--dg-virtual-row-min-height'
 
 function createMeasurements(virtualizer: RowVirtualizer) {
 	const heights = createVirtualRowHeights()
+	const anchor = createVirtualRowAnchor()
 	const listeners = new Set<() => void>()
 	const nodes = new Map<HTMLTableRowElement, Target>()
 	const roots = new Map<string, HTMLTableRowElement>()
@@ -20,6 +22,7 @@ function createMeasurements(virtualizer: RowVirtualizer) {
 	let indexes: ReadonlyMap<string, number> = new Map()
 	let observer: ResizeObserver | undefined
 	let frame = 0
+	const scrollOffset = () => virtualizer.scrollElement?.scrollTop ?? 0
 
 	const setFloor = (id: string, value: number | undefined) => {
 		const node = roots.get(id)
@@ -47,20 +50,32 @@ function createMeasurements(virtualizer: RowVirtualizer) {
 		for (const listener of listeners) listener()
 		dirty.clear()
 	}
-	const flush = () => {
-		frame = 0
+	const measureMounted = () => {
 		for (const [node, target] of nodes) measure(node, target)
 		publishDirty()
+	}
+	const flush = () => {
+		frame = 0
+		if (anchor.active(scrollOffset())) restoreAnchor()
+		else measureMounted()
 	}
 	const schedule = () => {
 		if (!frame) frame = requestAnimationFrame(flush)
 	}
+	function restoreAnchor(): void {
+		if (anchor.restore(virtualizer, indexes, measureMounted)) schedule()
+	}
 	const reset = () => {
 		if (!heights.clear()) return
+		const offset = scrollOffset()
+		// In-flow sections are accounted for in scrollMargin. Sticky bands occupy the
+		// same space before the center rows and over the viewport, so those offsets cancel.
+		anchor.capture(offset, offset > 0 ? virtualizer.getVirtualItemForOffset(offset) : undefined)
 		dirty.clear()
 		for (const id of roots.keys()) setFloor(id, undefined)
 		virtualizer.measure()
 		schedule()
+		if (anchor.active(offset)) restoreAnchor()
 	}
 
 	return {
@@ -95,7 +110,7 @@ function createMeasurements(virtualizer: RowVirtualizer) {
 
 			const adjust = virtualizer.shouldAdjustScrollPositionOnItemSizeChange
 			virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) =>
-				item.index < (instance.range?.startIndex ?? 0)
+				!anchor.active(scrollOffset()) && item.index < (instance.range?.startIndex ?? 0)
 			const root = scrollport?.closest('[data-slot="grid-root"]')
 			const density = root && typeof MutationObserver !== 'undefined' ? new MutationObserver(reset) : undefined
 			if (root) density?.observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-density'] })
@@ -109,6 +124,7 @@ function createMeasurements(virtualizer: RowVirtualizer) {
 				fonts?.removeEventListener('loadingdone', reset)
 				cancelAnimationFrame(frame)
 				frame = 0
+				anchor.clear()
 				virtualizer.shouldAdjustScrollPositionOnItemSizeChange = adjust
 			}
 		},
@@ -188,10 +204,10 @@ export function useDynamicRowMeasurements({
 		[measurements],
 	)
 	useSafeLayoutEffect(() => {
-		measurements?.reset()
-	}, [measurements, data, columns, layout])
-	useSafeLayoutEffect(() => {
 		if (indexes) measurements?.setLayout(indexes, editing, (id) => expanded === true || expanded?.[id] === true)
 	}, [measurements, indexes, editing, expanded])
+	useSafeLayoutEffect(() => {
+		measurements?.reset()
+	}, [measurements, data, columns, layout])
 	return measurements
 }

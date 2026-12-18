@@ -6,7 +6,7 @@ import { useSafeLayoutEffect } from '../utils/use-safe-layout-effect'
 import { useDataGridState, useDataGridTable } from './table-context'
 import { useGridEventListener, useGridEventRoot } from './use-grid-event-listener'
 
-import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, ReactNode, SetStateAction } from 'react'
 
 export const EDITING_CELL_ATTR = 'data-editing-cell'
 
@@ -18,6 +18,12 @@ type EditAddress = { rowId: string | null; columnId: string; input: Element }
 const CellEditContext = createContext<EditAddress | null>(null)
 // The grid remembers that the current session mounted even while its editor is outside the window.
 const mountedEdits = new WeakMap<object, object>()
+const editorKeyEvents = new WeakSet<KeyboardEvent>()
+
+/** Record React ancestry for keyboard events from a portalled editor control. */
+export function markEditorKeyEvent(event: ReactKeyboardEvent): void {
+	editorKeyEvents.add(event.nativeEvent)
+}
 
 function editorIn(root: Element | null): HTMLElement | undefined {
 	for (const editor of root?.querySelectorAll<HTMLElement>(`[${EDITING_CELL_ATTR}]`) ?? []) {
@@ -131,13 +137,14 @@ function CellEditHandlers({
 	useGridEventListener(
 		'keydown',
 		(event) => {
+			if (event.key !== 'Enter' && event.key !== 'Escape') return
 			if (event.defaultPrevented || event.isComposing || composition) return
-			if (mountedEdits.get(table.store) !== session && !getEditor()) return
+			const target = event.target === document ? document.activeElement : event.target
+			if (!editorKeyEvents.has(event) && (!(target instanceof Node) || !getEditor()?.contains(target))) return
+			event.preventDefault()
 			if (event.key === 'Enter') {
-				event.preventDefault()
 				void table.editing.commitCell()
-			} else if (event.key === 'Escape') {
-				event.preventDefault()
+			} else {
 				table.editing.cancel()
 			}
 		},

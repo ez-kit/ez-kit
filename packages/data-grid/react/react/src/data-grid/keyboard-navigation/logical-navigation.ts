@@ -62,7 +62,8 @@ function sameItem<TRow extends object>(
 ): boolean {
 	if (cell.dataset.columnId === columnId) return true
 	const span = columnSpan(cell)
-	if (span < 2) return false
+	// A group fragment can cover one visible track, still addressed by its leaf ID.
+	if (span < 2 && cell.dataset.slot !== 'th') return false
 	const first = columnIndex(table, cell)
 	const index = getColumnGeometry(table).byId.get(columnId)?.index
 	return first !== undefined && index !== undefined && index >= first && index < first + span

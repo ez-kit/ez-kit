@@ -1,12 +1,12 @@
-import { columnWindowing, GridDirection } from '@ez-kit/data-grid-core'
+import { columnWindowing } from '@ez-kit/data-grid-core'
+import { isScrollKey, resolveScrollTarget } from '@ez-kit/data-grid-core/virtualization'
 
-import { getColumnGeometry, logicalScrollLeft } from '../utils/column-window'
-import { getRowDropOrder } from '../utils/row-drop-order'
+import { logicalScrollLeft } from '../utils/column-window'
 import { useSafeLayoutEffect } from '../utils/use-safe-layout-effect'
 
+import { COLUMN_DRAGGING_ATTR } from './dnd/dragging-attrs'
 import { attachGridScroll } from './grid-scroll'
 
-import type { ScrollRequest } from './grid-scroll'
 import type { DataTable, GridFeatures } from '../types'
 import type { Virtualizer } from '@tanstack/react-virtual'
 
@@ -21,7 +21,7 @@ type ScrollPortOptions<TRow extends object> = {
 
 const TABLE = '[data-slot="table"]'
 const ROW = '[data-slot="tr"][data-row-id]'
-const LEAF_HEADER = '[data-slot="thead"] :is(tr, [data-slot="tr"]):last-child [data-slot="th"][data-column-id]'
+const LEAF_HEADER = `[data-slot="thead"] :is(tr, [data-slot="tr"]):last-child [data-slot="th"][data-column-id]:not([${COLUMN_DRAGGING_ATTR}])`
 
 function owns(root: HTMLElement, element: HTMLElement): boolean {
 	return element.closest(TABLE) === root
@@ -58,18 +58,6 @@ function portRect(element: HTMLElement): { top: number; left: number; right: num
 
 const MAX_CORRECTIONS = 12
 const MAX_SMOOTH_FRAMES = 180
-const SCROLL_KEYS = new Set([
-	'ArrowUp',
-	'ArrowDown',
-	'ArrowLeft',
-	'ArrowRight',
-	'PageUp',
-	'PageDown',
-	'Home',
-	'End',
-	' ',
-])
-
 export function useGridScrollPort<TRow extends object>({
 	element,
 	table,
@@ -82,9 +70,12 @@ export function useGridScrollPort<TRow extends object>({
 
 		let nextFrame = 0
 		let isSmooth = false
-		function cancel(): void {
-			if (nextFrame) browser?.cancelAnimationFrame(nextFrame)
+		const cancelFrame = () => {
+			browser.cancelAnimationFrame(nextFrame)
 			nextFrame = 0
+		}
+		function cancel(): void {
+			cancelFrame()
 			if (!isSmooth) return
 			isSmooth = false
 			element?.scrollTo({ top: element.scrollTop, left: element.scrollLeft, behavior: 'instant' })
@@ -92,50 +83,27 @@ export function useGridScrollPort<TRow extends object>({
 
 		const detach = attachGridScroll(table.scroll, (request) => {
 			cancel()
-			const rows = table.getRowModel().rows
-			const { rowPinning } = table.store.state
-			const geometry = getColumnGeometry(table)
-			const row = request.row && getRowDropOrder(table).find((candidate) => candidate.id === request.row?.id)
-			const column = request.column && geometry.byId.get(request.column.id)
-
-			// A two-axis request is atomic with respect to target availability.
-			if ((request.row && !row) || (request.column && !column)) return
-
+			const model = resolveScrollTarget(table, request)
 			const root = element.querySelector<HTMLElement>(TABLE)
-			if (!root) return
-			const centerRows = table.options.enableRowPinning ? table.getCenterRows() : rows
-			const rowIndex = row ? centerRows.indexOf(row) : -1
-			const rtl = table.grid.direction === GridDirection.Rtl
+			if (!model || !root) return
+			const { geometry, column, rowIndex, rtl } = model
 			const sign = rtl ? -1 : 1
 			const dynamicCell =
 				request.row !== undefined && request.column !== undefined && table.grid.virtualization?.row?.dynamic === true
 			let frames = 0
 			let settledFrames = 0
 
-			const isCurrent = () =>
-				root.isConnected &&
-				table.getRowModel().rows === rows &&
-				getColumnGeometry(table) === geometry &&
-				table.store.state.rowPinning === rowPinning &&
-				(table.grid.direction === GridDirection.Rtl) === rtl
-
-			const watchSmooth = () => {
+			const apply = () => {
 				nextFrame = 0
-				if (!isSmooth) return
-				if (!isCurrent()) {
+				if (!root.isConnected || !element.isConnected || !model.isCurrent()) {
 					cancel()
 					return
 				}
-				if (++frames >= MAX_SMOOTH_FRAMES) {
-					isSmooth = false
+				if (isSmooth) {
+					if (++frames >= MAX_SMOOTH_FRAMES) isSmooth = false
+					else nextFrame = browser.requestAnimationFrame(apply)
 					return
 				}
-				nextFrame = browser.requestAnimationFrame(watchSmooth)
-			}
-
-			const apply = (request: ScrollRequest): void => {
-				nextFrame = 0
-				if (!element.isConnected || !isCurrent()) return
 				const port = portRect(element)
 				let left = element.scrollLeft
 				let top = element.scrollTop
@@ -221,31 +189,28 @@ export function useGridScrollPort<TRow extends object>({
 					element.scrollTo({ top, left, behavior })
 				}
 				if (isSmooth) {
-					nextFrame = browser.requestAnimationFrame(watchSmooth)
+					nextFrame = browser.requestAnimationFrame(apply)
 					return
 				}
 				if (frames >= MAX_CORRECTIONS || (!uncertain && !dynamicCell && frames === 0)) return
 				settledFrames = moves || uncertain ? 0 : settledFrames + 1
 				if (settledFrames >= 2) return
 				frames += 1
-				nextFrame = browser.requestAnimationFrame(() => {
-					apply(request)
-				})
+				nextFrame = browser.requestAnimationFrame(apply)
 			}
 
-			apply(request)
+			apply()
 		})
 		const cancelOnBar = (event: PointerEvent) => {
 			if (event.target === element) cancel()
 		}
 		const cancelOnKey = (event: KeyboardEvent) => {
-			if (event.target === element && !event.defaultPrevented && SCROLL_KEYS.has(event.key)) cancel()
+			if (event.target === element && !event.defaultPrevented && isScrollKey(event.key)) cancel()
 		}
 		const finishSmooth = () => {
 			if (!isSmooth) return
 			isSmooth = false
-			if (nextFrame) browser.cancelAnimationFrame(nextFrame)
-			nextFrame = 0
+			cancelFrame()
 		}
 		const controller = new AbortController()
 		const { signal } = controller

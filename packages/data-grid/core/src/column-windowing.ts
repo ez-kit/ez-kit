@@ -1,4 +1,8 @@
+import { canDropColumn } from './features/ordering/drop'
+import { GridDirection } from './types'
+
 import type { ColumnPinSide, ColumnWidthDef } from './column/types'
+import type { ColumnOrderingTable } from './features/ordering/ordering'
 import type { ColumnSizingState } from '@tanstack/table-core'
 
 type LayoutColumn = {
@@ -67,7 +71,9 @@ type CachedGeometry<TColumn extends LayoutColumn> = {
 const geometryCache = /* @__PURE__ */ new WeakMap<object, unknown>()
 
 /** Snapshot the visual order and track prefixes once per column layout change. */
-function getColumnGeometry<TColumn extends LayoutColumn>(table: ColumnGeometryTable<TColumn>): ColumnGeometry<TColumn> {
+export function getColumnGeometry<TColumn extends LayoutColumn>(
+	table: ColumnGeometryTable<TColumn>,
+): ColumnGeometry<TColumn> {
 	const { columnSizing } = table.store.state
 	const startColumns = table.getStartVisibleLeafColumns()
 	const centerColumns = table.getCenterVisibleLeafColumns()
@@ -398,6 +404,21 @@ function moveCellIndex({ rowIndex, columnIndex, columnSpan, rowCount, columnCoun
 	return { rowIndex: clamp(row, rowCount - 1), columnIndex: clamp(column, columnCount - 1) }
 }
 
+function stepColumnDrag(
+	table: ColumnGeometryTable<LayoutColumn> & ColumnOrderingTable & { grid: { direction: GridDirection } },
+	sourceId: string,
+	targetId: string,
+	direction: 'left' | 'right' | 'cancel',
+): string | undefined {
+	if (direction === 'cancel') return sourceId
+	const { byId, columns } = getColumnGeometry(table)
+	const target = byId.get(targetId)
+	if (!target || !byId.has(sourceId)) return
+	const rtl = table.grid.direction === GridDirection.Rtl
+	const next = columns[target.index + ((direction === 'right') !== rtl ? 1 : -1)]
+	if (next && (next.id === sourceId || canDropColumn(table, sourceId, next.id))) return next.id
+}
+
 /** DOM-independent column tracks, visible windows and scroll anchors for grid renderers. */
 export const columnWindowing = {
 	getColumnGeometry,
@@ -413,4 +434,5 @@ export const columnWindowing = {
 	toPhysicalScrollOffset,
 	alignedScrollOffset,
 	moveCellIndex,
+	stepColumnDrag,
 } as const

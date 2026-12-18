@@ -322,7 +322,7 @@ export const Th = forwardRef<HTMLTableCellElement, ThProps>(function Th({ pinned
 	)
 })
 
-export function Td({ pinned, className, style, children, colSpan, ...props }: TdProps) {
+export function Td({ pinned, className, style, children, colSpan, onKeyDownCapture, ...props }: TdProps) {
 	// Rows are CSS grids (see styles.css "grid column model"), and `colSpan` means nothing to a
 	// grid item — a full-width fallback cell would sit in the first track. Span it explicitly,
 	// the same way the shadcn kit's Td does. `colSpan` itself stays on the element for a11y.
@@ -353,6 +353,7 @@ export function Td({ pinned, className, style, children, colSpan, ...props }: Td
 				colSpan={colSpan}
 				className={className}
 				style={resolvedStyle}
+				onKeyDownCapture={onKeyDownCapture}
 			>
 				{children}
 			</td>
@@ -364,6 +365,23 @@ export function Td({ pinned, className, style, children, colSpan, ...props }: Td
 			{...(collectionSpan === undefined ? {} : { colSpan: collectionSpan })}
 			className={cn(className) ?? ''}
 			style={resolvedStyle}
+			{...(onKeyDownCapture === undefined
+				? {}
+				: {
+						// React Aria filters out capture handlers on its collection props.
+						render: (propsOnDom) => {
+							const domProps = propsOnDom as ComponentProps<'td'>
+							return (
+								<td
+									{...domProps}
+									onKeyDownCapture={(event) => {
+										domProps.onKeyDownCapture?.(event)
+										onKeyDownCapture(event)
+									}}
+								/>
+							)
+						},
+					})}
 		>
 			{needsName ? <span data-slot='sr-only'>{String(rowId)}</span> : null}
 			{children}

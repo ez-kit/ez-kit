@@ -123,3 +123,22 @@ test.describe('logical grid scrolling and navigation', () => {
 		await expect(cell(page, 'r158', 'c0')).toBeFocused()
 	})
 })
+
+test('focuses a group header when only one of its columns is mounted', async ({ kit, page }) => {
+	test.skip(kit !== 'shadcn', 'HeroUI renders only leaf headers.')
+	await page.goto(`/examples/${kit}/virtualized-columns?theme=light&exact=1&grouped=1&overscan=0`)
+	const fixture = page.getByTestId('column-window-fixture')
+	await fixture.evaluate((element) => {
+		element.style.width = '200px'
+	})
+	const group = fixture.getByRole('columnheader', { name: 'Center columns' })
+	const first = fixture.getByRole('columnheader', { name: 'c0', exact: true })
+	await expect(first).toBeVisible()
+	await expect(fixture.getByRole('columnheader', { name: 'c1', exact: true })).toHaveCount(0)
+	await expect(group).toHaveAttribute('colspan', '1')
+	await first.focus()
+	await page.keyboard.press('ArrowUp')
+	await expect(group).toBeFocused()
+	await page.keyboard.press('ArrowDown')
+	await expect(first).toBeFocused()
+})

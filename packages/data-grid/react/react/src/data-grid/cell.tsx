@@ -17,7 +17,7 @@ import { useColumnPin } from '../utils/use-column-pin'
 
 import { ActionsCell } from './actions-cell'
 import { getAlignAttrs } from './align-attrs'
-import { EDITING_CELL_ATTR, useEvictedEditorFocus } from './cell-edit-session'
+import { EDITING_CELL_ATTR, markEditorKeyEvent, useEvictedEditorFocus } from './cell-edit-session'
 import { useColumnTrackAttrs } from './column-window-context'
 import { CellProvider } from './composition-context'
 import { flexRender } from './flex-render'
@@ -800,7 +800,7 @@ function EditingCell<TRow extends object>({ cell, row, editMode, cellId, chrome,
 			{...chrome.classNameAttr}
 			{...(fieldError ? { 'data-error': true } : {})}
 			data-grid-editor=''
-			{...(isCellEdit ? { [EDITING_CELL_ATTR]: '' } : {})}
+			{...(isCellEdit ? { [EDITING_CELL_ATTR]: '', onKeyDownCapture: markEditorKeyEvent } : {})}
 		>
 			{renderCellContent(
 				children,

@@ -1,5 +1,6 @@
 import { createColumns, createTable } from '@ez-kit/data-grid-core'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createPortal } from 'react-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TEST_FEATURES, testComponents } from '../test-utils'
@@ -244,5 +245,17 @@ describe('editing.mode: cell — a hand-composed cell', () => {
 		// query would match all of them.
 		expect(container.querySelector('[data-editing-cell]')).not.toBeNull()
 		expect(container.querySelector('[data-editing-cell] [data-testid="slot"] input')).not.toBeNull()
+	})
+
+	it('accepts Escape from a portalled editor', () => {
+		renderComposed(({ content }) => createPortal(<div>{content}</div>, document.body))
+		const [cell] = screen.getAllByRole('cell')
+		if (!cell) throw new Error('Missing cell to edit')
+		fireEvent.doubleClick(cell)
+		const input = screen.getByDisplayValue('Alice')
+		fireEvent.change(input, { target: { value: 'Alicia' } })
+		fireEvent.keyDown(input, { key: 'Escape' })
+		expect(screen.queryByDisplayValue('Alicia')).toBeNull()
+		expect(screen.getByText('Alice')).toBeTruthy()
 	})
 })
