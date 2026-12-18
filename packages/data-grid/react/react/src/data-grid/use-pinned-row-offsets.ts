@@ -51,6 +51,7 @@ const KEY_SEPARATOR = String.fromCharCode(0)
 export function usePinnedRowOffsets(
 	side: PinSide,
 	rowIds: readonly string[],
+	subscribeToMeasurements?: (listener: () => void) => () => void,
 ): (index: number) => (node: HTMLTableRowElement | null) => void {
 	const nodesRef = useRef(new Map<number, HTMLTableRowElement>())
 	const callbacksRef = useRef(new Map<number, (node: HTMLTableRowElement | null) => void>())
@@ -90,6 +91,7 @@ export function usePinnedRowOffsets(
 	// effect would show it stacked at 0 — overlapping its neighbour — for one frame.
 	useSafeLayoutEffect(() => {
 		let observer: ResizeObserver | null = null
+		let unsubscribe: (() => void) | undefined
 
 		const setup = () => {
 			const nodes: HTMLTableRowElement[] = []
@@ -99,6 +101,7 @@ export function usePinnedRowOffsets(
 			}
 
 			observer?.disconnect()
+			unsubscribe?.()
 			observer = null
 			if (nodes.length === 0) return
 
@@ -108,7 +111,7 @@ export function usePinnedRowOffsets(
 			const measure = () => {
 				// Read every height first, then write. Interleaving them forces a synchronous layout
 				// per row, because each write invalidates the layout the next read needs.
-				const heights = ordered.map((node) => node.offsetHeight)
+				const heights = ordered.map((node) => node.getBoundingClientRect().height)
 				let offset = 0
 				ordered.forEach((node, index) => {
 					node.style.setProperty(PIN_OFFSET_VAR, `${String(offset)}px`)
@@ -117,8 +120,12 @@ export function usePinnedRowOffsets(
 			}
 			measure()
 
-			observer = new ResizeObserver(measure)
-			for (const node of ordered) observer.observe(node)
+			if (subscribeToMeasurements) {
+				unsubscribe = subscribeToMeasurements(measure)
+			} else {
+				observer = new ResizeObserver(measure)
+				for (const node of ordered) observer.observe(node)
+			}
 		}
 
 		setupRef.current = setup
@@ -127,8 +134,9 @@ export function usePinnedRowOffsets(
 		return () => {
 			setupRef.current = null
 			observer?.disconnect()
+			unsubscribe?.()
 		}
-	}, [side, rowKey, count])
+	}, [side, rowKey, count, subscribeToMeasurements])
 
 	return registerRow
 }

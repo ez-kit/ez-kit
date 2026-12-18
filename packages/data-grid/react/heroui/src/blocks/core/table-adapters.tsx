@@ -1,6 +1,13 @@
 'use client'
 
-import { getVisualLeafColumns, useDataGridState, useDataGridTable, useGridMessages } from '@ez-kit/data-grid-react/kit'
+import {
+	getVisualLeafColumns,
+	useDataGridState,
+	useDataGridTable,
+	useFirstMountedColumnIndex,
+	useGridMessages,
+	useMountedVisualColumns,
+} from '@ez-kit/data-grid-react/kit'
 import { Table as HeroTable, cn } from '@heroui/react'
 import { Children, createContext, forwardRef, useContext, useRef } from 'react'
 import { TableFooter as RacTableFooter } from 'react-aria-components'
@@ -19,7 +26,13 @@ import type {
 } from '@ez-kit/data-grid-react'
 import type { ComponentProps, Key } from 'react'
 
-const HeaderContext = createContext<{ inHeader: boolean; rowHeaderId?: string }>({ inHeader: false })
+const HeaderContext = createContext(false)
+const RowHeaderContext = createContext<string | undefined>(undefined)
+const FallbackRowHeaderContext = createContext<string | undefined>(undefined)
+const RowIdContext = createContext<Key | undefined>(undefined)
+const EmptyTableContext = createContext(false)
+const FooterWindowContext = createContext<number | undefined>(undefined)
+const SpannedFooterRowContext = createContext<number | undefined>(undefined)
 
 /**
  * The grid shell's scrollport, for this kit.
@@ -55,20 +68,50 @@ export function TableScroll({ children, ...props }: TableScrollProps) {
  * `--grid-template-columns` land on the real `<table>` rather than on HeroUI's root, and the
  * `thead` / `tbody` / `tr` rules inherit the template from the element that owns it.
  */
-export function Table({ children, ...props }: TableProps) {
+export function Table({ children, onKeyDownCapture, ...props }: TableProps) {
 	const messages = useGridMessages()
 	const heroProps = asAriaStateCarrier(props) as unknown as ComponentProps<typeof HeroTable.Content>
 	const ref = useRef<HTMLTableElement>(null)
+	const rowHeader = useRowHeader()
+	const collection = rowHeader.id !== undefined
 	// One mirror for the whole grid, mounted on the element whose ref does land.
-	useAriaStateMirror(ref)
+	useAriaStateMirror(ref, collection)
+	if (!collection) {
+		// A fallback row has one spanning cell, which a zero-column React Aria collection rejects.
+		// Native markup preserves the existing empty/loading content without registering a column.
+		return (
+			<EmptyTableContext.Provider value={true}>
+				<table
+					aria-label={messages.grid.label}
+					{...props}
+					onKeyDownCapture={onKeyDownCapture}
+					ref={ref}
+				>
+					{children}
+				</table>
+			</EmptyTableContext.Provider>
+		)
+	}
 
 	return (
 		<HeroTable.Content
 			aria-label={messages.grid.label}
 			{...heroProps}
+			{...(onKeyDownCapture === undefined
+				? {}
+				: {
+						render: (domProps) => (
+							<table
+								{...(domProps as ComponentProps<'table'>)}
+								onKeyDownCapture={onKeyDownCapture}
+							/>
+						),
+					})}
 			ref={ref}
 		>
-			{children}
+			<RowHeaderContext.Provider value={rowHeader.id}>
+				<FallbackRowHeaderContext.Provider value={rowHeader.fallbackId}>{children}</FallbackRowHeaderContext.Provider>
+			</RowHeaderContext.Provider>
 		</HeroTable.Content>
 	)
 }
@@ -77,8 +120,17 @@ export function Table({ children, ...props }: TableProps) {
 // publish `--dg-header-height`, and on React 18 `ref` never reaches a function component's props.
 export const Thead = forwardRef<HTMLTableSectionElement, TheadProps>(function Thead({ children, ...props }, ref) {
 	const heroProps = props as unknown as ComponentProps<typeof HeroTable.Header>
-	const rowHeaderId = useRowHeaderId()
 	const table = useDataGridTable()
+	const empty = useContext(EmptyTableContext)
+	if (empty)
+		return (
+			<thead
+				{...props}
+				ref={ref}
+			>
+				{children}
+			</thead>
+		)
 	// More than one level means the column defs nest (`columns[].columns`). This kit cannot render
 	// the group rows — see {@link warnGroupedHeadersUnsupported} — so it keeps the leaf row, which
 	// is the one that carries every affordance, and drops the rest.
@@ -91,9 +143,7 @@ export const Thead = forwardRef<HTMLTableSectionElement, TheadProps>(function Th
 			{...heroProps}
 			ref={ref}
 		>
-			<HeaderContext.Provider value={{ inHeader: true, ...(rowHeaderId === undefined ? {} : { rowHeaderId }) }}>
-				{isGrouped ? headerRows.at(-1) : children}
-			</HeaderContext.Provider>
+			<HeaderContext.Provider value={true}>{isGrouped ? headerRows.at(-1) : children}</HeaderContext.Provider>
 		</HeroTable.Header>
 	)
 })
@@ -132,6 +182,7 @@ function warnGroupedHeadersUnsupported(): void {
 }
 
 export function Tbody(props: TbodyProps) {
+	if (useContext(EmptyTableContext)) return <tbody {...props} />
 	return <HeroTable.Body {...(props as unknown as ComponentProps<typeof HeroTable.Body>)} />
 }
 
@@ -150,23 +201,63 @@ export function Tbody(props: TbodyProps) {
  * the real `<table>` after the `<tbody>`, and flipped `Tr` / `Td` into a plain-DOM mode through a
  * context while it rendered. Four moving parts to place one element; all four are gone.
  */
-export function Tfoot(props: TfootProps) {
-	return <RacTableFooter {...(props as ComponentProps<typeof RacTableFooter>)} />
-}
+export const Tfoot = forwardRef<HTMLTableSectionElement, TfootProps>(function Tfoot({ children, ...props }, ref) {
+	const first = useFirstMountedColumnIndex()
+	if (useContext(EmptyTableContext))
+		return (
+			<tfoot
+				{...props}
+				ref={ref}
+			>
+				{children}
+			</tfoot>
+		)
+	return (
+		<RacTableFooter
+			{...(props as ComponentProps<typeof RacTableFooter>)}
+			ref={ref}
+		>
+			<FooterWindowContext.Provider value={first}>{children}</FooterWindowContext.Provider>
+		</RacTableFooter>
+	)
+})
 
 // `forwardRef` for the same reason as {@link Thead}: pinned rows are measured through this ref.
-export const Tr = forwardRef<HTMLTableRowElement, TrProps>(function Tr({ children, ...props }, ref) {
-	const { inHeader } = useContext(HeaderContext)
+export const Tr = forwardRef<HTMLTableRowElement, TrProps>(function Tr(
+	{ children, onClick, onKeyDown, ...props },
+	ref,
+) {
+	const inHeader = useContext(HeaderContext)
+	const fallbackId = useContext(FallbackRowHeaderContext)
+	const empty = useContext(EmptyTableContext)
+	const firstFooterIndex = useContext(FooterWindowContext)
+	if (empty)
+		return (
+			<tr
+				{...props}
+				onClick={onClick}
+				onKeyDown={onKeyDown}
+				ref={ref}
+			>
+				{children}
+			</tr>
+		)
 	// Header rows render as a fragment: React Aria's `Column`s are the row, and a `<tr>` around
 	// them would be a node the collection did not put there. Footer rows need no branch — they are
 	// `Row`s of the footer section, the same collection node a body row is.
 	if (inHeader) return <>{children}</>
 
-	const propsWithData = props as TrProps & { 'data-row-id'?: Key }
+	const propsWithData = props as TrProps & { 'data-row-id'?: Key; 'data-spanned-footer'?: 'true' }
 	const maybeRowId = propsWithData.id ?? propsWithData['data-row-id']
 	const rowId =
 		typeof maybeRowId === 'symbol' ? undefined : typeof maybeRowId === 'bigint' ? String(maybeRowId) : maybeRowId
 	const heroProps = asAriaStateCarrier(propsWithData) as unknown as ComponentProps<typeof HeroTable.Row>
+	const content =
+		propsWithData['data-spanned-footer'] === 'true' ? (
+			<SpannedFooterRowContext.Provider value={firstFooterIndex}>{children}</SpannedFooterRowContext.Provider>
+		) : (
+			children
+		)
 
 	// `data-row-id` is passed through, not consumed: React Aria needs the value as its
 	// collection `id` (it surfaces as `data-key`), but the attribute itself is part of the
@@ -176,9 +267,29 @@ export const Tr = forwardRef<HTMLTableRowElement, TrProps>(function Tr({ childre
 		<HeroTable.Row
 			{...heroProps}
 			{...(rowId === undefined ? {} : { id: rowId })}
+			{...(onClick === undefined && onKeyDown === undefined
+				? {}
+				: {
+						render: (propsOnDom) => {
+							const domProps = propsOnDom as ComponentProps<'tr'>
+							return (
+								<tr
+									{...domProps}
+									onClick={(event) => {
+										onClick?.(event)
+										if (!event.defaultPrevented) domProps.onClick?.(event)
+									}}
+									onKeyDown={(event) => {
+										onKeyDown?.(event)
+										if (!event.defaultPrevented) domProps.onKeyDown?.(event)
+									}}
+								/>
+							)
+						},
+					})}
 			ref={ref}
 		>
-			{children}
+			{fallbackId === undefined ? content : <RowIdContext.Provider value={rowId}>{content}</RowIdContext.Provider>}
 		</HeroTable.Row>
 	)
 })
@@ -191,8 +302,8 @@ export const Tr = forwardRef<HTMLTableRowElement, TrProps>(function Tr({ childre
 // That is not a defect to work around — `@heroui/react` declares `react: >=19.0.0` — but it does
 // mean the shared package's React 18 support does not extend through this kit, and the reason to
 // write `forwardRef` here is the contract rather than a React 18 path that works end to end.
-export const Th = forwardRef<HTMLTableCellElement, ThProps>(function Th({ pinned, className, ...props }, ref) {
-	const { rowHeaderId } = useContext(HeaderContext)
+export const Th = forwardRef<HTMLTableCellElement, ThProps>(function Th({ pinned, className, colSpan, ...props }, ref) {
+	const rowHeaderId = useContext(RowHeaderContext)
 	const propsWithData = props as ThProps & { 'data-column-id'?: string }
 	const columnId = propsWithData['data-column-id']
 	const baseHeroProps = asAriaStateCarrier(props) as unknown as ComponentProps<typeof HeroTable.Column>
@@ -202,6 +313,7 @@ export const Th = forwardRef<HTMLTableCellElement, ThProps>(function Th({ pinned
 	return (
 		<HeroTable.Column
 			{...baseHeroProps}
+			{...(colSpan !== undefined && colSpan > 1 ? { colSpan } : {})}
 			{...(columnId !== undefined ? { id: columnId } : {})}
 			className={mergedClassName}
 			{...(isRowHeader ? { isRowHeader: true } : {})}
@@ -210,23 +322,70 @@ export const Th = forwardRef<HTMLTableCellElement, ThProps>(function Th({ pinned
 	)
 })
 
-export function Td({ pinned, className, style, ...props }: TdProps) {
+export function Td({ pinned, className, style, children, colSpan, onKeyDownCapture, ...props }: TdProps) {
 	// Rows are CSS grids (see styles.css "grid column model"), and `colSpan` means nothing to a
 	// grid item — a full-width fallback cell would sit in the first track. Span it explicitly,
 	// the same way the shadcn kit's Td does. `colSpan` itself stays on the element for a11y.
-	const { colSpan } = props
+	// An explicit unit span makes React Aria cache a local index on the following cell.
+	// When that cell moves to the start, there is no predecessor left to reset the index.
 	const spans = typeof colSpan === 'number' && colSpan > 1
+	const fallbackId = useContext(FallbackRowHeaderContext)
+	const rowId = useContext(RowIdContext)
+	const empty = useContext(EmptyTableContext)
+	const firstFooterIndex = useContext(SpannedFooterRowContext)
+	const columnId = (props as TdProps & { 'data-column-id'?: string })['data-column-id']
+	const needsName = rowId !== undefined && fallbackId !== undefined && fallbackId === columnId
+	// The first cell of a spanning footer seeds React Aria's local indices. Renew it when
+	// its position changes, and keep explicit spans so later cells always recompute from it.
+	const spannedFooter = firstFooterIndex !== undefined
+	const firstFooterCell = props['aria-colindex'] === firstFooterIndex
+	const collectionKey = spannedFooter ? (firstFooterCell ? 'first' : 'following') : undefined
+	const collectionSpan = spannedFooter || spans ? (colSpan ?? 1) : undefined
 	const resolvedStyle = {
-		...(spans ? { gridColumn: `1 / span ${String(colSpan)}` } : {}),
+		...(spans && !('data-column-track' in props) ? { gridColumn: `1 / span ${String(colSpan)}` } : {}),
 		...(pinned ? { backgroundColor: 'var(--dg-pin-cell-background)' } : {}),
 		...style,
 	}
+	if (empty)
+		return (
+			<td
+				{...props}
+				colSpan={colSpan}
+				className={className}
+				style={resolvedStyle}
+				onKeyDownCapture={onKeyDownCapture}
+			>
+				{children}
+			</td>
+		)
 	return (
 		<HeroTable.Cell
-			{...(props as unknown as ComponentProps<typeof HeroTable.Cell>)}
+			key={collectionKey}
+			{...asAriaStateCarrier(props)}
+			{...(collectionSpan === undefined ? {} : { colSpan: collectionSpan })}
 			className={cn(className) ?? ''}
 			style={resolvedStyle}
-		/>
+			{...(onKeyDownCapture === undefined
+				? {}
+				: {
+						// React Aria filters out capture handlers on its collection props.
+						render: (propsOnDom) => {
+							const domProps = propsOnDom as ComponentProps<'td'>
+							return (
+								<td
+									{...domProps}
+									onKeyDownCapture={(event) => {
+										domProps.onKeyDownCapture?.(event)
+										onKeyDownCapture(event)
+									}}
+								/>
+							)
+						},
+					})}
+		>
+			{needsName ? <span data-slot='sr-only'>{String(rowId)}</span> : null}
+			{children}
+		</HeroTable.Cell>
 	)
 }
 
@@ -239,14 +398,16 @@ export function Td({ pinned, className, style, ...props }: TdProps) {
  * and `Th` hid every column from it, no column got `isRowHeader`, and react-aria threw
  * "A table must have at least one Column with the isRowHeader prop set to true".
  *
- * The first visible non-system column is the same one the old scan found, and the column model
- * cannot be hidden behind a component boundary. It is read in *visual* order, so pinning a
- * column moves the row header with it rather than leaving it on whatever column was declared
- * first.
+ * The first mounted data column names the row. When the viewport contains only system columns,
+ * the first mounted column carries the row ID as an accessible name.
  */
-function useRowHeaderId(): string | undefined {
+function useRowHeader() {
 	const table = useDataGridTable()
-	return useDataGridState(
-		() => getVisualLeafColumns(table).find((column) => column.columnDef.meta?.isSystemColumn !== true)?.id,
-	)
+	const mounted = useMountedVisualColumns()
+	const id = useDataGridState(() => {
+		const current = mounted ?? getVisualLeafColumns(table)
+		return current.find((column) => column.columnDef.meta?.isSystemColumn !== true)?.id ?? current[0]?.id
+	})
+	const fallbackId = id !== undefined && table.getColumn(id)?.columnDef.meta?.isSystemColumn === true ? id : undefined
+	return { id, fallbackId }
 }

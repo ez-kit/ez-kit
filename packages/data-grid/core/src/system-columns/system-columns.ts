@@ -1,5 +1,6 @@
 import { normalizeColumnAlign, normalizeColumnPinning, normalizeColumnWidth } from '../column/normalize'
 import { ColumnPinSide, SystemColumnType } from '../column/types'
+import { mappedColumnId, visitMappedColumns } from '../column/visit-mapped-columns'
 import { getActionsColumnSize, RowActionsPlacement } from '../features/row-actions'
 import { setIfDefined } from '../utils/set-if-defined'
 
@@ -254,15 +255,15 @@ export function extractPinningState<TRow extends object>(
 	const start: string[] = []
 	const end: string[] = []
 
-	for (const col of columns) {
+	visitMappedColumns(columns, (col) => {
 		const pinDef = col.meta?.pinning
-		if (!pinDef) continue
+		if (!pinDef) return
 		const position = pinDef.side ?? pinDef.initialSide
-		const colId = col.id ?? (col as { accessorKey?: string }).accessorKey ?? undefined
-		if (!position || !colId) continue
+		const colId = mappedColumnId(col)
+		if (!position || !colId) return
 		if (position === ColumnPinSide.Start) start.push(colId)
 		else end.push(colId)
-	}
+	})
 
 	return { start, end }
 }

@@ -412,9 +412,7 @@ describe('createTable — filtering.operators', () => {
 		columnId: string,
 	): string[] | undefined => {
 		const meta = table.getColumn(columnId)?.columnDef.meta?.filtering as
-			| false
-			| { operators?: { id: string }[] }
-			| undefined
+			false | { operators?: { id: string }[] } | undefined
 		return meta === false ? undefined : meta?.operators?.map((o) => o.id)
 	}
 
@@ -1774,6 +1772,13 @@ describe('createTable — virtualized', () => {
 			virtualization: { row: { overscan: 10 } },
 		})
 		expect(table.grid.virtualization).toEqual({ row: { overscan: 10 } })
+	})
+
+	it('passes both axes to the adapter including dynamic measurement and no overscan', () => {
+		const virtualization = { row: { dynamic: true }, column: { overscan: 0 } }
+		const table = createTable({ features: WRITE, data: DATA, columns: COLUMNS, virtualization })
+		expect(table.grid.virtualization).toBe(virtualization)
+		expect(table.options).not.toHaveProperty('virtualization')
 	})
 
 	it('virtualization: { row: { estimateSize: () => 64 } } — stored on grid with custom estimateSize', () => {

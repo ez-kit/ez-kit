@@ -66,6 +66,43 @@ describe('table.grid.columnState', () => {
 		).toEqual({ start: ['name'], end: [] })
 	})
 
+	it('seeds and enforces pinning and visibility on nested leaves', () => {
+		const table = makeTable({
+			columns: createColumns<Row>([
+				{
+					id: 'main',
+					columns: [
+						{ accessorKey: 'id', pinning: 'start' },
+						{
+							id: 'details',
+							columns: [
+								{ accessorKey: 'name', pinning: { initialSide: 'start' } },
+								{ accessorKey: 'email', visibility: false },
+								{ accessorKey: 'age', pinning: 'end' },
+							],
+						},
+					],
+				},
+			]),
+			initialState: { columnVisibility: { email: false } },
+		})
+
+		expect(table.store.state.columnPinning).toEqual({
+			start: [SELECTION_COLUMN_ID, 'id', 'name'],
+			end: ['age', ACTIONS_COLUMN_ID],
+		})
+		expect(table.getColumn('email')?.getIsVisible()).toBe(true)
+		const state = table.grid.columnState.strip(table.store.state)
+		expect(state.columnPinning).toEqual({ start: ['name'], end: [] })
+		expect(state.columnVisibility).not.toHaveProperty('email')
+
+		table.setColumnPinning({ start: ['age'], end: ['name', 'id'] })
+		expect(table.store.state.columnPinning).toEqual({
+			start: [SELECTION_COLUMN_ID, 'id'],
+			end: ['name', 'age', ACTIONS_COLUMN_ID],
+		})
+	})
+
 	it('a column order seeded without the forced columns puts them back at its edges', () => {
 		const table = makeTable({ initialState: { columnOrder: ['age', 'name', 'email'] } })
 		expect(leafIds(table)).toEqual([SELECTION_COLUMN_ID, 'id', 'age', 'name', 'email', ACTIONS_COLUMN_ID])

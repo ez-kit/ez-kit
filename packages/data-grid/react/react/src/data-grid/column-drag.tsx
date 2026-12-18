@@ -4,8 +4,11 @@ import { createContext, useContext } from 'react'
 
 import { useGridComponents } from '../components-context'
 
+import { useReportActiveDraggingColumn } from './column-drag-active'
+import { useColumnWindow } from './column-window-context'
 import { DragAxis, DragSurface, useSortableItem } from './dnd'
 import { COLUMN_DRAGGING_ATTR } from './dnd/dragging-attrs'
+import { useDataGridTable } from './table-context'
 
 import type { SortableItemHandle } from './dnd'
 import type { ThProps } from '../types'
@@ -52,12 +55,7 @@ export function useColumnDrag(): ColumnDragValue | null {
 export type ColumnDragShellProps = {
 	/** The leaf column this header cell belongs to. The id the core drop helpers take. */
 	columnId: string
-	/**
-	 * This column's position in the **visual** leaf order — `getVisualLeafColumns(table)`, never
-	 * `getVisibleLeafColumns()`, and never a position within a rendered window.
-	 *
-	 * Must be dense across the axis: see the density note on the component below.
-	 */
+	/** Position in the complete visual order, used directly by the ordinary table. */
 	index: number
 	/** Whether this column may be picked up. A disabled item still occupies its index. */
 	disabled: boolean
@@ -109,9 +107,11 @@ export type ColumnDragShellProps = {
  */
 export function ColumnDragShell({ columnId, index, disabled, thProps, children }: ColumnDragShellProps) {
 	const { Th } = useGridComponents().core
+	const table = useDataGridTable()
+	const window = useColumnWindow()
 	const sortable = useSortableItem({
 		id: columnId,
-		index,
+		index: window?.mountedIndexById.get(columnId) ?? index,
 		axis: DragAxis.Column,
 		surface: DragSurface.Table,
 		disabled,
@@ -125,6 +125,7 @@ export function ColumnDragShell({ columnId, index, disabled, thProps, children }
 	const drag: ColumnDragValue | null = disabled
 		? null
 		: { handleRef: sortable.handleRef, isDragging: sortable.isDragging }
+	useReportActiveDraggingColumn(table, columnId, drag?.isDragging === true)
 
 	return (
 		<Th

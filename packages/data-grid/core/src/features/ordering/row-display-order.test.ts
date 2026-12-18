@@ -1,15 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { getRowDropIndex, getRowDropOrder } from './row-drop-order'
+import { getRowDropIndex, getRowDropOrder } from './row-display-order'
 
-import type { DataTable, GridFeatures } from '../types'
-import type { Row } from '@tanstack/table-core'
+type TestTable = Parameters<typeof getRowDropOrder>[0]
 
 /** The three pinned bands a table resolves when `enableRowPinning` is on. */
 type MockBands = { top: string[]; center: string[]; bottom: string[] }
 
 /** Only `id` is read by any of the three helpers, so only `id` is modelled. */
-const asRow = (id: string) => ({ id }) as unknown as Row<GridFeatures, object>
+const asRow = (id: string) => ({ id })
 
 /**
  * A table modelled on the two shapes `getRowDropOrder` branches between.
@@ -20,17 +19,17 @@ const asRow = (id: string) => ({ id }) as unknown as Row<GridFeatures, object>
  * case the concatenation exists for: with `keepPinnedRows` a row pinned on page one keeps rendering
  * on page two while having left `getRowModel().rows` entirely.
  */
-function mockTable(model: string[], bands?: MockBands): DataTable<GridFeatures, object> {
+function mockTable(model: string[], bands?: MockBands): TestTable {
 	return {
 		options: { enableRowPinning: bands !== undefined },
 		getRowModel: () => ({ rows: model.map(asRow) }),
 		getTopRows: () => (bands?.top ?? []).map(asRow),
 		getCenterRows: () => (bands?.center ?? []).map(asRow),
 		getBottomRows: () => (bands?.bottom ?? []).map(asRow),
-	} as unknown as DataTable<GridFeatures, object>
+	}
 }
 
-const ids = (rows: Row<GridFeatures, object>[]) => rows.map((row) => row.id)
+const ids = (rows: readonly { id: string }[]) => rows.map((row) => row.id)
 
 describe('getRowDropOrder', () => {
 	it('is the row model while row pinning is off', () => {
@@ -50,6 +49,36 @@ describe('getRowDropOrder', () => {
 		expect(ids(getRowDropOrder(table))).toEqual(['pinned-top', 'b', 'c', 'pinned-bottom'])
 	})
 
+	it('preserves displayed order identity until a pin band changes', () => {
+		const top = [asRow('off-page-top')]
+		const bottom = [asRow('off-page-bottom')]
+		let center = [asRow('b'), asRow('c')]
+		const table = {
+			options: { enableRowPinning: true },
+			getRowModel: () => ({ rows: center }),
+			getTopRows: () => top,
+			getCenterRows: () => center,
+			getBottomRows: () => bottom,
+		}
+		const order = getRowDropOrder(table)
+		expect(getRowDropOrder(table)).toBe(order)
+		expect(getRowDropIndex(table, null, 'off-page-top')).toBe(0)
+		expect(getRowDropIndex(table, null, 'off-page-bottom')).toBe(3)
+
+		center = [...center].reverse()
+		const reordered = getRowDropOrder(table)
+		expect(reordered).not.toBe(order)
+		expect(ids(reordered)).toEqual(['off-page-top', 'c', 'b', 'off-page-bottom'])
+		expect(getRowDropOrder(table)).toBe(reordered)
+		expect(getRowDropIndex(table, null, 'b')).toBe(2)
+	})
+
+	it('uses the pinned bands when the table supplies a pinning predicate', () => {
+		const table = mockTable(['center'], { top: ['top'], center: ['center'], bottom: ['bottom'] })
+		table.options = { enableRowPinning: () => true }
+		expect(ids(getRowDropOrder(table))).toEqual(['top', 'center', 'bottom'])
+	})
+
 	it('is dense — exactly 0..n-1, no gap and no duplicate', () => {
 		// The density `@dnd-kit/dom`'s OptimisticSortingPlugin requires per group. Asserted on the
 		// derivation itself so a band that started repeating a row would fail here rather than
@@ -67,11 +96,8 @@ describe('getRowDropIndex', () => {
 			get id() {
 				return readId(id)
 			},
-		})) as unknown as Row<GridFeatures, object>[]
-		const table = { options: { enableRowPinning: false }, getRowModel: () => ({ rows }) } as unknown as DataTable<
-			GridFeatures,
-			object
-		>
+		}))
+		const table = { options: { enableRowPinning: false }, getRowModel: () => ({ rows }) }
 		expect(getRowDropIndex(table, null, 'a')).toBe(0)
 		expect(readId).toHaveBeenCalledTimes(3)
 		expect(getRowDropIndex(table, null, 'b')).toBe(1)
@@ -134,7 +160,7 @@ describe('the one reader of one list', () => {
 	 * group: exactly `0..n-1`, no gap and no duplicate, over whichever of the three lists a body puts
 	 * in front of it.
 	 */
-	const indicesOf = (table: DataTable<GridFeatures, object>, published: readonly string[] | null, ids: string[]) =>
+	const indicesOf = (table: TestTable, published: readonly string[] | null, ids: string[]) =>
 		ids.map((id) => getRowDropIndex(table, published, id))
 
 	it('numbers a published window densely, whatever those rows stand at in the model', () => {

@@ -43,7 +43,7 @@ import {
 const DOCS_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SETS = collectExampleSets(DOCS_ROOT)
 
-/** Introductory and landing examples render the prebuilt `DataGrid` and declare no set. */
+/** Examples that use the complete kit feature set instead of declaring their own. */
 const BOUND_SET_EXAMPLES = [
 	'shared/data-grid/examples/components/base/column-visibility.tsx',
 	'shared/data-grid/examples/components/base/editing.tsx',
@@ -58,6 +58,11 @@ const BOUND_SET_EXAMPLES = [
 	'shared/data-grid/examples/components/base/sticky.tsx',
 	// withQuery preserves allDataGridFeatures bound by createDataGrid.
 	'shared/data-grid/examples/components/query-source.tsx',
+	// These examples focus on windowing. The navigation example supplies the same set to its hook.
+	'shared/data-grid/examples/components/virtualized-columns.tsx',
+	'shared/data-grid/examples/components/virtualized-interactions.tsx',
+	'shared/data-grid/examples/components/virtualized-navigation.tsx',
+	'shared/data-grid/examples/components/virtualized-scenarios.tsx',
 ]
 
 describe('data-grid example feature sets', () => {
@@ -76,7 +81,7 @@ describe('data-grid example feature sets', () => {
 	 * A new example that forgets its set fails here with its own path, and a `base/` example that
 	 * grows one fails here too — which is the moment to ask whether it still belongs on that page.
 	 */
-	it('gives every grid a feature set, or renders the prebuilt grid that binds one', () => {
+	it('gives every grid a feature set, including examples that use the complete set', () => {
 		const without = SETS.filter((set) => set.buildsAGrid && set.members.length === 0)
 
 		expect(without.map((set) => set.file).sort()).toEqual(BOUND_SET_EXAMPLES)

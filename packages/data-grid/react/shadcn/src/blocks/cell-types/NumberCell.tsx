@@ -1,6 +1,7 @@
 'use client'
 
 import { baseCellTypes } from '@ez-kit/data-grid-react/cell-types'
+import { useReducer } from 'react'
 
 import { Field, FieldDescription, FieldError, FieldLabel } from '@grid-shadcn/components/ui/field'
 import { Input } from '@grid-shadcn/components/ui/input'
@@ -14,7 +15,18 @@ import type { CellTypeDefinition, FieldState, NumberCellConfig } from '@ez-kit/d
  * View rendering for `number` is provided by the shared react package
  * (`toLocaleString`) — UI-kit specific styling is unnecessary here.
  */
-function NumberCellInput({ id, value, onChange, onBlur, label, description, placeholder, errors }: FieldState) {
+function NumberCellInput({
+	id,
+	value,
+	onChange,
+	onBlur,
+	label,
+	description,
+	placeholder,
+	errors,
+	inputText,
+}: FieldState) {
+	const [, refreshText] = useReducer((version: number) => version + 1, 0)
 	const hasError = errors.length > 0
 	const numericValue = typeof value === 'number' && !Number.isNaN(value) ? value : ''
 	return (
@@ -23,10 +35,15 @@ function NumberCellInput({ id, value, onChange, onBlur, label, description, plac
 			<Input
 				id={id}
 				type='number'
-				value={numericValue}
+				value={inputText?.value ?? numericValue}
 				onChange={(e) => {
 					const n = e.target.valueAsNumber
-					onChange(Number.isNaN(n) ? undefined : n)
+					const parsed = Number.isNaN(n) ? undefined : n
+					if (inputText) {
+						inputText.set(e.target.value, parsed)
+						refreshText()
+					}
+					onChange(parsed)
 				}}
 				onBlur={onBlur}
 				placeholder={placeholder}

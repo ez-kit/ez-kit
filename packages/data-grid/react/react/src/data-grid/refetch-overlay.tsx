@@ -1,5 +1,6 @@
 import { useGridComponents } from '../components-context'
 
+import { useFullColumnSpan } from './column-window-context'
 import { useDataGridState, useDataGridTable } from './table-context'
 
 /** data-slot value for the refetch overlay host row. */
@@ -20,22 +21,22 @@ export const REFETCH_OVERLAY_SLOT = 'refetch-overlay' as const
  * `position: absolute` on the injected `RefetchOverlay` component to overlay
  * the full tbody (dim effect, spinner, etc.).
  */
-export function RefetchOverlayHost({ columnCount }: { columnCount: number }) {
+export function RefetchOverlayHost() {
 	const gridComponents = useGridComponents()
 	const { Tr, Td } = gridComponents.core
 	const { RefetchOverlay } = gridComponents.fallbacks
 	const table = useDataGridTable()
-	const visibleColumnCount = useDataGridState(() =>
-		columnCount > 0 ? columnCount : table.getVisibleLeafColumns().length,
-	)
+	const columnCount = useDataGridState(() => table.getVisibleLeafColumns().length)
+
+	const span = useFullColumnSpan(columnCount)
 
 	return (
 		<Tr data-slot={REFETCH_OVERLAY_SLOT}>
 			<Td
-				colSpan={visibleColumnCount}
+				{...span}
 				data-slot={REFETCH_OVERLAY_SLOT}
 			>
-				<RefetchOverlay columnCount={visibleColumnCount} />
+				<RefetchOverlay columnCount={columnCount} />
 			</Td>
 		</Tr>
 	)

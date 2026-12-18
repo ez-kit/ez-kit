@@ -35,6 +35,11 @@
 			"import": "./dist/operators/index.js",
 			"default": "./dist/operators/index.js"
 		},
+		"./virtualization": {
+			"types": "./dist/virtualization/index.d.ts",
+			"import": "./dist/virtualization/index.js",
+			"default": "./dist/virtualization/index.js"
+		},
 		"./messages/en": {
 			"types": "./dist/messages/en.d.ts",
 			"import": "./dist/messages/en.js",
@@ -86,6 +91,14 @@
 			"name": "operators",
 			"path": "dist/operators/index.js",
 			"limit": "850 B",
+			"ignore": [
+				"@tanstack/table-core"
+			]
+		},
+		{
+			"name": "virtualization",
+			"path": "dist/virtualization/index.js",
+			"limit": "1.6 kB",
 			"ignore": [
 				"@tanstack/table-core"
 			]

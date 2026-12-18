@@ -1,20 +1,31 @@
+import { rowOrderModel } from '@ez-kit/data-grid-core'
 import { useEffect, useMemo } from 'react'
 
 import { useGridComponents } from '../components-context'
 import { DATA_GRID_DEFAULTS } from '../defaults'
 import { LoadMoreTrigger } from '../types'
+import { mergeRefs } from '../utils/merge-refs'
 import { projectDragOrder } from '../utils/project-drag-order'
 import { shallow } from '../utils/shallow-equal'
 import { resolveVirtualWindowPads } from '../utils/virtual-window-pads'
 
+import { useComposingEditCell } from './cell-edit-session'
+import { useDynamicRowMeasurements } from './dynamic-row-measurements'
+import { LoadMoreTableRow } from './load-more-footer'
 import { DataGridRow } from './row'
 import { useActiveDraggingRow, usePublishRenderedRows, useRowDragProjection } from './row-drag-registry'
-import { useDataGridTable, useDataGridState } from './table-context'
+import { RowScope } from './row-scope'
+import { useDataGridTable, useDataGridState, useRenderCallbackState } from './table-context'
 import { useInfiniteScroll } from './use-infinite-scroll'
 import { usePinnedRowOffsets } from './use-pinned-row-offsets'
 import { useVirtualContext } from './virtual-context'
 
-import type { VirtualItem } from '@tanstack/react-virtual'
+import type { DataGridBodyProps } from './body'
+import type { DynamicRowMeasurements } from './dynamic-row-measurements'
+import type { PinSide } from './use-pinned-row-offsets'
+import type { ErasedRow, GridFeatures } from '../types'
+import type { Row } from '@tanstack/table-core'
+import type { ReactNode } from 'react'
 
 /**
  * Virtualized tbody — renders only the rows currently in the viewport.
@@ -43,11 +54,9 @@ import type { VirtualItem } from '@tanstack/react-virtual'
  * The window's rows are in flow, offset by the tbody's `paddingTop` /
  * `paddingBottom` rather than by a per-row transform — see
  * `resolveVirtualWindowPads`'s docblock for why: it is what lets the drag
- * library displace a row's neighbours. Each row still receives a runtime
- * `height` inline style, because nothing measures the rows back — a kit whose
- * natural row height differs from `estimateSize` would otherwise leave a gap
- * (or an overlap) between every pair of rows, and the explicit height keeps the
- * band aligned with the virtualizer's own arithmetic.
+ * library displace a row's neighbours. Fixed rows use the virtual estimate as their height.
+ * Dynamic rows measure their root and expanded panel in flow, and publish the sum to the same
+ * virtualizer that owns the pads.
  *
  * Pinned rows (top / bottom) use the same data-attr + `--dg-row-pin-offset`
  * pattern as the non-virtual Body.
@@ -57,37 +66,37 @@ import type { VirtualItem } from '@tanstack/react-virtual'
  * carrying the bottom pad as its own `marginTop` — see `bottomPad` below for
  * why the pad cannot stay on the container once a row follows the band.
  */
-export function VirtualBody() {
-	const table = useDataGridTable()
-	const columnCount = useDataGridState(() => table.getVisibleLeafColumns().length)
-	const gridComponents = useGridComponents()
-	const { Tbody, Tr, Td } = gridComponents.core
-	const { LoadMoreRow } = gridComponents.infinite
-	const { rowVirtualizer } = useVirtualContext()
+export function VirtualBody<TRow extends object = ErasedRow>({
+	renderRow,
+	creating,
+}: {
+	renderRow?: DataGridBodyProps<TRow>['children']
+	creating?: ReactNode
+} = {}) {
+	const table = useDataGridTable<TRow>()
+	useRenderCallbackState(renderRow !== undefined)
+	const { Tbody } = useGridComponents().core
+	const { rowVirtualizer, rowDynamic, rowScrollMargin, virtualItems = [] } = useVirtualContext()
 	const controller = useInfiniteScroll()
 	// Subscribe to infinite slice so the loader row re-renders on status change.
 	useDataGridState((s) => s.infinite)
 	// Re-renders this body when a row drag starts or ends, which is what lets it keep the dragged row
 	// mounted after the window has scrolled past it.
 	const activeRowId = useActiveDraggingRow()
+	const composingRowId = useComposingEditCell()?.rowId
 	// And when the drag displaces that row: see `projectedRows` below.
 	const projection = useRowDragProjection()
 
-	const virtualItems = rowVirtualizer?.getVirtualItems() ?? []
 	const lastIndex = virtualItems.length > 0 ? (virtualItems[virtualItems.length - 1]?.index ?? -1) : -1
 
 	const hasPinning = Boolean(table.options.enableRowPinning)
 	const topRows = useDataGridState(() => (hasPinning ? table.getTopRows() : []), { compare: shallow })
-	const centerRows = useDataGridState(() => (hasPinning ? table.getCenterRows() : table.getRowModel().rows))
+	// The row-order write can reach this selector before the React owner projects the next model.
+	const [centerRows] = useDataGridState(
+		(state) => [hasPinning ? table.getCenterRows() : table.getRowModel().rows, state.rowOrder] as const,
+		{ compare: shallow },
+	)
 	const bottomRows = useDataGridState(() => (hasPinning ? table.getBottomRows() : []), { compare: shallow })
-	const registerTopRow = usePinnedRowOffsets(
-		'top',
-		topRows.map((row) => row.id),
-	)
-	const registerBottomRow = usePinnedRowOffsets(
-		'bottom',
-		bottomRows.map((row) => row.id),
-	)
 
 	const { enabled, trigger, hasNextPage, isFetching, loadMore } = controller
 	const thresholdRows = controller.threshold.rows ?? DATA_GRID_DEFAULTS.pagination.threshold.rows
@@ -118,75 +127,51 @@ export function VirtualBody() {
 	 * makes the two one order, so the published indices are the library's and the space stays dense.
 	 * `DndProviderProps.onDisplace` has the measurement.
 	 *
-	 * **The window indexes the projected list, and the virtualizer's geometry stays the model's.** Slot
-	 * `i` of the window renders `projectedRows[i]` at the virtualizer's `start` / `size` for slot `i`, so
-	 * a displacement shifts which row sits in a slot and never where a slot is. That is exactly what the
-	 * pads need: they are computed from the window alone (see below), the window's span does not change
-	 * when the projection does, and so the band cannot jump by a row when the held row moves — measured,
-	 * `paddingTop` held its value across every displacement. The one approximation is a row's size: the
-	 * row in slot `i` takes slot `i`'s measurement, which is its own only when every row shares
-	 * `estimateSize`. Nothing measures rows back (see this component's docblock), so with uniform rows
-	 * there is no difference to see; a variable-height grid would show the rows between the source and
-	 * the target at their neighbour's height for the length of the gesture, and back at their own after
-	 * it.
-	 *
-	 * Memoised because this body re-renders on every scroll frame and the projection is a copy of the
-	 * whole centre list, while both inputs hold still across those frames: the row model is memoised by
-	 * the table, and the projection changes only when the drag displaces.
+	 * The virtualizer uses the same keyed order for dynamic heights, so each slot takes the
+	 * height of its projected row. Memoize the projection across scroll frames.
 	 */
 	const projectedRows = useMemo(
 		() => projectDragOrder(centerRows, (row) => row.id, projection),
 		[centerRows, projection],
 	)
 
-	/*
-	 * The centre rows this body renders, in index order: the virtualizer's window, plus the row being
-	 * dragged once its slot has left the window.
-	 *
-	 * Holding that row is the whole of why a virtualized grid can be reordered by drag at all. Let it
-	 * unmount and its sortable unregisters mid-gesture, which puts a hole in an index space the
-	 * library requires to be exactly `0..n-1` — and the failure is invisible, because from then on the
-	 * element under the pointer is dnd-kit's clone rather than React's row, so the drag looks alive
-	 * while the drop resolves the source to `-1`. Measured; see the plan's Task 1 gate.
-	 *
-	 * The held row's slot is its **projected** one: while it is displaced into the window it renders in
-	 * flow there, occupying the gap its neighbours moved aside for, and it is only held out of flow once
-	 * that slot has scrolled out of the window.
-	 *
-	 * OUT_OF_WINDOW_ROW: the pinned bands below already render outside the virtualizer's range, so
-	 * this reuses that rather than reaching for a `rangeExtractor`.
-	 */
-	const windowEntries = virtualItems.flatMap((virtualRow: VirtualItem) => {
-		const row = projectedRows[virtualRow.index]
-		return row ? [{ index: virtualRow.index, row, start: virtualRow.start, size: virtualRow.size }] : []
+	const rowIndexes = rowDynamic ? rowOrderModel.getRowIndexMap(projectedRows) : null
+	const layout = useDataGridState(
+		(state) => (rowDynamic ? [state.columnSizing, state.columnVisibility, state.columnPinning, state.grouping] : null),
+		{ compare: shallow },
+	)
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional feature slice.
+	const editId = useDataGridState((state) => (rowDynamic ? (state.editing?.rowId ?? null) : null))
+	const expanded = useDataGridState((state) => (rowDynamic ? state.expanded : undefined))
+	const dynamic = useDynamicRowMeasurements({
+		virtualizer: rowDynamic ? rowVirtualizer : null,
+		indexes: rowIndexes,
+		editing: editId,
+		expanded,
+		data: table.options.data,
+		columns: table.options.columns,
+		layout,
 	})
-	const heldIndex = activeRowId === null ? -1 : projectedRows.findIndex((row) => row.id === activeRowId)
-	const heldRow = heldIndex < 0 ? undefined : projectedRows[heldIndex]
-	// Indexed by row index and built for every row from `estimateSize`, so this is present whenever
-	// the row is. Without it the row would have to render at an offset it does not occupy, which for
-	// an upward drag means a ghost row above the window — so a missing measurement holds nothing and
-	// lets `row.tsx`'s development error report the hole instead of hiding it behind a wrong position.
-	const heldMeasurement = heldIndex < 0 ? undefined : rowVirtualizer?.measurementsCache[heldIndex]
-	// One id, one registration: a row that is both in the window and held must render exactly once.
-	const isHeldInWindow = windowEntries.some((entry) => entry.index === heldIndex)
-	/*
-	 * `isHeldOutOfWindow` rides on the entry rather than being recomputed where the rows render: the
-	 * distinction is made here, once, and a second derivation at the call site could disagree with
-	 * this one about which row the window still contains.
-	 */
-	const centerEntries =
-		heldRow && heldMeasurement && !isHeldInWindow
-			? [
-					...windowEntries.map((entry) => ({ ...entry, isHeldOutOfWindow: false })),
-					{
-						index: heldIndex,
-						row: heldRow,
-						start: heldMeasurement.start,
-						size: heldMeasurement.size,
-						isHeldOutOfWindow: true,
-					},
-				].sort((left, right) => left.index - right.index)
-			: windowEntries.map((entry) => ({ ...entry, isHeldOutOfWindow: false }))
+
+	const registerTopRow = usePinnedRowOffsets(
+		'top',
+		topRows.map((row) => row.id),
+		dynamic?.subscribe,
+	)
+	const registerBottomRow = usePinnedRowOffsets(
+		'bottom',
+		bottomRows.map((row) => row.id),
+		dynamic?.subscribe,
+	)
+
+	// Retain the mounted sortable or composing input without changing the in-flow window's pads.
+	const centerEntries = rowOrderModel.getVirtualRowEntries(
+		projectedRows,
+		virtualItems,
+		rowVirtualizer?.measurementsCache,
+		[activeRowId, composingRowId],
+		rowIndexes,
+	)
 
 	/*
 	 * What this body renders, in DOM order, for the two readers that need to agree on it: a row
@@ -219,7 +204,9 @@ export function VirtualBody() {
 	const firstWindowItem = virtualItems[0]
 	const lastWindowItem = virtualItems[virtualItems.length - 1]
 	const pads = resolveVirtualWindowPads(
-		firstWindowItem && lastWindowItem ? { start: firstWindowItem.start, end: lastWindowItem.end } : undefined,
+		firstWindowItem && lastWindowItem
+			? { start: firstWindowItem.start - rowScrollMargin, end: lastWindowItem.end - rowScrollMargin }
+			: undefined,
 		totalSize,
 	)
 	/*
@@ -263,6 +250,37 @@ export function VirtualBody() {
 	 */
 	const bottomPad = `${String(pads.after)}px`
 
+	function render(row: Row<GridFeatures, TRow>) {
+		return renderRow ? renderRow({ table, row }) : <DataGridRow row={row} />
+	}
+
+	const pinnedRow = (row: Row<GridFeatures, TRow>, index: number, pinned: PinSide) => (
+		<VirtualRow
+			key={row.id}
+			row={row}
+			pinned={pinned}
+			pinnedRef={pinned === 'top' ? registerTopRow(index) : registerBottomRow(index)}
+			dynamic={dynamic}
+		>
+			{render(row)}
+		</VirtualRow>
+	)
+	const dataRows = [
+		...topRows.map((row, index) => pinnedRow(row, index, 'top')),
+		...centerEntries.map((entry) => (
+			<VirtualRow
+				key={entry.row.id}
+				row={entry.row}
+				held={entry.isHeldOutOfWindow}
+				start={entry.start - rowScrollMargin}
+				size={entry.size}
+				dynamic={dynamic}
+			>
+				{render(entry.row)}
+			</VirtualRow>
+		)),
+		...bottomRows.map((row, index) => pinnedRow(row, index, 'bottom')),
+	]
 	return (
 		<Tbody
 			data-slot='tbody'
@@ -273,81 +291,60 @@ export function VirtualBody() {
 				paddingBottom: showLoadMore ? '0px' : bottomPad,
 			}}
 		>
-			{topRows.map((row, index) => (
-				<DataGridRow
-					key={row.id}
-					row={row}
-					data-pinned='top'
-					ref={registerTopRow(index)}
-				/>
-			))}
-
-			{/*
-			 * The window's rows are in flow inside the padded band. The held row is not: it is no
-			 * longer part of the band, and left in flow it re-enters it and pushes every row below it
-			 * down by its own height — measured, one row's height per auto-scroll frame, which is the
-			 * regression `resolveVirtualWindowPads`'s window-only arithmetic exists to prevent and
-			 * which this placement completes. A `transform` is therefore legitimate here and nowhere
-			 * else on this path: out of flow there is nothing but a transform that can place the row
-			 * at the offset its measurement gives it, and the drag library is moving the element with
-			 * a transform of its own for the duration of the gesture anyway.
-			 */}
-			{centerEntries.map((entry) =>
-				entry.isHeldOutOfWindow ? (
-					<DataGridRow
-						key={entry.row.id}
-						row={entry.row}
-						data-virtual='row-held'
-						style={{
-							transform: `translateY(${String(entry.start)}px)`,
-							height: `${String(entry.size)}px`,
-						}}
-					/>
-				) : (
-					<DataGridRow
-						key={entry.row.id}
-						row={entry.row}
-						data-virtual='row'
-						style={{ height: `${String(entry.size)}px` }}
-					/>
-				),
-			)}
-
-			{bottomRows.map((row, index) => (
-				<DataGridRow
-					key={row.id}
-					row={row}
-					data-pinned='bottom'
-					ref={registerBottomRow(index)}
-				/>
-			))}
+			{creating}
+			{dataRows}
 
 			{showLoadMore && (
-				<Tr
-					data-slot='load-more-row'
-					data-direction='forward'
-					data-virtual='load-more'
-					style={{ marginTop: bottomPad }}
-				>
-					<Td
-						data-slot='td'
-						colSpan={columnCount}
-					>
-						<LoadMoreRow
-							columnCount={columnCount}
-							direction='forward'
-							isFetching={controller.isFetching}
-							hasNextPage={controller.hasNextPage}
-							error={controller.error}
-							trigger={controller.trigger}
-							onTrigger={() => {
-								controller.loadMore('forward')
-							}}
-							onRetry={controller.retry}
-						/>
-					</Td>
-				</Tr>
+				<LoadMoreTableRow
+					controller={controller}
+					marginTop={bottomPad}
+				/>
 			)}
 		</Tbody>
+	)
+}
+
+function VirtualRow<TRow extends object>({
+	row,
+	held = false,
+	start = 0,
+	size,
+	pinned,
+	pinnedRef,
+	dynamic,
+	children,
+}: {
+	row: Row<GridFeatures, TRow>
+	held?: boolean
+	start?: number
+	size?: number
+	pinned?: PinSide
+	pinnedRef?: (node: HTMLTableRowElement | null) => void
+	dynamic: DynamicRowMeasurements | null
+	children: ReactNode
+}) {
+	const measurementRef = useMemo(() => dynamic?.ref(row.id, 'row'), [dynamic, row.id])
+	const rowRef = useMemo(
+		() => (pinnedRef ? mergeRefs(pinnedRef, measurementRef) : measurementRef),
+		[pinnedRef, measurementRef],
+	)
+	const panelRef = useMemo(() => dynamic?.ref(row.id, 'panel'), [dynamic, row.id])
+	return (
+		<RowScope
+			row={row}
+			rowRootProps={{
+				'data-virtual': pinned ? undefined : held ? 'row-held' : 'row',
+				'data-pinned': pinned,
+				...(rowRef ? { ref: rowRef } : {}),
+				style: {
+					...(held ? { transform: `translateY(${String(start)}px)` } : {}),
+					...(dynamic === null && size !== undefined ? { height: `${String(size)}px` } : {}),
+				},
+			}}
+			expandedRowRef={panelRef}
+			showExpandedPanel
+		>
+			{children}
+		</RowScope>
 	)
 }

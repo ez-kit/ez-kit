@@ -121,20 +121,23 @@ exported — read them for the exact shape.
 | Component     | Props              | Notes                                                               |
 | ------------- | ------------------ | ------------------------------------------------------------------- |
 | `Table`       | `TableProps`       | Table root. Emits `data-slot="table"`.                              |
-| `Thead`       | `TheadProps`       | Emits `data-slot="thead"`.                                          |
+| `Thead`       | `TheadProps`       | Emits `data-slot="thead"`. Forward its ref to the section element.  |
 | `Tbody`       | `TbodyProps`       | Emits `data-slot="tbody"`.                                          |
 | `Tr`          | `TrProps`          | Emits `data-slot="tr"`.                                             |
-| `Th`          | `ThProps`          | `pinned?: 'left' \| 'right' \| false`. Emits `data-slot="th"`.      |
-| `Td`          | `TdProps`          | `pinned?: 'left' \| 'right' \| false`. Emits `data-slot="td"`.      |
+| `Th`          | `ThProps`          | `pinned?: 'start' \| 'end' \| false`. Emits `data-slot="th"`.       |
+| `Td`          | `TdProps`          | `pinned?: 'start' \| 'end' \| false`. Emits `data-slot="td"`.       |
 | `Button`      | `ButtonProps`      | Generic button used by triggers/actions.                            |
 | `Input`       | `InputProps`       | Generic text input.                                                 |
 | `Checkbox`    | `CheckboxProps`    | Row/all selection. `indeterminate`, `onChange(checked)`.            |
-| `Tfoot`       | `TfootProps`       | Emits `data-slot="tfoot"`.                                          |
+| `Tfoot`       | `TfootProps`       | Emits `data-slot="tfoot"`. Forward its ref to the section element.  |
 | `Toolbar`     | `ToolbarProps`     | Chrome around search/actions. `start` / `end` / `children`.         |
 | `Menu`        | `GridMenuProps`    | The one overflow menu: `sections` of icon/label entries, `variant`. |
 | `NumberInput` | `NumberInputProps` | A primitive, beside `Input` — the number filter reaches for it too. |
 | `ActionBar`   | `ActionBarProps`   | One bar, a `selection` and a `draft` section, both live.            |
 | `Modal`       | `ModalProps`       | Generic dialog shell. Any feature needing a dialog uses this.       |
+
+Forward each section's ref to its `HTMLTableSectionElement`. The grid measures the sticky
+header and footer through these refs to place pinned rows below the header and above the footer.
 
 ### `core` — accepted, never required
 

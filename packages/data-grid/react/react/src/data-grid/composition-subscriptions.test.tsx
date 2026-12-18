@@ -89,20 +89,15 @@ describe('composition subscription boundaries', () => {
 
 	it('keeps statically supplied Row elements reactive to their visible cell list', () => {
 		// A custom body may retain row elements: rows themselves stay the same on a column edit.
-		let retainedRows: React.ReactNode
+		const retainedRows = new Map<string, React.ReactNode>()
 		const { container, table } = renderGrid(
 			{ data: DATA, columns: COLUMNS, visibility: true, pinning: { column: true } },
 			<DataGrid.Table>
 				<DataGrid.Header />
 				<DataGrid.Body>
-					{({ rows }) => {
-						retainedRows ??= rows.map((row) => (
-							<DataGrid.Row
-								key={row.id}
-								row={row}
-							/>
-						))
-						return retainedRows
+					{({ row }) => {
+						if (!retainedRows.has(row.id)) retainedRows.set(row.id, <DataGrid.Row row={row} />)
+						return retainedRows.get(row.id)
 					}}
 				</DataGrid.Body>
 			</DataGrid.Table>,

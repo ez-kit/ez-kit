@@ -15,11 +15,13 @@ import { useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react'
 
 import { useDndBundleAdapter } from './data-grid/dnd'
 import { wireFilterInputCommands } from './data-grid/filter-input-commands'
+import { createGridScroll } from './data-grid/grid-scroll'
 import { mergeGridOptionLayers, useDataGridOptions, useGridFactoryDefaults } from './data-grid-options-context'
 import { DATA_GRID_DEFAULTS, DEFAULT_FILTER_DEBOUNCE_MS } from './defaults'
 import { enforceControlledColumns } from './enforce-controlled-columns'
 import { createGridContextAtom, EMPTY_GRID_CONTEXT, syncGridContext } from './grid-context'
 import { describeUnrecognisedLoading, normalizeControlledState } from './normalize-controlled-state'
+import { normalizeVirtualization } from './resolved-options'
 import { publishTableOptionInputs } from './table-option-inputs'
 import { ActionBarVariant } from './types'
 import { useOrderedData } from './use-ordered-data'
@@ -50,10 +52,8 @@ import type {
 	PaginationConfig,
 	PartialGridMessages,
 	RowActionsConfig,
-	RowVirtualizationConfig,
 	SelectionConfig,
 	TableConfig,
-	VirtualizationConfig,
 } from '@ez-kit/data-grid-core'
 import type {
 	ExternalAtoms,
@@ -191,26 +191,6 @@ export type NormalizedSelectionBarConfig<TRow extends object = ErasedRow> = {
 	onClear?: (args: SelectionBarCallbackArgs<TRow>) => void
 	/** Custom action entries, from `selection.bar.actions`. */
 	actions?: (args: SelectionBarCallbackArgs<TRow>) => ActionItem<ReactElement>[]
-}
-
-/** Normalized virtualized config stored on the table instance. */
-export type NormalizedVirtualizationConfig = {
-	row: RowVirtualizationConfig
-}
-
-function normalizeVirtualization(
-	virtualization: boolean | VirtualizationConfig | undefined,
-): NormalizedVirtualizationConfig | undefined {
-	if (!isFeatureEnabled(virtualization)) return undefined
-	if (typeof virtualization !== 'object') return { row: {} }
-	const row = virtualization.row
-	if (row === true) return { row: {} }
-	// `row` takes the same `boolean | Config` shape as its parent, `enabled` included, so a
-	// defaults layer's row-virtualization settings can be switched off for one grid without
-	// being restated.
-	const rowConfig = featureConfig(row)
-	if (!rowConfig) return undefined
-	return { row: rowConfig }
 }
 
 /**
@@ -548,7 +528,7 @@ export type LayoutConfig = {
 	 *
 	 * Writes the CSS custom properties the structural stylesheet already reads —
 	 * `--dg-table-max-height` normally, `--dg-virtual-height` under
-	 * {@link UseDataGridConfig.virtualization}, where the container needs a definite height
+	 * row virtualization, where the container needs a definite height
 	 * rather than a cap. Both were previously reachable only by setting the variable on a
 	 * parent by hand, which is not something an option list can document.
 	 *
@@ -568,12 +548,8 @@ export type LayoutConfig = {
 }
 
 /**
- * Per-row DOM props, resolved for every rendered row and forwarded to the kit's `Tr`.
- *
- * The one thing the grid could not express: "style rows whose status is failed". Replacing the
- * `Tr` component reaches every row and knows nothing about the data; a `<DataGrid.Body>` render
- * function reaches the data but gives up pinned rows, expanded panels, the creating row, the
- * fallback states, the infinite footer and the refetch overlay along with it.
+ * Per-row DOM props, resolved at every mounted row. The built-in row forwards them to the
+ * kit's `Tr`, and a custom item can forward them through `useDataGridRow().rowProps`.
  *
  * Structural attributes the stylesheet depends on — `data-slot`, `data-row-id`, `data-depth`,
  * `data-pinned`, `data-virtual` — are applied **after** this and win; `className` is appended to
@@ -1288,7 +1264,9 @@ export function useDataGrid<TFeatures extends TableFeatures, TRow extends object
 	// dependency list makes that list change each pass. A `useState` initializer says "once" in a
 	// form the rule already understands, and the setter is deliberately dropped: nothing ever
 	// replaces this object.
-	const [view] = useState<DataTable<TFeatures, TRow>>(() => ({}) as DataTable<TFeatures, TRow>)
+	const [view] = useState<DataTable<TFeatures, TRow>>(
+		() => ({ scroll: createGridScroll() }) as DataTable<TFeatures, TRow>,
+	)
 
 	// Install the slice delegates and whole-state subscription once per table. Each delegate
 	// reads the current binding below, so callbacks and column constraints follow rerenders.

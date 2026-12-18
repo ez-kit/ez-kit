@@ -1,5 +1,6 @@
 import { useGridComponents } from '../components-context'
 
+import { useFullColumnSpan, useSkeletonTracks } from './column-window-context'
 import { flexRender } from './flex-render'
 import { useDataGridState, useDataGridTable } from './table-context'
 
@@ -36,6 +37,8 @@ export function LoadingBody({ children }: DataGridLoadingBodyProps = {}) {
 	const { LoadingRow } = gridComponents.fallbacks
 
 	const columnCount = useDataGridState(() => table.getVisibleLeafColumns().length)
+	const span = useFullColumnSpan(columnCount)
+	const cells = useSkeletonTracks()
 	const customContent = table.grid.fallbacks.loading.component
 
 	const content =
@@ -53,7 +56,7 @@ export function LoadingBody({ children }: DataGridLoadingBodyProps = {}) {
 				<Tr data-slot='tr'>
 					<Td
 						data-slot='loading-body-cell'
-						colSpan={columnCount}
+						{...span}
 					>
 						{content}
 					</Td>
@@ -67,7 +70,8 @@ export function LoadingBody({ children }: DataGridLoadingBodyProps = {}) {
 			{Array.from({ length: DEFAULT_LOADING_ROWS }, (_, i) => (
 				<LoadingRow
 					key={i}
-					columnCount={columnCount}
+					columnCount={cells?.length ?? columnCount}
+					{...(cells ? { cells } : {})}
 				/>
 			))}
 		</Tbody>

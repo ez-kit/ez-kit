@@ -1,5 +1,9 @@
 'use client'
 
+import { useMemo } from 'react'
+
+import { useColumnWindow } from './data-grid/column-window-context'
+
 /**
  * What a UI kit's components call at runtime — the counterpart to `./contract`, which is what a
  * UI kit implements.
@@ -63,3 +67,15 @@ export { useInfiniteScroll } from './data-grid/use-infinite-scroll'
 export { getCommonPinStyles } from './utils/pin-styles'
 export { getColumnSizeVars } from './utils/column-size-vars'
 export { getVisualLeafColumns } from './utils/visual-column-order'
+
+/** Columns registered by a windowed collection in the visual order they appear. */
+export function useMountedVisualColumns() {
+	const window = useColumnWindow()
+	return useMemo(() => window?.tracks.map((track) => track.column), [window])
+}
+
+/** One-based logical index of the first column registered in a windowed collection. */
+export function useFirstMountedColumnIndex(): number | undefined {
+	const first = useColumnWindow()?.tracks[0]
+	return first ? first.index + 1 : undefined
+}

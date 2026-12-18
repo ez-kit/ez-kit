@@ -1,4 +1,5 @@
 import { wireFilterInputCommands } from './data-grid/filter-input-commands'
+import { createGridScroll } from './data-grid/grid-scroll'
 import { createGridContextAtom } from './grid-context'
 import { defaultResolvedGridOptions } from './resolved-options'
 
@@ -10,9 +11,7 @@ import type { TableFeatures } from '@tanstack/table-core'
  * Makes a headless core table renderable by the React layer, and returns it as this package's
  * {@link DataTable}.
  *
- * The only thing it does is seed the two fields the React layer hangs on the table — `grid`,
- * its resolved options, and `gridContext`, the atom behind the `context` option — so that
- * both are **always** present and no compound component has to guard the property itself.
+ * Seeds the React layer's resolved options, context atom and scroll commands on the table.
  *
  * **`useDataGrid` does not call this.** That hook builds its table with `useTable`, which
  * constructs inside its own `useState` and returns a fresh object every render, so it seeds both
@@ -49,6 +48,7 @@ export function prepareDataGridTable<TFeatures extends TableFeatures, TRow exten
 	const prepared = table as unknown as DataTable<TFeatures, TRow>
 	prepared.grid = defaultResolvedGridOptions(table.grid as unknown as GridOptions<never>)
 	prepared.gridContext = createGridContextAtom(table._reactivity)
+	prepared.scroll = createGridScroll()
 	wireFilterInputCommands(prepared)
 	return prepared
 }

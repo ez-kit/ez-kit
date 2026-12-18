@@ -1,6 +1,7 @@
 import { useGridComponents } from '../components-context'
 
 import { useAriaHeaderRowIndexAttrs } from './aria-row-index'
+import { HeaderLayoutProvider, useWindowedHeaders } from './column-window-context'
 import { DataGridHeaderCell } from './header-cell'
 import { useRowNavigationProps } from './keyboard-navigation'
 import { useRenderCallbackState } from './table-context'
@@ -18,30 +19,13 @@ import type { ReactNode } from 'react'
  */
 export type DataGridHeaderRowRenderArgs<TRow extends object = ErasedRow> = {
 	headerGroup: HeaderGroup<GridFeatures, TRow>
-	/** The group's headers, in column order — already reflecting visibility and pinning. */
-	headers: Header<GridFeatures, TRow>[]
+	header: Header<GridFeatures, TRow>
 }
 
 export type DataGridHeaderRowProps<TRow extends object = ErasedRow> = {
 	headerGroup: HeaderGroup<GridFeatures, TRow>
-	/**
-	 * Custom cells for this header row, rendered inside the kit's `Tr`.
-	 *
-	 * Omit it for one {@link DataGridHeaderCell} per header. Supply it to give one column a cell
-	 * of its own while every other keeps the default — the thing a `<DataGrid.Header>` render
-	 * function alone could not do, since it hands back the header groups and nothing to render
-	 * them with.
-	 *
-	 * @example
-	 * ```tsx
-	 * <DataGrid.HeaderRow headerGroup={group}>
-	 *   {({ headers }) =>
-	 *     headers.map((header) => <DataGrid.HeaderCell key={header.id} header={header} />)
-	 *   }
-	 * </DataGrid.HeaderRow>
-	 * ```
-	 */
-	children?: ReactNode | ((args: DataGridHeaderRowRenderArgs<TRow>) => ReactNode)
+	/** Render each header in this header row. Omit for the built-in cells. */
+	children?: (args: DataGridHeaderRowRenderArgs<TRow>) => ReactNode
 }
 
 /** One `<tr>` of the table header. */
@@ -52,7 +36,7 @@ export function DataGridHeaderRow<TRow extends object = ErasedRow>({
 }: DataGridHeaderRowProps<TRow>) {
 	const { Tr } = useGridComponents().core
 	useRenderCallbackState(typeof children === 'function')
-	const headers = headerGroup.headers
+	const headers = useWindowedHeaders(headerGroup.headers)
 	const navigationProps = useRowNavigationProps()
 	// `depth` is the group's 0-based position from the top of the header, which is exactly the
 	// order ARIA counts the rows in — no need to ask the table for the list and index into it.
@@ -61,19 +45,18 @@ export function DataGridHeaderRow<TRow extends object = ErasedRow>({
 	return (
 		<Tr
 			data-slot='tr'
+			data-header-row-index={headerGroup.depth}
 			{...navigationProps}
 			{...ariaRowIndexAttrs}
 		>
-			{children === undefined
-				? headers.map((header) => (
-						<DataGridHeaderCell
-							key={header.id}
-							header={header}
-						/>
-					))
-				: typeof children === 'function'
-					? children({ headerGroup, headers })
-					: children}
+			{headers.map(({ header, layout }) => (
+				<HeaderLayoutProvider
+					key={layout?.key ?? header.id}
+					value={layout}
+				>
+					{children ? children({ headerGroup, header }) : <DataGridHeaderCell header={header} />}
+				</HeaderLayoutProvider>
+			))}
 		</Tr>
 	)
 }

@@ -116,25 +116,11 @@ const panel = (
 const header = (
 	<DataGrid.Table>
 		<DataGrid.Header>
-			{({ headerGroups }) =>
-				headerGroups.map((group) => (
-					<DataGrid.HeaderRow
-						key={group.id}
-						headerGroup={group}
-					>
-						{({ headers }) =>
-							headers.map((h) => (
-								<DataGrid.HeaderCell
-									key={h.id}
-									header={h}
-								>
-									{({ dragHandle }) => dragHandle}
-								</DataGrid.HeaderCell>
-							))
-						}
-					</DataGrid.HeaderRow>
-				))
-			}
+			{({ headerGroup: group }) => (
+				<DataGrid.HeaderRow headerGroup={group}>
+					{({ header: h }) => <DataGrid.HeaderCell header={h}>{({ dragHandle }) => dragHandle}</DataGrid.HeaderCell>}
+				</DataGrid.HeaderRow>
+			)}
 		</DataGrid.Header>
 		<DataGrid.Body />
 	</DataGrid.Table>

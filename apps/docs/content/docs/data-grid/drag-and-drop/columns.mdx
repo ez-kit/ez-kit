@@ -95,6 +95,14 @@ renders within the sort trigger's `<button>`, and a button inside a button is in
 In the example, the leaves under `Details` move among themselves but cannot be dropped under
 `Money`, and the resizer still resizes: a drag starts from the handle and nothing else.
 
+## With column virtualization
+
+<DataGridDocsExample exampleId='virtualized-column-drag' />
+
+Drag a header handle toward the edge of the scroll container to expose more columns. The
+source stays mounted during autoscroll, and the drop uses the full column order. Pinned bands
+and locked columns keep their usual drag rules.
+
 ## Right-to-left
 
 <DataGridDocsExample exampleId='column-drag-rtl' />

@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { filterInputCommands } from './filter-input-commands'
 import { useFilterInput } from './use-filter-input'
 
 beforeEach(() => vi.useFakeTimers())
@@ -119,5 +120,56 @@ describe('filter input lifecycle', () => {
 			vi.advanceTimersByTime(1000)
 		})
 		expect(onCommit).toHaveBeenCalledTimes(1)
+	})
+})
+
+describe('windowed header filters', () => {
+	it('commits retained input after the editor leaves the window', () => {
+		const onCommit = vi.fn()
+		const table = { store: {} }
+		const opts = {
+			value: '',
+			debounce: 300,
+			onCommit,
+			table,
+			scope: { axis: 'columnFilters', id: 'name' } as const,
+			retainPending: true,
+		}
+		const mounted = renderHook(() => useFilterInput(opts))
+		act(() => {
+			mounted.result.current.onChange('Ann')
+		})
+		mounted.unmount()
+
+		const remounted = renderHook(() => useFilterInput(opts))
+		expect(remounted.result.current.value).toBe('Ann')
+		act(() => {
+			vi.advanceTimersByTime(300)
+		})
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith('Ann')
+	})
+
+	it('invalidates an evicted header input on an explicit same-value clear', () => {
+		const onCommit = vi.fn()
+		const table = { store: {} }
+		const opts = {
+			value: '',
+			debounce: 300,
+			onCommit,
+			table,
+			scope: { axis: 'columnFilters', id: 'name' } as const,
+			retainPending: true,
+		}
+		const mounted = renderHook(() => useFilterInput(opts))
+		act(() => {
+			mounted.result.current.onChange('Ann')
+		})
+		mounted.unmount()
+
+		filterInputCommands(table).replace(opts.scope, () => {})
+		act(() => {
+			vi.advanceTimersByTime(300)
+		})
+		expect(onCommit).not.toHaveBeenCalled()
 	})
 })

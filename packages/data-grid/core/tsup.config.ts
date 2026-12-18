@@ -6,6 +6,7 @@ export default defineConfig({
 		'features/index': 'src/features/entry.ts',
 		'features/all': 'src/features/all.ts',
 		'operators/index': 'src/operators/entry.ts',
+		'virtualization/index': 'src/virtualization/index.ts',
 		'messages/en': 'src/messages/en.ts',
 		'messages/ru': 'src/messages/ru.ts',
 	},

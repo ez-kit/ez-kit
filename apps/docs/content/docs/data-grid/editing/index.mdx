@@ -93,6 +93,23 @@ actions column does not appear at all.
 />
 ```
 
+## Edit while scrolling
+
+Row and column virtualization can unmount an active editor. Scrolling preserves the edit
+target, values and validation errors. It leaves the session open. When you return to the
+cell, the editor reads its controlled value and errors from the session without taking focus.
+Enter, Escape and deliberate outside interactions retain their usual behavior.
+
+<DataGridDocsExample exampleId='virtualized-interactions' />
+
+Edit the numeric cell in `c1`, then scroll it out of view and back. The save count changes
+only when you commit. The same example lets you compare fixed and measured row heights.
+
+A custom editor should publish values through its supplied controlled input contract. Private
+component state and native selection are tied to the mounted input. Give each edit field a
+stable column ID so its value can be restored across scrolling. Creation uses its own state,
+separate from an existing row's edit.
+
 ## Which inputs a row gets
 
 From the columns, not from a second list. A column's `cell.type` decides the input its field

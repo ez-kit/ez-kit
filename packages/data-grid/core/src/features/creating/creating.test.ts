@@ -71,11 +71,8 @@ describe('creatingFeature — feature composition', () => {
 	})
 
 	it('the empty-form constant is shared by reference across tables, and frozen', () => {
-		// `cancel` and a successful `commit` write `{ ...INITIAL_STATE }` — a *shallow* copy — so
-		// the `values` and `errors` a closed form holds are the constant's own objects, where v8
-		// wrote a fresh `{}` at each site. The first assertion is that aliasing, demonstrated
-		// rather than asserted in a comment: two independent tables end up holding **one** object.
-		// The rest is what makes that safe.
+		// Resets retain the shared, frozen empty values and errors while giving the next
+		// inline draft its own initialValues identity.
 		// Read through the typed `creatingOf` rather than `getState()`: identical values (the
 		// composition case above pins that with `toBe`), and it names the slice type at the read
 		// site. It was originally written this way to dodge `no-unsafe-*` on a table that resolved
@@ -756,9 +753,14 @@ describe('creatingFeature — commit with values and a result', () => {
 			columns: COLUMNS,
 			creating: { mode: 'pin-row', onSave },
 		})
+		const first = creatingOf(table).initialValues
 		table.creating.setValue('name', 'B')
 		await expect(table.creating.commit()).resolves.toEqual({ ok: true })
 		expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ values: { name: 'B' } }))
+		const second = creatingOf(table).initialValues
+		expect(second).not.toBe(first)
+		table.creating.cancel()
+		expect(creatingOf(table).initialValues).not.toBe(second)
 	})
 
 	it('does not save a closed modal, including after cancel and after a successful save', async () => {

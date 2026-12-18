@@ -36,31 +36,21 @@ export function PopoverFiltersLayout() {
 			{actionBar.top}
 			<DataGridTable>
 				<Header>
-					{({ headerGroups }) =>
-						headerGroups.map((headerGroup) => (
-							<DataGridHeaderRow
-								key={headerGroup.id}
-								headerGroup={headerGroup}
-							>
-								{({ headers }) =>
-									headers.map((header) => (
-										<DataGridHeaderCell
-											key={header.id}
-											header={header}
-										>
-											{({ sortTrigger, filterPopover, menu }) => (
-												<HeaderMain>
-													{sortTrigger}
-													{filterPopover}
-													{menu}
-												</HeaderMain>
-											)}
-										</DataGridHeaderCell>
-									))
-								}
-							</DataGridHeaderRow>
-						))
-					}
+					{({ headerGroup }) => (
+						<DataGridHeaderRow headerGroup={headerGroup}>
+							{({ header }) => (
+								<DataGridHeaderCell header={header}>
+									{({ sortTrigger, filterPopover, menu }) => (
+										<HeaderMain>
+											{sortTrigger}
+											{filterPopover}
+											{menu}
+										</HeaderMain>
+									)}
+								</DataGridHeaderCell>
+							)}
+						</DataGridHeaderRow>
+					)}
 				</Header>
 				<Body />
 			</DataGridTable>

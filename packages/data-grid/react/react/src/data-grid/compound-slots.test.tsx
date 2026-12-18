@@ -61,15 +61,15 @@ describe('<DataGrid.Footer>', () => {
 		expect(Array.from(cells).map((c) => c.textContent)).toEqual(['Total', '42'])
 	})
 
-	it('hands the render function the table and its footer groups', () => {
+	it('hands the render function the table and the current footer group', () => {
 		const { container } = renderWithComponents(
 			<DataGrid table={makeInstance()}>
 				<DataGrid.Table>
 					<DataGrid.Body />
 					<DataGrid.Footer>
-						{({ table, footerGroups }) => (
+						{({ table, footerGroup }) => (
 							<tr>
-								<td colSpan={footerGroups[0]?.headers.length}>{table.getRowModel().rows.length} rows</td>
+								<td colSpan={footerGroup.headers.length}>{table.getRowModel().rows.length} rows</td>
 							</tr>
 						)}
 					</DataGrid.Footer>
@@ -97,15 +97,13 @@ describe('<DataGrid.Header> children', () => {
 			<DataGrid table={makeInstance()}>
 				<DataGrid.Table>
 					<DataGrid.Header>
-						{({ headerGroups }) =>
-							headerGroups.map((group) => (
-								<tr key={group.id}>
-									{group.headers.map((header) => (
-										<th key={header.id}>{header.column.id.toUpperCase()}</th>
-									))}
-								</tr>
-							))
-						}
+						{({ headerGroup: group }) => (
+							<tr>
+								{group.headers.map((header) => (
+									<th key={header.id}>{header.column.id.toUpperCase()}</th>
+								))}
+							</tr>
+						)}
 					</DataGrid.Header>
 					<DataGrid.Body />
 				</DataGrid.Table>
@@ -115,14 +113,16 @@ describe('<DataGrid.Header> children', () => {
 		expect(container.querySelector('thead')?.getAttribute('data-slot')).toBe('thead')
 	})
 
-	it('accepts plain element children too', () => {
+	it('accepts a component returned for each header group', () => {
 		const { container } = renderWithComponents(
 			<DataGrid table={makeInstance()}>
 				<DataGrid.Table>
 					<DataGrid.Header>
-						<tr>
-							<th>Custom</th>
-						</tr>
+						{() => (
+							<tr>
+								<th>Custom</th>
+							</tr>
+						)}
 					</DataGrid.Header>
 					<DataGrid.Body />
 				</DataGrid.Table>

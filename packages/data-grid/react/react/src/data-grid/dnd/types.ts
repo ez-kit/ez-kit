@@ -12,70 +12,11 @@
  * exactly as `column.headerClassName` is passed through without being authored.
  */
 
+import { DragAxis, DragSurface } from '@ez-kit/data-grid-core'
+
 import type { ComponentType, ReactNode } from 'react'
 
-/**
- * Which order an item is dragged within — named for the **state slice a drop writes**.
- *
- * The **visibility panel is the column axis**, not an axis of its own, because it reorders
- * columns — the same `columnOrder` slice the header does, differing only in scope
- * (`ColumnMoveScope.All`, so hidden columns are valid neighbours there and not in the header).
- * Do not add a `'panel'` member for it: the surface it differs on is {@link DragSurface}, a
- * separate closed set, precisely so the axis keeps naming the slice a drop writes.
- *
- * The sort builder **is** an axis of its own by that same rule: its entries are written to
- * `sorting`, a slice neither of the others touches. An adapter that switches over this set
- * exhaustively has a third arm to write.
- *
- * Named members for internal reference; the option is typed as the plain string union, so
- * `axis: 'row'` is equally valid and needs no import.
- */
-export const DragAxis = {
-	/** Rows, dragged vertically, writing the `rowOrder` slice. */
-	Row: 'row',
-	/** Columns, dragged along the inline axis, writing `columnOrder`. */
-	Column: 'column',
-	/**
-	 * The entries of the sort builder, dragged vertically, writing `sorting` — an entry's position
-	 * is its priority. Always on {@link DragSurface.Panel}: the axis already separates the index
-	 * space, so a surface of its own would add nothing.
-	 */
-	Sorting: 'sorting',
-} as const
-
-export type DragAxis = (typeof DragAxis)[keyof typeof DragAxis]
-
-/**
- * Which **surface** an item is dragged on — the second half of what partitions a drag.
- *
- * Not a third axis, and the reason is the one {@link DragAxis} already states: the column panel
- * reorders columns, writes the same `columnOrder` slice the header does, and differs only in
- * *scope*. What it does not share is the **index space**. The header registers the visible leaf
- * columns (`ColumnMoveScope.Visible`); the panel registers every listed leaf column, hidden ones
- * included (`ColumnMoveScope.All`). Those two lists have different lengths and different
- * positions, so an item from each cannot sit in one dense `0..n-1` run — and density is not
- * negotiable: see {@link DragSpec.index} for the measurement, and note the failure is silent.
- *
- * So one axis, two surfaces, and an adapter partitions its library's index space by **both**. Two
- * closed sets of literals rather than one set of three values, because the axis decides which
- * slice a drop writes and the surface decides which list an index counts in — a drop arriving
- * from the panel is committed against `columnOrder` exactly as a header drop is, with the other
- * scope.
- *
- * This is **not** the composite `group` key the PRD removed in r3. That one encoded a column's pin
- * band and its `parentId` — facts about *data*, needing an injective encoding because ids may
- * contain any character — in order to enforce boundaries mid-drag. Boundaries are still refused by
- * the core drop helpers and by `canDrop`. This carries two closed sets of literals and nothing a
- * caller supplies.
- */
-export const DragSurface = {
-	/** The grid's own table: rows in the body, header cells in the header. */
-	Table: 'table',
-	/** The column visibility panel, which lists hidden columns too. */
-	Panel: 'panel',
-} as const
-
-export type DragSurface = (typeof DragSurface)[keyof typeof DragSurface]
+export { DragAxis, DragSurface }
 
 /** What one draggable item tells the adapter about itself. */
 export type DragSpec = {
@@ -422,6 +363,12 @@ export type DndProviderProps = {
 	 * non-virtualized body does not read it.
 	 */
 	onDisplace?: (event: DndDragOverEvent) => void
+	/** Reveal the next target of a windowed keyboard drag, or reveal its source on cancellation. */
+	stepKeyboardColumn?: (
+		sourceId: string,
+		targetId: string,
+		direction: 'left' | 'right' | 'cancel',
+	) => string | undefined
 	/**
 	 * What to say about this drag, in the application's language — see {@link DndAnnouncements}.
 	 *

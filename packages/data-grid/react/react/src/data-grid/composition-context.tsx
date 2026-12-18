@@ -2,34 +2,12 @@ import { createContext, useContext } from 'react'
 
 import type { DataGridCellRenderArgs } from './cell'
 import type { DataGridHeaderCellRenderArgs } from './header-cell'
-import type { DataGridRowRenderArgs } from './row'
 import type { ErasedRow } from '../types'
 import type { ReactNode } from 'react'
 
-/**
- * **The three composition nodes, as contexts.**
- *
- * Each one carries exactly the object its component already hands to a render function — the
- * same `DataGridHeaderCellRenderArgs` / `DataGridRowRenderArgs` / `DataGridCellRenderArgs`, not a
- * parallel shape. A render function is now "the hook, called for you": the component builds the
- * object once and both publishes it here and passes it as the argument.
- *
- * **Why a context and not a store.** These hold *identity* — which header, which row, which cell
- * — and identity is positional: it exists only inside the map that produced it, and it changes
- * exactly when that map re-runs. A store earns its keep when a value changes more often than the
- * tree is rebuilt (that is what `table.store` is for, and why grid *state* is read through
- * {@link useDataGridState} rather than from here). Here the two move in the same tick, so a store
- * would cost a subscription per node and save no render: the children of a re-rendering component
- * re-render through the element tree regardless of how they learn which node they are in. The
- * package memoizes none of them — `<DataGrid.Header>` owns the subscriptions and re-renders its
- * cells together, deliberately.
- *
- * So the division is: state → atoms (`useDataGridState`), identity → these contexts, and the
- * ready-made pieces (`sortTrigger`, `content`, …) → built during render, never stored, because
- * they are elements resolved from `useGridComponents()` and a kit may be swapped per grid.
- */
+export { useDataGridRow } from './row-context'
 
-/** Thrown shape shared by the three hooks, so the message names the component to render inside. */
+/** Thrown shape shared by the leaf composition hooks, so the message names the component to render inside. */
 function useNode<T>(context: React.Context<T | null>, hook: string, component: string): T {
 	const value = useContext(context)
 	if (value === null) {
@@ -39,11 +17,9 @@ function useNode<T>(context: React.Context<T | null>, hook: string, component: s
 }
 
 type ErasedHeaderCell = DataGridHeaderCellRenderArgs
-type ErasedRowNode = DataGridRowRenderArgs
 type ErasedCell = DataGridCellRenderArgs
 
 const HeaderCellContext = createContext<ErasedHeaderCell | null>(null)
-const RowContext = createContext<ErasedRowNode | null>(null)
 const CellContext = createContext<ErasedCell | null>(null)
 
 /**
@@ -62,16 +38,6 @@ export function HeaderCellProvider<TRow extends object>({
 	return (
 		<HeaderCellContext.Provider value={value as unknown as ErasedHeaderCell}>{children}</HeaderCellContext.Provider>
 	)
-}
-
-export function RowProvider<TRow extends object>({
-	value,
-	children,
-}: {
-	value: DataGridRowRenderArgs<TRow>
-	children: ReactNode
-}) {
-	return <RowContext.Provider value={value as unknown as ErasedRowNode}>{children}</RowContext.Provider>
 }
 
 export function CellProvider<TRow extends object>({
@@ -117,28 +83,6 @@ export function useDataGridHeaderCell<TRow extends object = ErasedRow>(): DataGr
 		'useDataGridHeaderCell',
 		'DataGrid.HeaderCell',
 	) as unknown as DataGridHeaderCellRenderArgs<TRow>
-}
-
-/**
- * The row this component is rendering in — the same object a `<DataGrid.Row>` render function
- * receives, `content` included, so a custom row body can wrap the default cells instead of
- * rebuilding them.
- *
- * `content` is built **on first read**, which is what lets a static child reach it at all: the
- * row deliberately skips building its cells when `children` is not a function, and that used to
- * be provably safe because a static child had no way to place them. This hook is that way, so the
- * work moved from "skipped" to "deferred" rather than becoming unconditional.
- *
- * @example
- * ```tsx
- * function OrdersRow() {
- *   const { row, content } = useDataGridRow<Order>()
- *   return <>{content}<td data-slot='td'>{row.original.note}</td></>
- * }
- * ```
- */
-export function useDataGridRow<TRow extends object = ErasedRow>(): DataGridRowRenderArgs<TRow> {
-	return useNode(RowContext, 'useDataGridRow', 'DataGrid.Row') as unknown as DataGridRowRenderArgs<TRow>
 }
 
 /**

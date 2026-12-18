@@ -70,30 +70,20 @@ function makeDrivableAdapter(draggingId?: string) {
 const headerWithHandleArg = (
 	<DataGrid.Table>
 		<DataGrid.Header>
-			{({ headerGroups }) =>
-				headerGroups.map((group) => (
-					<DataGrid.HeaderRow
-						key={group.id}
-						headerGroup={group}
-					>
-						{({ headers }) =>
-							headers.map((header) => (
-								<DataGrid.HeaderCell
-									key={header.id}
-									header={header}
-								>
-									{({ dragHandle, sortTrigger }) => (
-										<>
-											{dragHandle}
-											{sortTrigger}
-										</>
-									)}
-								</DataGrid.HeaderCell>
-							))
-						}
-					</DataGrid.HeaderRow>
-				))
-			}
+			{({ headerGroup: group }) => (
+				<DataGrid.HeaderRow headerGroup={group}>
+					{({ header }) => (
+						<DataGrid.HeaderCell header={header}>
+							{({ dragHandle, sortTrigger }) => (
+								<>
+									{dragHandle}
+									{sortTrigger}
+								</>
+							)}
+						</DataGrid.HeaderCell>
+					)}
+				</DataGrid.HeaderRow>
+			)}
 		</DataGrid.Header>
 		<DataGrid.Body />
 	</DataGrid.Table>
@@ -113,25 +103,15 @@ function HandleFromContext() {
 const headerWithHandleComponent = (
 	<DataGrid.Table>
 		<DataGrid.Header>
-			{({ headerGroups }) =>
-				headerGroups.map((group) => (
-					<DataGrid.HeaderRow
-						key={group.id}
-						headerGroup={group}
-					>
-						{({ headers }) =>
-							headers.map((header) => (
-								<DataGrid.HeaderCell
-									key={header.id}
-									header={header}
-								>
-									<HandleFromContext />
-								</DataGrid.HeaderCell>
-							))
-						}
-					</DataGrid.HeaderRow>
-				))
-			}
+			{({ headerGroup: group }) => (
+				<DataGrid.HeaderRow headerGroup={group}>
+					{({ header }) => (
+						<DataGrid.HeaderCell header={header}>
+							<HandleFromContext />
+						</DataGrid.HeaderCell>
+					)}
+				</DataGrid.HeaderRow>
+			)}
 		</DataGrid.Header>
 		<DataGrid.Body />
 	</DataGrid.Table>
@@ -226,25 +206,15 @@ describe('the column drag handle', () => {
 			{},
 			<DataGrid.Table>
 				<DataGrid.Header>
-					{({ headerGroups }) =>
-						headerGroups.map((group) => (
-							<DataGrid.HeaderRow
-								key={group.id}
-								headerGroup={group}
-							>
-								{({ headers }) =>
-									headers.map((header) => (
-										<DataGrid.HeaderCell
-											key={header.id}
-											header={header}
-										>
-											<ColumnDragHandle aria-label='Move this column' />
-										</DataGrid.HeaderCell>
-									))
-								}
-							</DataGrid.HeaderRow>
-						))
-					}
+					{({ headerGroup: group }) => (
+						<DataGrid.HeaderRow headerGroup={group}>
+							{({ header }) => (
+								<DataGrid.HeaderCell header={header}>
+									<ColumnDragHandle aria-label='Move this column' />
+								</DataGrid.HeaderCell>
+							)}
+						</DataGrid.HeaderRow>
+					)}
 				</DataGrid.Header>
 				<DataGrid.Body />
 			</DataGrid.Table>,
@@ -659,25 +629,15 @@ describe('useColumnDrag', () => {
 	const headerWithProbe = (onRead: (value: ReturnType<typeof useColumnDrag>) => void) => (
 		<DataGrid.Table>
 			<DataGrid.Header>
-				{({ headerGroups }) =>
-					headerGroups.map((group) => (
-						<DataGrid.HeaderRow
-							key={group.id}
-							headerGroup={group}
-						>
-							{({ headers }) =>
-								headers.map((header) => (
-									<DataGrid.HeaderCell
-										key={header.id}
-										header={header}
-									>
-										{header.column.id === 'name' ? <DragProbe onRead={onRead} /> : null}
-									</DataGrid.HeaderCell>
-								))
-							}
-						</DataGrid.HeaderRow>
-					))
-				}
+				{({ headerGroup: group }) => (
+					<DataGrid.HeaderRow headerGroup={group}>
+						{({ header }) => (
+							<DataGrid.HeaderCell header={header}>
+								{header.column.id === 'name' ? <DragProbe onRead={onRead} /> : null}
+							</DataGrid.HeaderCell>
+						)}
+					</DataGrid.HeaderRow>
+				)}
 			</DataGrid.Header>
 			<DataGrid.Body />
 		</DataGrid.Table>

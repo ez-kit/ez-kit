@@ -25,32 +25,25 @@ describe('DataGrid.HeaderRow / DataGrid.HeaderCell', () => {
 			>
 				<DataGrid.Table>
 					<DataGrid.Header>
-						{({ headerGroups }) =>
-							headerGroups.map((group) => (
-								<DataGrid.HeaderRow
-									key={group.id}
-									headerGroup={group}
-								>
-									{({ headers }) =>
-										headers.map((header) =>
-											header.column.id === 'age' ? (
-												<DataGrid.HeaderCell
-													key={header.id}
-													header={header}
-												>
-													custom age
-												</DataGrid.HeaderCell>
-											) : (
-												<DataGrid.HeaderCell
-													key={header.id}
-													header={header}
-												/>
-											),
-										)
-									}
-								</DataGrid.HeaderRow>
-							))
-						}
+						{({ headerGroup: group }) => (
+							<DataGrid.HeaderRow headerGroup={group}>
+								{({ header }) =>
+									header.column.id === 'age' ? (
+										<DataGrid.HeaderCell
+											key={header.id}
+											header={header}
+										>
+											custom age
+										</DataGrid.HeaderCell>
+									) : (
+										<DataGrid.HeaderCell
+											key={header.id}
+											header={header}
+										/>
+									)
+								}
+							</DataGrid.HeaderRow>
+						)}
 					</DataGrid.Header>
 					<DataGrid.Body />
 				</DataGrid.Table>
@@ -77,30 +70,20 @@ describe('DataGrid.HeaderRow / DataGrid.HeaderCell', () => {
 			>
 				<DataGrid.Table>
 					<DataGrid.Header>
-						{({ headerGroups }) =>
-							headerGroups.map((group) => (
-								<DataGrid.HeaderRow
-									key={group.id}
-									headerGroup={group}
-								>
-									{({ headers }) =>
-										headers.map((header) => (
-											<DataGrid.HeaderCell
-												key={header.id}
-												header={header}
-											>
-												{({ label, sortTrigger, canSort }) => (
-													<div data-testid={`hdr-${header.column.id}`}>
-														<span data-testid='raw-label'>{label}</span>
-														{canSort ? sortTrigger : null}
-													</div>
-												)}
-											</DataGrid.HeaderCell>
-										))
-									}
-								</DataGrid.HeaderRow>
-							))
-						}
+						{({ headerGroup: group }) => (
+							<DataGrid.HeaderRow headerGroup={group}>
+								{({ header }) => (
+									<DataGrid.HeaderCell header={header}>
+										{({ label, sortTrigger, canSort }) => (
+											<div data-testid={`hdr-${header.column.id}`}>
+												<span data-testid='raw-label'>{label}</span>
+												{canSort ? sortTrigger : null}
+											</div>
+										)}
+									</DataGrid.HeaderCell>
+								)}
+							</DataGrid.HeaderRow>
+						)}
 					</DataGrid.Header>
 					<DataGrid.Body />
 				</DataGrid.Table>

@@ -108,9 +108,12 @@ const PACKAGES: readonly Package[] = [
 	{
 		name: '@ez-kit/data-grid-react',
 		entry: entryOf('data-grid/react/react'),
-		shakeable: [],
+		shakeable: ['@ez-kit/data-grid-core/virtualization'],
 		cases: [
-			{ imports: ['DataGrid'], pulls: ['@ez-kit/data-grid-core', '@ez-kit/data-grid-react'] },
+			{
+				imports: ['DataGrid'],
+				pulls: ['@ez-kit/data-grid-core', '@ez-kit/data-grid-core/virtualization', '@ez-kit/data-grid-react'],
+			},
 			{ imports: ['useFilters', 'FilterEditor'], pulls: ['@ez-kit/data-grid-core', '@ez-kit/data-grid-react'] },
 		],
 	},
@@ -532,9 +535,12 @@ describe('@ez-kit/data-grid-react', () => {
 	 * call site renders, while a grid composed from named components pays for the ones it names. If
 	 * a named import reached `FilterPanel`, the compound would be back and the saving with it.
 	 */
-	it('does not reach one through a named component export', async () => {
-		expect(await bundledCodeOf(ADAPTER_ENTRY, ['DataGridFooter'])).not.toContain(FILTER_PANEL_MARKER)
-	})
+	it.each(['DataGridFooter', 'DataGridRowCells', 'useDataGridRow'])(
+		'does not reach a compound member through %s',
+		async (name) => {
+			expect(await bundledCodeOf(ADAPTER_ENTRY, [name])).not.toContain(FILTER_PANEL_MARKER)
+		},
+	)
 
 	/**
 	 * The filter-panel hook shares its module with `FilterPanel`; a panel built on a kit's own
@@ -924,7 +930,11 @@ describe.each(['react', 'heroui', 'shadcn'])('@ez-kit/data-grid-%s and the optio
 it('classifies the dedicated shared adapter entry without the grid compound', async () => {
 	const entry = subpathEntryOf('data-grid/react/react', 'dnd-kit/index.js')
 	expect(await entryPointsPulledBy(entry, ['adapter'])).toEqual([
+		'@ez-kit/data-grid-core',
 		'@ez-kit/data-grid-react',
 		'@ez-kit/data-grid-react/dnd-kit',
 	])
+	const code = await bundledCodeOf(entry, ['adapter'])
+	expect(code).not.toContain('filter-panel')
+	expect(code).not.toContain(EDITING_MARKER)
 })
