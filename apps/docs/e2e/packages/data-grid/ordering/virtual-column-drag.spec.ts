@@ -82,18 +82,40 @@ test.describe('dragging a column past the horizontal window', () => {
 					const id = header.dataset.columnId
 					const cell = header.getBoundingClientRect()
 					if (id && id !== 'c1' && cell.left > box.left + 130 && cell.right < box.right - 130) {
-						return { id, x: (cell.left + cell.right) / 2, y: (cell.top + cell.bottom) / 2 }
+						return { x: (cell.left + cell.right) / 2, y: (cell.top + cell.bottom) / 2 }
 					}
 				}
 				return null
 			})
 			if (!target) throw new Error('No visible center column to release onto')
 			await page.mouse.move(target.x, target.y, { steps: 6 })
+
+			// The horizontal window and drag transforms can move headers after aiming. Read the
+			// header hit by the real release before the document sensor handles the drop.
+			const release = await port.evaluateHandle((element) => ({
+				columnId: new Promise<string | undefined>((resolve) => {
+					const document = element.ownerDocument
+					const view = document.defaultView
+					if (!view) throw new Error('The grid does not have a window')
+					view.addEventListener(
+						'pointerup',
+						(event) => {
+							const header = document
+								.elementFromPoint(event.clientX, event.clientY)
+								?.closest<HTMLElement>('[role="columnheader"]')
+							resolve(header && element.contains(header) ? header.dataset.columnId : undefined)
+						},
+						{ capture: true, once: true },
+					)
+				}),
+			}))
 			await page.mouse.up()
+			const columnId = await release.evaluate((sample) => sample.columnId)
+			await release.dispose()
 
 			const order = page.getByLabel('Committed column order')
 			const expected = Array.from({ length: 31 }, (_, index) => `c${String(index)}`)
-			const destination = expected.indexOf(target.id)
+			const destination = expected.findIndex((id) => id === columnId)
 			expect(destination).toBeGreaterThan(5)
 			expected.splice(1, 1)
 			expected.splice(destination, 0, 'c1')
