@@ -39,18 +39,18 @@ const columns = createColumns<RecordRow>(
 
 export function VirtualizedInteractionsExample() {
 	const [expanded, setExpanded] = useState(true)
+	const [prepended, setPrepended] = useState(false)
 	const [dynamic, setDynamic] = useState(true)
 	const [mounted, setMounted] = useState(true)
 	const [saves, setSaves] = useState(0)
 	const [filterValue, setFilterValue] = useState('')
-	const data = useMemo(
-		() =>
-			Array.from({ length: ROW_COUNT }, (_, index) => ({
-				id: `r${String(index)}`,
-				expanded: expanded && index === 0,
-			})),
-		[expanded],
-	)
+	const data = useMemo(() => {
+		const rows = Array.from({ length: ROW_COUNT }, (_, index) => ({
+			id: `r${String(index)}`,
+			expanded: expanded && index === 0,
+		}))
+		return prepended ? [{ id: 'prepended', expanded: false }, ...rows] : rows
+	}, [expanded, prepended])
 
 	return (
 		<section data-testid='interactions-fixture'>
@@ -61,6 +61,14 @@ export function VirtualizedInteractionsExample() {
 				}}
 			>
 				Replace data
+			</button>
+			<button
+				type='button'
+				onClick={() => {
+					setPrepended(true)
+				}}
+			>
+				Prepend row
 			</button>
 			<button
 				type='button'

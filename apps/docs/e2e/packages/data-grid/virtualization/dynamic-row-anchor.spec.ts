@@ -22,8 +22,8 @@ function viewport(port: Locator) {
 	})
 }
 
-for (const change of ['width', 'data', 'width near the end'] as const) {
-	test(`keeps the leading measured row at its offset after changing ${change}`, async ({ grid, page }) => {
+for (const change of ['resizing', 'replacing data', 'resizing near the end', 'prepending a row'] as const) {
+	test(`keeps the leading measured row at its offset after ${change}`, async ({ grid, page }) => {
 		await grid.open('virtualized-interactions')
 		const port = page.locator(PORT)
 		const first = port.locator('[data-row-id="r0"]')
@@ -38,15 +38,17 @@ for (const change of ['width', 'data', 'width near the end'] as const) {
 				for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame)
 			}, top)
 		}
-		if (change === 'width near the end') {
+		if (change === 'resizing near the end') {
 			await port.evaluate(async (element) => {
 				element.scrollTo({ top: element.scrollHeight - element.clientHeight - 100, behavior: 'instant' })
 				for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame)
 			})
 		}
 		const before = await viewport(port)
-		if (change === 'data') {
+		if (change === 'replacing data') {
 			await page.getByRole('button', { name: 'Replace data' }).click()
+		} else if (change === 'prepending a row') {
+			await page.getByRole('button', { name: 'Prepend row' }).click()
 		} else {
 			await page.locator('[data-slot="grid-root"]').evaluate((root) => {
 				if (!root.parentElement) throw new Error('Missing grid container')
@@ -54,7 +56,7 @@ for (const change of ['width', 'data', 'width near the end'] as const) {
 			})
 		}
 		await expect.poll(async () => (await viewport(port)).scrollTop).not.toBe(before.scrollTop)
-		if (change === 'width near the end') {
+		if (change === 'resizing near the end') {
 			await expect.poll(async () => (await viewport(port)).scrollTop).toBeGreaterThan(before.maximum)
 		}
 		await expect.poll(async () => (await viewport(port)).row).toBe(before.row)

@@ -28,6 +28,7 @@ describe('dynamic row measurements', () => {
 			resizeItem,
 			measure: vi.fn(),
 			getVirtualItemForOffset: () => leading,
+			getVirtualItems: () => [leading],
 			getTotalSize: () => leading.end,
 			get measurementsCache() {
 				return [undefined, leading]
@@ -83,6 +84,7 @@ describe('dynamic row measurements', () => {
 			scrollElement: null,
 			resizeItem,
 			measure,
+			getVirtualItems: () => [],
 		} as unknown as Virtualizer<HTMLDivElement, Element>
 		const indexes = new Map([['row', 0]])
 		const table = document.createElement('table')

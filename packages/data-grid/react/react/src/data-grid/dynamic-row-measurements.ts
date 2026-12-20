@@ -70,7 +70,7 @@ function createMeasurements(virtualizer: RowVirtualizer) {
 		const offset = scrollOffset()
 		// In-flow sections are accounted for in scrollMargin. Sticky bands occupy the
 		// same space before the center rows and over the viewport, so those offsets cancel.
-		anchor.capture(offset, offset > 0 ? virtualizer.getVirtualItemForOffset(offset) : undefined)
+		anchor.capture(virtualizer, offset)
 		dirty.clear()
 		for (const id of roots.keys()) setFloor(id, undefined)
 		virtualizer.measure()
@@ -164,6 +164,9 @@ function createMeasurements(virtualizer: RowVirtualizer) {
 			}
 		},
 		reset,
+		remember() {
+			anchor.remember(virtualizer)
+		},
 		dispose() {
 			if (heights.clear()) virtualizer.measure()
 		},
@@ -209,5 +212,7 @@ export function useDynamicRowMeasurements({
 	useSafeLayoutEffect(() => {
 		measurements?.reset()
 	}, [measurements, data, columns, layout])
+	// Keep the committed window until a data reset has captured its anchor.
+	useSafeLayoutEffect(() => measurements?.remember())
 	return measurements
 }

@@ -3,23 +3,34 @@ type VirtualRowAnchorHost = {
 	scrollElement: { scrollTop: number; scrollHeight: number; clientHeight: number } | null
 	measurementsCache: readonly RowPosition[]
 	getTotalSize: () => number
+	getVirtualItems: () => readonly RowPosition[]
+	getVirtualItemForOffset: (offset: number) => RowPosition | undefined
 	scrollToOffset: (offset: number, options: { behavior: 'instant' }) => void
 }
 
 /** Keep the same point in a logical row while its preceding measurements are reset. */
 export function createVirtualRowAnchor() {
 	let pending: { id: string; displacement: number; offset: number; retries: number } | undefined
+	let rendered: readonly RowPosition[] = []
 	const active = (offset: number): boolean => {
 		if (pending?.offset !== offset) pending = undefined
 		return pending !== undefined
 	}
 	return {
-		capture(offset: number, item: RowPosition | undefined) {
+		capture(host: VirtualRowAnchorHost, offset: number) {
 			if (pending?.offset === offset) return
+			const item =
+				offset > 0
+					? (rendered.find(({ start, size }) => offset >= start && offset < start + size) ??
+						host.getVirtualItemForOffset(offset))
+					: undefined
 			pending =
 				typeof item?.key === 'string' && offset >= item.start
 					? { id: item.key, displacement: offset - item.start, offset, retries: 3 }
 					: undefined
+		},
+		remember(host: VirtualRowAnchorHost) {
+			rendered = host.getVirtualItems()
 		},
 		active,
 		restore(host: VirtualRowAnchorHost, indexes: ReadonlyMap<string, number>, measureMounted: () => void): boolean {
@@ -46,6 +57,7 @@ export function createVirtualRowAnchor() {
 		},
 		clear() {
 			pending = undefined
+			rendered = []
 		},
 	}
 }
