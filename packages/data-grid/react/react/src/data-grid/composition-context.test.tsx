@@ -53,28 +53,18 @@ describe('useDataGridHeaderCell', () => {
 			>
 				<DataGrid.Table>
 					<DataGrid.Header>
-						{({ headerGroups }) =>
-							headerGroups.map((group) => (
-								<DataGrid.HeaderRow
-									key={group.id}
-									headerGroup={group}
-								>
-									{({ headers }) =>
-										headers.map((header) => (
-											<DataGrid.HeaderCell
-												key={header.id}
-												header={header}
-											>
-												{(args) => {
-													if (header.column.id === 'name') fromRenderArgs = args
-													return <Probe />
-												}}
-											</DataGrid.HeaderCell>
-										))
-									}
-								</DataGrid.HeaderRow>
-							))
-						}
+						{({ headerGroup: group }) => (
+							<DataGrid.HeaderRow headerGroup={group}>
+								{({ header }) => (
+									<DataGrid.HeaderCell header={header}>
+										{(args) => {
+											if (header.column.id === 'name') fromRenderArgs = args
+											return <Probe />
+										}}
+									</DataGrid.HeaderCell>
+								)}
+							</DataGrid.HeaderRow>
+						)}
 					</DataGrid.Header>
 					<DataGrid.Body />
 				</DataGrid.Table>
@@ -101,25 +91,15 @@ describe('useDataGridHeaderCell', () => {
 			>
 				<DataGrid.Table>
 					<DataGrid.Header>
-						{({ headerGroups }) =>
-							headerGroups.map((group) => (
-								<DataGrid.HeaderRow
-									key={group.id}
-									headerGroup={group}
-								>
-									{({ headers }) =>
-										headers.map((header) => (
-											<DataGrid.HeaderCell
-												key={header.id}
-												header={header}
-											>
-												<HeaderCellBody />
-											</DataGrid.HeaderCell>
-										))
-									}
-								</DataGrid.HeaderRow>
-							))
-						}
+						{({ headerGroup: group }) => (
+							<DataGrid.HeaderRow headerGroup={group}>
+								{({ header }) => (
+									<DataGrid.HeaderCell header={header}>
+										<HeaderCellBody />
+									</DataGrid.HeaderCell>
+								)}
+							</DataGrid.HeaderRow>
+						)}
 					</DataGrid.Header>
 					<DataGrid.Body />
 				</DataGrid.Table>
@@ -151,86 +131,41 @@ describe('useDataGridHeaderCell', () => {
 })
 
 describe('useDataGridRow', () => {
-	it('gives a static child the default cells the row would have rendered', () => {
-		function RowBody() {
-			const { row, content } = useDataGridRow<User>()
-			return (
-				<>
-					{content}
-					<td data-slot='td'>note for {row.original.name}</td>
-				</>
-			)
+	it('makes the item row available from a descendant of a standalone Row', () => {
+		function RowMarker() {
+			const { row } = useDataGridRow<User>()
+			return <span>note for {row.original.name}</span>
 		}
 
-		const { getByText, container } = renderWithComponents(
+		const { getByText } = renderWithComponents(
 			<DataGrid
 				features={TEST_FEATURES}
 				data={DATA}
 				columns={COLUMNS}
 			>
-				<DataGrid.Table>
-					<DataGrid.Header />
-					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
+				<DataGrid.Table<User>>
+					{({ table }) => (
+						<tbody>
+							{table.getRowModel().rows.map((row) => (
 								<DataGrid.Row
 									key={row.id}
 									row={row}
 								>
-									<RowBody />
+									{({ cell }) => (
+										<DataGrid.Cell cell={cell}>
+											{cell.column.id === 'name' ? <RowMarker /> : String(cell.getValue())}
+										</DataGrid.Cell>
+									)}
 								</DataGrid.Row>
-							))
-						}
-					</DataGrid.Body>
+							))}
+						</tbody>
+					)}
 				</DataGrid.Table>
 			</DataGrid>,
 		)
 
-		expect(getByText('note for Ada')).toBeTruthy()
-		// Two data columns plus the appended cell, per row.
-		expect(container.querySelectorAll("tbody tr:first-child [data-slot='td']").length).toBe(3)
-		expect(getByText('Ada')).toBeTruthy()
+		expect(getByText('note for Ada')).toBeInTheDocument()
 	})
-
-	it('does not build the default cells when nothing reads `content`', () => {
-		const countCell = vi.fn()
-		function CountingCell() {
-			countCell()
-			return null
-		}
-		function RowBody() {
-			// Reads the row, never `content` — the skip the static-children branch always had.
-			const { row } = useDataGridRow<User>()
-			return <td data-slot='td'>only {row.original.name}</td>
-		}
-
-		renderWithComponents(
-			<DataGrid
-				features={TEST_FEATURES}
-				data={DATA}
-				columns={createColumns<User>([{ accessorKey: 'name', header: 'Name', cell: { component: CountingCell } }])}
-			>
-				<DataGrid.Table>
-					<DataGrid.Header />
-					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									<RowBody />
-								</DataGrid.Row>
-							))
-						}
-					</DataGrid.Body>
-				</DataGrid.Table>
-			</DataGrid>,
-		)
-
-		expect(countCell).not.toHaveBeenCalled()
-	})
-
 	it('throws outside a row', () => {
 		function Stray() {
 			useDataGridRow()
@@ -246,7 +181,7 @@ describe('useDataGridRow', () => {
 					<Stray />
 				</DataGrid>,
 			)
-		}).toThrow('useDataGridRow() must be called inside <DataGrid.Row>.')
+		}).toThrow('useDataGridRow() must be called inside a <DataGrid.Body> item or <DataGrid.Row>.')
 	})
 })
 
@@ -268,26 +203,15 @@ describe('useDataGridCell', () => {
 				<DataGrid.Table>
 					<DataGrid.Header />
 					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									{({ cells }) =>
-										cells.map((cell) => (
-											<DataGrid.Cell
-												key={cell.id}
-												cell={cell}
-												row={row}
-											>
-												<CellBody />
-											</DataGrid.Cell>
-										))
-									}
-								</DataGrid.Row>
-							))
-						}
+						{({ row }) => (
+							<DataGrid.Row row={row}>
+								{({ cell }) => (
+									<DataGrid.Cell cell={cell}>
+										<CellBody />
+									</DataGrid.Cell>
+								)}
+							</DataGrid.Row>
+						)}
 					</DataGrid.Body>
 				</DataGrid.Table>
 			</DataGrid>,
@@ -317,8 +241,8 @@ describe('useDataGridCell', () => {
 	})
 })
 
-describe('render props still work unchanged', () => {
-	it('a render function receives the object the context publishes', () => {
+describe('item render props', () => {
+	it('a render function receives the cell in each row', () => {
 		const seen: DataGridRowRenderArgs[] = []
 		renderWithComponents(
 			<DataGrid
@@ -329,25 +253,19 @@ describe('render props still work unchanged', () => {
 				<DataGrid.Table>
 					<DataGrid.Header />
 					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									{(args) => {
-										seen.push(args)
-										return args.content
-									}}
-								</DataGrid.Row>
-							))
-						}
+						{({ row }) => (
+							<DataGrid.Row row={row}>
+								{(args) => {
+									seen.push(args)
+									return <DataGrid.Cell cell={args.cell} />
+								}}
+							</DataGrid.Row>
+						)}
 					</DataGrid.Body>
 				</DataGrid.Table>
 			</DataGrid>,
 		)
 
-		expect(seen.length).toBe(2)
-		expect(seen[0]?.cells.length).toBe(2)
+		expect(seen.map(({ cell }) => cell.column.id)).toEqual(['name', 'age', 'name', 'age'])
 	})
 })

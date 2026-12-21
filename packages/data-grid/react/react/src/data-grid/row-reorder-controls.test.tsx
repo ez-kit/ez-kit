@@ -86,7 +86,7 @@ describe('ordering.row.controls', () => {
 		renderGrid('drag', { adapter: true })
 		expect(stepEntries()).toHaveLength(0)
 
-		fireEvent.keyDown(screen.getByText('Alice'), { key: 'ArrowDown', altKey: true })
+		expect(fireEvent.keyDown(screen.getByText('Alice'), { key: 'ArrowDown', altKey: true })).toBe(false)
 
 		expect(renderedIds()).toEqual(['2', '1', '3'])
 	})
@@ -94,7 +94,7 @@ describe('ordering.row.controls', () => {
 	it('keeps Alt+Arrow under `false`, where the row offers nothing', () => {
 		renderGrid(false, { adapter: true })
 
-		fireEvent.keyDown(screen.getByText('Carol'), { key: 'ArrowUp', altKey: true })
+		expect(fireEvent.keyDown(screen.getByText('Carol'), { key: 'ArrowUp', altKey: true })).toBe(false)
 
 		expect(renderedIds()).toEqual(['1', '3', '2'])
 	})

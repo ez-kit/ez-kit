@@ -7,7 +7,6 @@ import {
 	GROUP_COLUMN_ID,
 	SELECTION_COLUMN_ID,
 } from '@ez-kit/data-grid-core'
-import { useEffect } from 'react'
 
 import { useCellTypes } from '../cell-types-context'
 import { useGridComponents } from '../components-context'
@@ -18,8 +17,11 @@ import { useColumnPin } from '../utils/use-column-pin'
 
 import { ActionsCell } from './actions-cell'
 import { getAlignAttrs } from './align-attrs'
+import { EDITING_CELL_ATTR, markEditorKeyEvent, useEvictedEditorFocus } from './cell-edit-session'
+import { useColumnTrackAttrs } from './column-window-context'
 import { CellProvider } from './composition-context'
 import { flexRender } from './flex-render'
+import { inlineInputText } from './inline-input-text'
 import {
 	isItemsColumn,
 	isStaticItemsColumn,
@@ -32,7 +34,6 @@ import { useCellNavigationProps } from './keyboard-navigation'
 import { RowDragHandle } from './row-drag-handle'
 import { useDataGridTable, useDataGridState, useRenderCallbackState } from './table-context'
 import { useCellFlash } from './use-cell-flash'
-import { useGridEventListener, useGridEventRoot } from './use-grid-event-listener'
 import { columnNameOf, VisuallyHiddenLabel } from './visually-hidden'
 
 import type { CellTypeRegistry, CellViewProps } from '../cell-types-context'
@@ -73,7 +74,6 @@ export type DataGridCellRenderArgs<TRow extends object = ErasedRow> = {
 
 export type DataGridCellProps<TRow extends object = ErasedRow> = {
 	cell: Cell<GridFeatures, TRow>
-	row: Row<GridFeatures, TRow>
 	/**
 	 * Custom content for this one cell, rendered inside the kit's `Td` — so the cell keeps its
 	 * pinning offset, its `data-*` attributes and its `cellClassName`.
@@ -88,13 +88,15 @@ export type DataGridCellProps<TRow extends object = ErasedRow> = {
 	 *
 	 * @example — wrap the default rather than replace it
 	 * ```tsx
-	 * <DataGrid.Cell cell={cell} row={row}>
+	 * <DataGrid.Cell cell={cell}>
 	 *   {({ content, value }) => <Tooltip title={String(value)}>{content}</Tooltip>}
 	 * </DataGrid.Cell>
 	 * ```
 	 */
 	children?: ReactNode | ((args: DataGridCellRenderArgs<TRow>) => ReactNode)
 }
+
+type ResolvedCellProps<TRow extends object> = DataGridCellProps<TRow> & { row: Row<GridFeatures, TRow> }
 
 /** The chrome a body cell wears regardless of what it renders: pin offsets, alignment, class. */
 type CellChrome = {
@@ -106,7 +108,13 @@ type CellChrome = {
 	 * and every one of them needs it, and the two that resolved their own class are exactly the
 	 * bug that note records.
 	 */
-	navigation: { role?: string; tabIndex?: number }
+	navigation: {
+		role?: string
+		tabIndex?: number
+		'data-column-id': string
+		'aria-colindex'?: number
+		'data-column-track'?: 'true'
+	}
 	pinVars: CSSProperties
 	pinned: false | ColumnPinSide
 	pinnedAttrs: { 'data-pinned'?: ColumnPinSide }
@@ -132,19 +140,6 @@ type CellChrome = {
 
 const EMPTY_ERRORS: readonly string[] = Object.freeze([])
 
-/** Marks the one cell currently open for editing, so a pointer or focus event can be placed. */
-const EDITING_CELL_ATTR = 'data-editing-cell'
-
-/**
- * Layers a kit renders in a portal on the editor's behalf — a select's listbox, a date picker's
- * dialog. They sit outside the cell in the DOM while belonging to it, so interacting with one must
- * not read as leaving the edit. Covers react-aria (heroui) and radix (shadcn) overlays alike.
- */
-const OVERLAY_SELECTOR = '[role="dialog"], [role="listbox"], [role="menu"], [data-radix-popper-content-wrapper]'
-
-/** What an opened cell hands the caret to. Ordered by document position, so the first one wins. */
-const FOCUSABLE_SELECTOR = 'input, select, textarea, button, [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
-
 /**
  * Renders a single table body cell.
  *
@@ -159,8 +154,9 @@ const FOCUSABLE_SELECTOR = 'input, select, textarea, button, [contenteditable="t
  * `position: sticky` + offsets.
  */
 
-export function DataGridCell<TRow extends object = ErasedRow>({ cell, row, children }: DataGridCellProps<TRow>) {
+export function DataGridCell<TRow extends object = ErasedRow>({ cell, children }: DataGridCellProps<TRow>) {
 	useRenderCallbackState(typeof children === 'function')
+	const { row } = cell
 	const meta = cell.column.columnDef.meta
 	// `children` is forwarded rather than diverted to a branch of its own. A cell's content is
 	// decided by which branch renders it — system control, inline editor, view renderer — and
@@ -190,7 +186,7 @@ export function DataGridCell<TRow extends object = ErasedRow>({ cell, row, child
 
 // ── system columns ──────────────────────────────────────────────────────────
 
-function SystemCell<TRow extends object>({ cell, row, children }: DataGridCellProps<TRow>) {
+function SystemCell<TRow extends object>({ cell, row, children }: ResolvedCellProps<TRow>) {
 	const columnId = cell.column.id
 	const chrome = useCellChrome(cell)
 	const { Td } = useGridComponents().core
@@ -271,7 +267,7 @@ function SystemCell<TRow extends object>({ cell, row, children }: DataGridCellPr
 	return null
 }
 
-type SystemSubProps<TRow extends object> = DataGridCellProps<TRow> & {
+type SystemSubProps<TRow extends object> = ResolvedCellProps<TRow> & {
 	chrome: CellChrome
 }
 
@@ -490,7 +486,7 @@ function groupLabelOf(value: unknown, blank: string): string {
 
 // ── data columns ────────────────────────────────────────────────────────────
 
-function BodyDataCell<TRow extends object>({ cell, row, children }: DataGridCellProps<TRow>) {
+function BodyDataCell<TRow extends object>({ cell, row, children }: ResolvedCellProps<TRow>) {
 	const table = useDataGridTable()
 	const { Td } = useGridComponents().core
 	const cellTypes = useCellTypes()
@@ -734,7 +730,7 @@ function AggregatedCell<TRow extends object>({ cell, row, chrome, children }: Sy
 	)
 }
 
-type EditingCellProps<TRow extends object> = DataGridCellProps<TRow> & {
+type EditingCellProps<TRow extends object> = ResolvedCellProps<TRow> & {
 	editMode: EditingMode
 	cellId: string
 	chrome: CellChrome
@@ -761,6 +757,7 @@ function EditingCell<TRow extends object>({ cell, row, editMode, cellId, chrome,
 	const meta = cell.column.columnDef.meta
 
 	const value = useDataGridState((s) => s.editing.values[columnId])
+	const session = useDataGridState((s) => s.editing.initialValues)
 	const rawErrors = useDataGridState((s) => s.editing.errors[columnId])
 	const isValidating = useDataGridState((s) => s.editing.commitStatus === CommitStatus.Validating)
 
@@ -772,48 +769,8 @@ function EditingCell<TRow extends object>({ cell, row, editMode, cellId, chrome,
 
 	const onBlur = () => void table.editing.validateField(columnId)
 
-	// Cell mode has no Save / Cancel pair — the actions column stays out of it — so leaving the
-	// cell is the commit, and the keyboard is the deliberate way out: Enter commits, Escape
-	// abandons (without which a mis-typed value could not be abandoned at all).
-	//
-	// All of it is listened for on the document rather than bound to the `Td` or the input: a kit's
-	// `Td` need not forward handlers (heroui's wraps react-aria's `Cell`, which drops them) and a
-	// custom `editing.component` inherits the behaviour without wiring anything. Only ever one cell
-	// edit is open, and this effect lives exactly as long as it does.
 	const isCellEdit = editMode === EditingMode.Cell
-	const getGridRoot = useGridEventRoot()
-	useGridEventListener(
-		'keydown',
-		(event) => {
-			if (event.defaultPrevented) return
-			if (event.key === 'Enter') {
-				event.preventDefault()
-				void table.editing.commitCell()
-			} else if (event.key === 'Escape') {
-				event.preventDefault()
-				table.editing.cancel()
-			}
-		},
-		{ enabled: isCellEdit },
-	)
-
-	const commitOnLeave = (event: Event): void => {
-		const target = event.target
-		if (target instanceof Element) {
-			const editCell = getGridRoot()?.querySelector(`[${EDITING_CELL_ATTR}]`)
-			if (editCell?.contains(target) || target.closest(OVERLAY_SELECTOR) !== null) return
-		}
-		void table.editing.commitCell()
-	}
-	useGridEventListener('pointerdown', commitOnLeave, { enabled: isCellEdit, capture: true, outside: true })
-	useGridEventListener('focusin', commitOnLeave, { enabled: isCellEdit, capture: true, outside: true })
-	useEffect(() => {
-		if (!isCellEdit) return
-		const cellEl = getGridRoot()?.querySelector(`[${EDITING_CELL_ATTR}]`)
-		if (cellEl && !cellEl.contains(document.activeElement)) {
-			cellEl.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus()
-		}
-	}, [isCellEdit, getGridRoot])
+	useEvictedEditorFocus(isCellEdit, table.store, session)
 
 	/** The column's header text — this control's accessible name while the cell is being edited. */
 	const fieldName = columnNameOf(cell.column.columnDef.header, columnId)
@@ -821,6 +778,7 @@ function EditingCell<TRow extends object>({ cell, row, editMode, cellId, chrome,
 	const fieldState: FieldState = {
 		id: cellId,
 		value,
+		inputText: inlineInputText(table, session, columnId, value),
 		onChange: (v: unknown) => {
 			table.editing.setValue(columnId, v)
 		},
@@ -841,7 +799,8 @@ function EditingCell<TRow extends object>({ cell, row, editMode, cellId, chrome,
 			{...chrome.alignAttrs}
 			{...chrome.classNameAttr}
 			{...(fieldError ? { 'data-error': true } : {})}
-			{...(isCellEdit ? { [EDITING_CELL_ATTR]: '' } : {})}
+			data-grid-editor=''
+			{...(isCellEdit ? { [EDITING_CELL_ATTR]: '', onKeyDownCapture: markEditorKeyEvent } : {})}
 		>
 			{renderCellContent(
 				children,
@@ -879,8 +838,9 @@ function EditingCell<TRow extends object>({ cell, row, editMode, cellId, chrome,
  */
 function useCellChrome<TRow extends object>(cell: Cell<GridFeatures, TRow>): CellChrome {
 	const pin = useColumnPin(cell.column)
-	const navigation = useCellNavigationProps('gridcell')
-	return { ...getCellChrome(cell, pin), navigation }
+	const { style, ...track } = useColumnTrackAttrs(cell.column.id)
+	const navigation = { ...useCellNavigationProps('gridcell'), ...track, 'data-column-id': cell.column.id }
+	return { ...getCellChrome(cell, pin), pinVars: style ? { ...pin.pinVars, ...style } : pin.pinVars, navigation }
 }
 
 function getCellChrome<TRow extends object>(

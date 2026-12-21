@@ -1,4 +1,4 @@
-import { defaultMessages, GridDirection, RowActionsPlacement } from '@ez-kit/data-grid-core'
+import { defaultMessages, GridDirection, normalizeVirtualization, RowActionsPlacement } from '@ez-kit/data-grid-core'
 
 import { DATA_GRID_DEFAULTS } from './defaults'
 
@@ -12,12 +12,21 @@ import type {
 	NormalizedGlobalFilteringConfig,
 	NormalizedInfiniteConfig,
 	NormalizedSelectionBarConfig,
-	NormalizedVirtualizationConfig,
 	RowPropsResolver,
 } from './use-data-grid'
 import type { ReorderAffordances } from './utils/reorder-mode'
-import type { ColumnStateApi, GridMessages, GridOptions, ReorderMode, RowPinningConfig } from '@ez-kit/data-grid-core'
+import type {
+	ColumnStateApi,
+	GridMessages,
+	GridOptions,
+	NormalizedVirtualizationConfig,
+	ReorderMode,
+	RowPinningConfig,
+} from '@ez-kit/data-grid-core'
 import type { ComponentType, ReactNode } from 'react'
+
+export { normalizeVirtualization }
+export type { NormalizedVirtualizationConfig } from '@ez-kit/data-grid-core'
 
 /**
  * Everything `useDataGrid` decided, in one typed place.
@@ -298,17 +307,7 @@ export type ResolvedGridOptions = {
 	 * through the same "omitted means on" helper.
 	 */
 	fallbacks: NormalizedFallbacksConfig
-	/**
-	 * Row virtualization config, **normalized**. `undefined` when virtualization is off.
-	 *
-	 * This name is the one collision between core's `GridOptions` and this object where both
-	 * sides held the same option, and **react's wins outright**: core passes the option through
-	 * unresolved (`boolean | VirtualizationConfig`), every one of this package's seven readers
-	 * wants the normalized shape, and `true` versus `{ row: {…} }` are both truthy — so a merged
-	 * bag carrying both would hand a reader the other shape with nothing to notice it by. Core's
-	 * unresolved value is therefore **dropped rather than renamed**: it is the same option one
-	 * step earlier, and keeping it would put a second answer beside the first.
-	 */
+	/** Each enabled axis has its own normalized config. */
 	virtualization?: NormalizedVirtualizationConfig | undefined
 }
 
@@ -335,6 +334,7 @@ export function defaultResolvedGridOptions(core?: GridOptions<never>): ResolvedG
 		// table driven through the compound components, or a test double).
 		rowActions: core?.rowActions ?? { placement: RowActionsPlacement.Inline },
 		direction: core?.direction ?? GridDirection.Ltr,
+		virtualization: normalizeVirtualization(core?.virtualization),
 		...(core?.columnState !== undefined ? { columnState: core.columnState } : {}),
 		layout: { stickyHeader: false, footer: false, stickyFooter: false },
 		ordering: {

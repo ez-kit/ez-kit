@@ -10,15 +10,17 @@ does a kit of your own.
 
 ## State semantics
 
-| Attribute              | Where                     | When it is written                                                                                                                                                                              |
-| ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aria-sort`            | the column's header cell  | On a column that **can** sort. `'none'` means "sortable, not sorted", so an unsortable column gets no attribute rather than `'none'`.                                                           |
-| `aria-selected`        | the row                   | On a row that can be selected. A grid with no selection writes nothing, rather than announcing every row as selectable and none as chosen.                                                      |
-| `aria-multiselectable` | the table                 | Multi-row selection, on a grid that owns its own `role="grid"` — see [Roles and focus](#roles-and-focus).                                                                                       |
-| `aria-expanded`        | the row                   | On a row that **can** expand — a tree parent, or a row with a sub-content panel. `false` means "expandable, currently closed", so a row that never opens gets no attribute rather than `false`. |
-| `aria-rowcount`        | the table                 | Only when the DOM holds **less** than the whole row set: paginated, virtualized or infinite. ARIA is explicit that a complete table needs neither this nor `aria-rowindex`.                     |
-| `aria-rowindex`        | every header and body row | Alongside `aria-rowcount`, 1-based over the whole set. The header rows take the first indices, because ARIA counts them.                                                                        |
-| `aria-busy`            | the table                 | While the grid is pending or refetching.                                                                                                                                                        |
+| Attribute              | Where                                 | When it is written                                                                                                                                                                              |
+| ---------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aria-sort`            | the column's header cell              | On a column that **can** sort. `'none'` means "sortable, not sorted", so an unsortable column gets no attribute rather than `'none'`.                                                           |
+| `aria-selected`        | the row                               | On a row that can be selected. A grid with no selection writes nothing, rather than announcing every row as selectable and none as chosen.                                                      |
+| `aria-multiselectable` | the table                             | Multi-row selection, on a grid that owns its own `role="grid"` — see [Roles and focus](#roles-and-focus).                                                                                       |
+| `aria-expanded`        | the row                               | On a row that **can** expand — a tree parent, or a row with a sub-content panel. `false` means "expandable, currently closed", so a row that never opens gets no attribute rather than `false`. |
+| `aria-rowcount`        | the table                             | Only when the DOM holds **less** than the whole row set: paginated, row-windowed or infinite. ARIA is explicit that a complete table needs neither this nor `aria-rowindex`.                    |
+| `aria-rowindex`        | every header and body row             | Alongside `aria-rowcount`, 1-based over the whole set. The header rows take the first indices, because ARIA counts them.                                                                        |
+| `aria-colcount`        | the table                             | The number of visible logical columns in a column-windowed grid, including pinned and system columns.                                                                                           |
+| `aria-colindex`        | mounted header, body and footer cells | The one-based position in visual order. Column windowing can leave gaps between indices.                                                                                                        |
+| `aria-busy`            | the table                             | While the grid is pending or refetching.                                                                                                                                                        |
 
 ### The unknown total
 
@@ -56,6 +58,16 @@ Two arrangements, decided by the kit rather than by the grid config:
 - **HeroUI** — uses React Aria's collection for roles and focus management. A kit built on React
   Aria brings its own and must not be given a second.
 
+In a windowed grid, an explicit keyboard move can reveal a destination outside the mounted
+window. Home and End still use the logical start and end. Wheel, scrollbar and programmatic
+scrolls keep focus in place when its element remains mounted. If the element leaves the window,
+the grid keeps a reachable tab stop without focusing the item when it returns.
+
+<DataGridDocsExample exampleId='virtualized-navigation' />
+
+The example lets you reveal a distant cell by ID and test navigation with both virtual axes,
+pinned bands and right-to-left layout.
+
 `aria-multiselectable` follows that split: it is not an allowed attribute on `role="table"`, so the
 package writes it only where it owns the role. A React Aria kit's table is a `grid` on its own
 terms and its own collection answers for it.
@@ -80,8 +92,3 @@ a visually hidden `<label>`, which every kit component respects.
 - **`color-contrast` on heroui's header sort trigger** is below AA. It is a value in that kit's
   stylesheet and needs a design decision rather than a fix.
 - **No announcement for sorting or pagination.** Deliberate — see the live region above.
-- **No `aria-colcount` / `aria-colindex`.** By the same ARIA rule that makes `aria-rowcount`
-  conditional: the DOM holds every column the grid has. Hiding a column takes it out of the table
-  rather than out of the DOM, and pinning moves one without removing it, so there is no larger
-  column set for a reader to be told about. Column virtualization is what would change that, and is
-  the point at which to revisit this.

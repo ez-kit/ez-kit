@@ -26,4 +26,8 @@ Configure `create`, `update`, `delete` or `deleteMany` on the source and enable 
 grid feature. Mutation callbacks and invalidation use the shared collection layer. Existing native
 query options can be supplied through `createCollectionSource` from `@ez-kit/query-react/collection`.
 
+Connected grids support the bundle's item renderers and virtualization options. The table
+returned by `useDataGrid` can scroll by ID through `table.scroll`. Scroll commands use the
+current page and do not request additional data.
+
 [Connection guide](https://ez-kit-docs.vercel.app/docs/qc-react)

@@ -31,26 +31,11 @@ describe('DataGrid.Row / DataGrid.Cell slots', () => {
 				<DataGrid.Table>
 					<DataGrid.Header />
 					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									{({ cells }) =>
-										cells.slice(0, 1).map((cell) => (
-											<DataGrid.Cell
-												key={cell.id}
-												cell={cell}
-												row={row}
-											>
-												only one cell
-											</DataGrid.Cell>
-										))
-									}
-								</DataGrid.Row>
-							))
-						}
+						{({ row }) => (
+							<DataGrid.Row row={row}>
+								{({ cell }) => <DataGrid.Cell cell={cell}>{cell.column.id.toUpperCase()}</DataGrid.Cell>}
+							</DataGrid.Row>
+						)}
 					</DataGrid.Body>
 				</DataGrid.Table>
 			</DataGrid>,
@@ -58,8 +43,8 @@ describe('DataGrid.Row / DataGrid.Cell slots', () => {
 
 		const row = container.querySelector('[data-slot="tr"][data-row-id]')
 		expect(row).not.toBeNull()
-		expect(row?.querySelectorAll('[data-slot="td"]')).toHaveLength(1)
-		expect(row?.textContent).toBe('only one cell')
+		expect(row?.querySelectorAll('[data-slot="td"]')).toHaveLength(2)
+		expect(row?.textContent).toBe('NAMEAGE')
 	})
 
 	it('Cell children get the resolved value and keep the cell shell', () => {
@@ -71,26 +56,11 @@ describe('DataGrid.Row / DataGrid.Cell slots', () => {
 			>
 				<DataGrid.Table>
 					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									{({ cells }) =>
-										cells.map((cell) => (
-											<DataGrid.Cell
-												key={cell.id}
-												cell={cell}
-												row={row}
-											>
-												{({ value }) => <b>{String(value)}</b>}
-											</DataGrid.Cell>
-										))
-									}
-								</DataGrid.Row>
-							))
-						}
+						{({ row }) => (
+							<DataGrid.Row row={row}>
+								{({ cell }) => <DataGrid.Cell cell={cell}>{({ value }) => <b>{String(value)}</b>}</DataGrid.Cell>}
+							</DataGrid.Row>
+						)}
 					</DataGrid.Body>
 				</DataGrid.Table>
 			</DataGrid>,
@@ -124,26 +94,11 @@ describe('DataGrid.Cell — content', () => {
 			>
 				<DataGrid.Table>
 					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									{({ cells }) =>
-										cells.map((cell) => (
-											<DataGrid.Cell
-												key={cell.id}
-												cell={cell}
-												row={row}
-											>
-												{children}
-											</DataGrid.Cell>
-										))
-									}
-								</DataGrid.Row>
-							))
-						}
+						{({ row }) => (
+							<DataGrid.Row row={row}>
+								{({ cell }) => <DataGrid.Cell cell={cell}>{children}</DataGrid.Cell>}
+							</DataGrid.Row>
+						)}
 					</DataGrid.Body>
 				</DataGrid.Table>
 			</DataGrid>,
@@ -174,46 +129,5 @@ describe('DataGrid.Cell — content', () => {
 		const { container } = renderCell(({ content }) => content)
 
 		expect(container.querySelector('.age-cell')).not.toBeNull()
-	})
-})
-
-describe('DataGrid.Row — content', () => {
-	it('hands back the default cells, so a custom row can add to them', () => {
-		const { container } = renderWithComponents(
-			<DataGrid
-				features={TEST_FEATURES}
-				data={DATA}
-				columns={COLUMNS}
-			>
-				<DataGrid.Table>
-					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									{({ content }) => (
-										<>
-											{content}
-											<td
-												data-slot='td'
-												data-testid='extra'
-											/>
-										</>
-									)}
-								</DataGrid.Row>
-							))
-						}
-					</DataGrid.Body>
-				</DataGrid.Table>
-			</DataGrid>,
-		)
-
-		const row = container.querySelector('[data-slot="tr"][data-row-id]')
-		// The two column cells the grid would have built, plus the one this row appended.
-		expect(row?.querySelectorAll('[data-slot="td"]')).toHaveLength(3)
-		expect(row?.textContent).toContain('Ada')
-		expect(row?.querySelector('[data-testid="extra"]')).not.toBeNull()
 	})
 })

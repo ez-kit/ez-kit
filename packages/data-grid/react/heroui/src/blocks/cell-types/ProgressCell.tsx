@@ -1,9 +1,9 @@
 'use client'
 
 import { baseCellTypes } from '@ez-kit/data-grid-react/cell-types'
-import { Description, FieldError, Input, Label, NumberField, ProgressBar } from '@heroui/react'
+import { ProgressBar } from '@heroui/react'
 
-import { NumberFilterInput } from './NumberCell'
+import { NumberCellField, NumberFilterInput } from './NumberCell'
 
 import type { CellTypeDefinition, CellViewProps, FieldState, ProgressCellConfig } from '@ez-kit/data-grid-react'
 
@@ -27,25 +27,12 @@ function ProgressCellView({ value, config }: CellViewProps<ProgressCellConfig>) 
 }
 
 /** Progress (numeric) cell input on HeroUI v3. */
-function ProgressCellInput({ id, value, onChange, onBlur, label, description, errors }: FieldState) {
-	const hasError = errors.length > 0
-	const numericValue = typeof value === 'number' && !Number.isNaN(value) ? value : NaN
+function ProgressCellInput(props: FieldState) {
 	return (
-		<NumberField
-			value={numericValue}
-			onChange={(n) => {
-				onChange(Number.isNaN(n) ? undefined : n)
-			}}
-			isInvalid={hasError}
-		>
-			{label !== undefined && <Label htmlFor={id}>{label}</Label>}
-			<Input
-				id={id}
-				onBlur={onBlur}
-			/>
-			{description !== undefined && <Description>{description}</Description>}
-			{hasError && <FieldError>{errors[0]}</FieldError>}
-		</NumberField>
+		<NumberCellField
+			{...props}
+			withSteppers={false}
+		/>
 	)
 }
 

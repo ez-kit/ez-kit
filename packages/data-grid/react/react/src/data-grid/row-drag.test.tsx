@@ -6,6 +6,7 @@ import { createDataGrid } from '../create-data-grid'
 import { createColumns } from '../react-columns'
 import { TEST_COLUMNS, TEST_FEATURES, TEST_ROWS, testComponents } from '../test-utils'
 
+import { useDataGridRow } from './composition-context'
 import { DataGrid } from './data-grid'
 import { RowDragHandle } from './row-drag-handle'
 
@@ -116,10 +117,13 @@ describe('the row registers itself with the adapter', () => {
 		// a seed for a feature that is off waits in state and slices nothing.
 		renderDndGrid(adapter, { data, pagination: true, initialState: { pagination: { pageIndex: 2, pageSize: 2 } } })
 
-		expect(specs.filter((spec) => spec.axis === 'row').map((spec) => [spec.id, spec.index])).toEqual([
-			['5', 0],
-			['6', 1],
-		])
+		const rowIndices = new Map(specs.filter((spec) => spec.axis === 'row').map((spec) => [spec.id, spec.index]))
+		expect(rowIndices).toEqual(
+			new Map([
+				['5', 0],
+				['6', 1],
+			]),
+		)
 	})
 
 	/**
@@ -135,10 +139,13 @@ describe('the row registers itself with the adapter', () => {
 		]
 		renderDndGrid(adapter, { data, filtering: true, initialState: { columnFilters: [{ id: 'name', value: 'Al' }] } })
 
-		expect(specs.filter((spec) => spec.axis === 'row').map((spec) => [spec.id, spec.index])).toEqual([
-			['1', 0],
-			['3', 1],
-		])
+		const rowIndices = new Map(specs.filter((spec) => spec.axis === 'row').map((spec) => [spec.id, spec.index]))
+		expect(rowIndices).toEqual(
+			new Map([
+				['1', 0],
+				['3', 1],
+			]),
+		)
 	})
 
 	it('disables every row while row ordering is off', () => {
@@ -272,6 +279,31 @@ describe('the handle', () => {
 	})
 })
 
+function RowWithHandle() {
+	const { row, rowProps, dragHandle, isDragging } = useDataGridRow()
+	return (
+		<tr {...rowProps}>
+			<DataGrid.RowCells>
+				{({ cell }) => (
+					<DataGrid.Cell cell={cell}>
+						{({ content }) => (
+							<>
+								{cell.column.id === 'name' && (
+									<>
+										{dragHandle}
+										<span data-testid={`dragging-${row.id}`}>{String(isDragging)}</span>
+									</>
+								)}
+								{content}
+							</>
+						)}
+					</DataGrid.Cell>
+				)}
+			</DataGrid.RowCells>
+		</tr>
+	)
+}
+
 describe('the row’s render arguments', () => {
 	/*
 	 * The second door onto the same handle, and the reason the row owns the sortable rather than the
@@ -290,26 +322,7 @@ describe('the row’s render arguments', () => {
 				ordering={{ row: { column: false } }}
 			>
 				<DataGrid.Table>
-					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									{({ dragHandle, isDragging, content }) => (
-										<>
-											<td data-slot='td'>
-												{dragHandle}
-												<span data-testid={`dragging-${row.id}`}>{String(isDragging)}</span>
-											</td>
-											{content}
-										</>
-									)}
-								</DataGrid.Row>
-							))
-						}
-					</DataGrid.Body>
+					<DataGrid.Body>{() => <RowWithHandle />}</DataGrid.Body>
 				</DataGrid.Table>
 			</BoundDataGrid>,
 		)
@@ -331,23 +344,7 @@ describe('the row’s render arguments', () => {
 				ordering={{ row: false }}
 			>
 				<DataGrid.Table>
-					<DataGrid.Body>
-						{({ rows }) =>
-							rows.map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-								>
-									{({ dragHandle, content }) => (
-										<>
-											<td data-slot='td'>{dragHandle}</td>
-											{content}
-										</>
-									)}
-								</DataGrid.Row>
-							))
-						}
-					</DataGrid.Body>
+					<DataGrid.Body>{() => <RowWithHandle />}</DataGrid.Body>
 				</DataGrid.Table>
 			</BoundDataGrid>,
 		)
@@ -441,15 +438,12 @@ describe('the row element carries both refs', () => {
 			>
 				<DataGrid.Table>
 					<DataGrid.Body>
-						{({ rows }) =>
-							rows.slice(0, 1).map((row) => (
-								<DataGrid.Row
-									key={row.id}
-									row={row}
-									ref={rowRef}
-								/>
-							))
-						}
+						{({ row }) => (
+							<DataGrid.Row
+								row={row}
+								ref={row.id === '1' ? rowRef : undefined}
+							/>
+						)}
 					</DataGrid.Body>
 				</DataGrid.Table>
 			</BoundDataGrid>,

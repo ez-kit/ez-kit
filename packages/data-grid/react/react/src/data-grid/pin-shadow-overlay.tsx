@@ -20,6 +20,7 @@ type PinnedEdges = {
 }
 
 const NO_EDGES: PinnedEdges = { start: null, end: null }
+const WRAPPER_SELECTOR = '[data-slot="table-wrapper"]'
 
 /**
  * Measures where the pinned blocks actually END in the DOM, relative to the overlay.
@@ -40,16 +41,26 @@ const NO_EDGES: PinnedEdges = { start: null, end: null }
  * for the CSS to sort out. Under RTL the inline-start edge of the overlay is its `right`, and
  * the start-pinned block ends at its `left`.
  */
-function measurePinnedEdges(overlay: HTMLElement, isRtl: boolean): PinnedEdges {
+function measurePinnedEdges(
+	overlay: HTMLElement,
+	isRtl: boolean,
+	startId: string | undefined,
+	endId: string | undefined,
+): PinnedEdges {
 	const box = overlay.getBoundingClientRect()
 	if (box.width === 0) return NO_EDGES
 
 	const scope = overlay.parentElement ?? overlay
-	// DOM order is always [...start, ...centre, ...end], whatever the direction, so the last
-	// start-pinned header is the innermost one on that side in both.
-	const startCells = scope.querySelectorAll<HTMLElement>(START_PINNED_CELL)
-	const lastStart = startCells[startCells.length - 1]
-	const firstEnd = scope.querySelector<HTMLElement>(END_PINNED_CELL)
+	// A grouped header can contain a placeholder for a pinned leaf. Prefer the deepest
+	// instance of the innermost visible leaf on each side and ignore any nested grid.
+	const findLeaf = (selector: string, id: string | undefined) => {
+		if (id === undefined) return undefined
+		return Array.from(scope.querySelectorAll<HTMLElement>(selector))
+			.reverse()
+			.find((cell) => cell.dataset.columnId === id && cell.closest(WRAPPER_SELECTOR) === scope)
+	}
+	const lastStart = findLeaf(START_PINNED_CELL, startId)
+	const firstEnd = findLeaf(END_PINNED_CELL, endId)
 
 	if (isRtl) {
 		return {
@@ -104,8 +115,10 @@ export function PinShadowOverlay() {
 	const overlayRef = useRef<HTMLDivElement>(null)
 	const [edges, setEdges] = useState<PinnedEdges>(NO_EDGES)
 
-	const startCols = table.getStartLeafColumns()
-	const endCols = table.getEndLeafColumns()
+	const startCols = table.getStartVisibleLeafColumns()
+	const endCols = table.getEndVisibleLeafColumns()
+	const startId = startCols.at(-1)?.id
+	const endId = endCols[0]?.id
 
 	const startSize = startCols.reduce((acc, col) => acc + col.getSize(), 0)
 	const endSize = endCols.reduce((acc, col) => acc + col.getSize(), 0)
@@ -119,11 +132,12 @@ export function PinShadowOverlay() {
 		if (!overlay) return
 
 		const sync = () => {
-			const next = measurePinnedEdges(overlay, isRtl)
+			const next = measurePinnedEdges(overlay, isRtl, startId, endId)
 			setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next))
 		}
 
 		sync()
+		if (typeof ResizeObserver === 'undefined') return
 		const observer = new ResizeObserver(sync)
 		observer.observe(overlay)
 		const scope = overlay.parentElement
@@ -131,7 +145,7 @@ export function PinShadowOverlay() {
 		return () => {
 			observer.disconnect()
 		}
-	}, [startSize, endSize, startCols.length, endCols.length, isRtl])
+	}, [startSize, endSize, startId, endId, isRtl])
 
 	if (startCols.length === 0 && endCols.length === 0) return null
 

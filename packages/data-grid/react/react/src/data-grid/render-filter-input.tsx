@@ -76,6 +76,7 @@ export type RenderFilterInputArgs<TRow extends object = ErasedRow> = {
 	 * Optional so callers and tests that construct a target by hand need not fabricate a table.
 	 */
 	table?: DataTable<GridFeatures, TRow>
+	retainPending?: boolean
 	/**
 	 * The target's filter model, when the caller already resolved it — the filter panel does, to
 	 * hand the same model to a consumer. Resolved here otherwise.
@@ -184,6 +185,7 @@ function ScalarFilterInput(args: RenderFilterInputArgs & { model: FilterModel })
 		context,
 		table,
 		scope: { axis: 'columnFilters', id: target.id },
+		retainPending: args.retainPending ?? false,
 		read: () => {
 			const value = target.getValue()
 			return model.hasOperators ? (value as StructuredFilterValue | undefined)?.value : value

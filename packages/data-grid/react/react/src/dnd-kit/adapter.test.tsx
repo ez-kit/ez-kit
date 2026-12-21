@@ -44,7 +44,10 @@ import type * as SortableModule from '@dnd-kit/react/sortable'
  * same direction at the same boundary.
  */
 /** A manager as an allowed hover reads it: the registry, plus the promise a render settles. */
-type RenderingManager = SortableManager & { renderer: { rendering: Promise<void> } }
+type RenderingManager = SortableManager & {
+	registry: { plugins: Map<typeof Feedback, Feedback> }
+	renderer: { rendering: Promise<void> }
+}
 
 type CapturedHandlers = {
 	onDragStart?: (event: SortableDragEndEvent, manager: SortableManager) => void
@@ -913,7 +916,10 @@ describe('remembering the hover and the anchor', () => {
 
 	/** A registry whose order is the array's order, all of it in one group. */
 	const orderOf = (ids: string[]): RenderingManager => ({
-		registry: { droppables: ids.map((id, index) => ({ id: sortableId(id), sortable: { index, group: GROUP } })) },
+		registry: {
+			droppables: ids.map((id, index) => ({ id: sortableId(id), sortable: { index, group: GROUP } })),
+			plugins: new Map(),
+		},
 		renderer: { rendering: Promise.resolve() },
 	})
 
@@ -1504,7 +1510,10 @@ describe('announcing a drag', () => {
 
 	/** A registry whose order is the array's order, all of it in one group. */
 	const orderOf = (ids: string[]): RenderingManager => ({
-		registry: { droppables: ids.map((id, index) => ({ id: sortableId(id), sortable: { index, group: GROUP } })) },
+		registry: {
+			droppables: ids.map((id, index) => ({ id: sortableId(id), sortable: { index, group: GROUP } })),
+			plugins: new Map(),
+		},
 		renderer: { rendering: Promise.resolve() },
 	})
 

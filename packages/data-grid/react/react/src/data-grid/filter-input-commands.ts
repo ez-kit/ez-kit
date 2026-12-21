@@ -2,6 +2,13 @@
 export type FilterInputScope = { axis: 'columnFilters'; id?: string } | { axis: 'globalFilter' }
 
 type Listener = (phase: 'before' | 'after', origin: object | undefined) => void
+type RetainedInput = {
+	scope: FilterInputScope
+	owner: object
+	value: unknown
+	cancel: () => void
+}
+
 type ScopeListener = { scope: FilterInputScope; notify: Listener }
 type CommandTable = {
 	store: object
@@ -22,11 +29,25 @@ function matches(scope: FilterInputScope | undefined, input: FilterInputScope): 
 
 function createCommands() {
 	const listeners = new Set<ScopeListener>()
+	const pending = new Map<string, RetainedInput>()
 	const columns = new WeakSet()
 	let context: { scope: FilterInputScope; origin: object | undefined } | undefined
 	let wired = false
 	let reset: (() => void) | undefined
 	return {
+		getPending(id: string) {
+			return pending.get(id)
+		},
+		retainInput(id: string, input: RetainedInput) {
+			pending.get(id)?.cancel()
+			pending.set(id, input)
+			return () => {
+				if (pending.get(id) === input) pending.delete(id)
+			}
+		},
+		cancelPending() {
+			for (const entry of pending.values()) entry.cancel()
+		},
 		subscribe(scope: FilterInputScope, notify: Listener) {
 			const listener = { scope, notify }
 			listeners.add(listener)
@@ -46,6 +67,9 @@ function createCommands() {
 		replace<T>(scope: FilterInputScope | undefined, action: () => T): T {
 			const effective = scope && context?.scope.axis === scope.axis ? context.scope : scope
 			const origin = scope === undefined ? undefined : context?.origin
+			for (const entry of pending.values()) {
+				if (matches(effective, entry.scope) && origin !== entry.owner) entry.cancel()
+			}
 			const affected = [...listeners].filter((listener) => matches(effective, listener.scope))
 			for (const listener of affected) listener.notify('before', origin)
 			// A consumer callback may issue another command; it must not inherit this input's scope.
@@ -86,7 +110,12 @@ function createCommands() {
 			}
 			// useTable returns a new view on each render; retain the same forwarding function.
 			if (reset) table.reset = reset
-			for (const column of table.getAllFlatColumns()) {
+			const allColumns = table.getAllFlatColumns()
+			if (pending.size) {
+				const unchanged = new Set(allColumns.filter((column) => columns.has(column)).map((column) => column.id))
+				for (const [id, entry] of pending) if (!unchanged.has(id)) entry.cancel()
+			}
+			for (const column of allColumns) {
 				if (columns.has(column) || !column.setFilterValue) continue
 				columns.add(column)
 				const original = column.setFilterValue

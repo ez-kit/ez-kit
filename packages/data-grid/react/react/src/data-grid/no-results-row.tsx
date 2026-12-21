@@ -1,5 +1,6 @@
 import { useGridComponents } from '../components-context'
 
+import { useFullColumnSpan } from './column-window-context'
 import { flexRender } from './flex-render'
 import { useDataGridState, useDataGridTable } from './table-context'
 
@@ -34,6 +35,7 @@ export function NoResultsRow({ children }: DataGridNoResultsRowProps = {}) {
 	const { NoResultsState } = gridComponents.fallbacks
 
 	const columnCount = useDataGridState(() => table.getVisibleLeafColumns().length)
+	const span = useFullColumnSpan(columnCount)
 	const customContent = table.grid.fallbacks.noResults.component
 
 	const content =
@@ -54,7 +56,7 @@ export function NoResultsRow({ children }: DataGridNoResultsRowProps = {}) {
 			<Tr data-slot='tr'>
 				<Td
 					data-slot='no-results-cell'
-					colSpan={columnCount}
+					{...span}
 				>
 					<div data-slot='fallback-content'>{content}</div>
 				</Td>

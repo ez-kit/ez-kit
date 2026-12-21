@@ -4,6 +4,7 @@ import { useGridComponents } from '../components-context'
 import { DATA_GRID_DEFAULTS } from '../defaults'
 import { LoadMoreTrigger } from '../types'
 
+import { useFullColumnSpan } from './column-window-context'
 import { useInfiniteContext } from './infinite-context'
 import { useDataGridTable, useDataGridState } from './table-context'
 import { useInfiniteScroll } from './use-infinite-scroll'
@@ -29,11 +30,7 @@ import { useVirtualContext } from './virtual-context'
  */
 export function LoadMoreFooter() {
 	const controller = useInfiniteScroll()
-	const table = useDataGridTable()
-	const columnCount = useDataGridState(() => table.getVisibleLeafColumns().length)
-	const gridComponents = useGridComponents()
-	const { Tr, Td } = gridComponents.core
-	const { LoadMoreRow } = gridComponents.infinite
+
 	const { rowVirtualizer } = useVirtualContext()
 	const { getScrollElement } = useInfiniteContext()
 
@@ -87,27 +84,51 @@ export function LoadMoreFooter() {
 	if (!enabled) return null
 	if (!hasNextPage && !isFetching && controller.error == null) return null
 
+	return <LoadMoreTableRow controller={controller} />
+}
+
+/** In a virtual body the bottom pad stays before the loader, which remains in flow. */
+export function LoadMoreTableRow({
+	controller,
+	marginTop,
+}: {
+	controller: ReturnType<typeof useInfiniteScroll>
+	marginTop?: string
+}) {
+	const table = useDataGridTable()
+	const columnCount = useDataGridState(() => table.getVisibleLeafColumns().length)
+	const span = useFullColumnSpan(columnCount)
+	const gridComponents = useGridComponents()
+	const { Tr, Td } = gridComponents.core
+	const { LoadMoreRow } = gridComponents.infinite
+	const { isFetching, hasNextPage, error, trigger, loadMore, retry } = controller
+	const content = (
+		<LoadMoreRow
+			columnCount={columnCount}
+			direction='forward'
+			isFetching={isFetching}
+			hasNextPage={hasNextPage}
+			error={error}
+			trigger={trigger}
+			onTrigger={() => {
+				loadMore('forward')
+			}}
+			onRetry={retry}
+		/>
+	)
+	const windowed = 'data-column-track' in span
+
 	return (
 		<Tr
 			data-slot='load-more-row'
 			data-direction='forward'
+			{...(marginTop === undefined ? {} : { 'data-virtual': 'load-more', style: { marginTop } })}
 		>
 			<Td
 				data-slot='td'
-				colSpan={columnCount}
+				{...span}
 			>
-				<LoadMoreRow
-					columnCount={columnCount}
-					direction='forward'
-					isFetching={isFetching}
-					hasNextPage={hasNextPage}
-					error={controller.error}
-					trigger={trigger}
-					onTrigger={() => {
-						loadMore('forward')
-					}}
-					onRetry={controller.retry}
-				/>
+				{windowed ? <div data-slot='fallback-content'>{content}</div> : content}
 			</Td>
 		</Tr>
 	)

@@ -93,6 +93,8 @@ export type FieldState<TConfig = unknown, TValue = unknown> = {
 	id: string
 	value: TValue
 	onChange: (value: TValue) => void
+	/** Optional raw input spelling for an inline editor that may unmount during scrolling. */
+	inputText?: { value: string | undefined; set: (text: string, parsedValue: unknown) => void }
 	/** Triggers field-level validation when the column's resolved `validateOn` is `'blur'`. */
 	onBlur: () => void
 	/** Optional column-level cell config (`meta.config`). */

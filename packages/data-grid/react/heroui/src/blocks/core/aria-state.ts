@@ -13,20 +13,25 @@ import type { RefObject } from 'react'
  * `aria-describedby` and `aria-details` of the aria family. Everything else is discarded before
  * the element exists.
  *
- * A `ref` is not a way round it either. `Table` forwards one to the real `<table>`, but `Column`
- * and `Row` are **collection** elements: React Aria renders them once to build its collection and
- * again as DOM, and a ref handed to one never reaches the node. Measured, not assumed — see
- * `aria-state.test.tsx`, where the table's ref lands and the column's and row's do not.
- *
  * So the value travels as `data-aria-*`, which React Aria does forward, and {@link useAriaStateMirror}
  * copies it onto the real attribute. Two passes, because the two halves are driven by different
  * renders: the observer catches a row re-rendering on its own, which an effect on the table would
  * sleep through.
  */
-const MIRRORED = ['sort', 'selected', 'expanded', 'rowcount', 'rowindex', 'busy', 'multiselectable'] as const
+const MIRRORED = [
+	'sort',
+	'selected',
+	'expanded',
+	'rowcount',
+	'rowindex',
+	'colcount',
+	'colindex',
+	'busy',
+	'multiselectable',
+] as const
 
-const ARIA_NAMES = new Set(MIRRORED.map((name) => `aria-${name}`))
-const DATA_NAMES = MIRRORED.map((name) => `data-aria-${name}`)
+const ARIA_NAMES = MIRRORED.map((name) => `aria-${name}`)
+const DATA_NAMES = ARIA_NAMES.map((name) => `data-${name}`)
 const CARRIER_SELECTOR = DATA_NAMES.map((name) => `[${name}]`).join(', ')
 
 /**
@@ -35,10 +40,10 @@ const CARRIER_SELECTOR = DATA_NAMES.map((name) => `[${name}]`).join(', ')
  */
 export function asAriaStateCarrier(props: object): Record<string, unknown> {
 	const source = props as Record<string, unknown>
-	const carried = Object.fromEntries(Object.entries(source).filter(([key]) => !ARIA_NAMES.has(key))) as Record<
-		string,
-		unknown
-	>
+	if (!ARIA_NAMES.some((name) => Object.hasOwn(source, name))) return source
+	const carried: Record<string, unknown> = Object.fromEntries(
+		Object.entries(source).filter(([name]) => !ARIA_NAMES.includes(name)),
+	)
 
 	for (const name of MIRRORED) {
 		const value = source[`aria-${name}`]
@@ -48,12 +53,15 @@ export function asAriaStateCarrier(props: object): Record<string, unknown> {
 	return carried
 }
 
+function syncAttribute(element: Element, attribute: string, carrierChanged: boolean): void {
+	const value = element.getAttribute(`data-${attribute}`)
+	if (value === element.getAttribute(attribute)) return
+	if (value !== null) element.setAttribute(attribute, value)
+	else if (carrierChanged) element.removeAttribute(attribute)
+}
+
 function applyTo(element: Element): void {
-	for (const name of MIRRORED) {
-		const value = element.getAttribute(`data-aria-${name}`)
-		if (value === null) element.removeAttribute(`aria-${name}`)
-		else element.setAttribute(`aria-${name}`, value)
-	}
+	for (const attribute of ARIA_NAMES) syncAttribute(element, attribute, false)
 }
 
 function syncSubtree(root: Element): void {
@@ -68,25 +76,36 @@ function syncSubtree(root: Element): void {
  * asserts the result in a browser for both kits, so the day React Aria stops filtering these — or
  * starts authoring one itself — the spec says so rather than this quietly fighting it.
  */
-export function useAriaStateMirror<T extends HTMLElement>(ref: RefObject<T | null>): void {
+export function useAriaStateMirror<T extends HTMLElement>(ref: RefObject<T | null>, collection: boolean): void {
 	useIsomorphicLayoutEffect(() => {
 		const root = ref.current
-		if (root === null) return
+		if (root === null || !collection) return
 
 		syncSubtree(root)
 
 		const observer = new MutationObserver((records) => {
 			for (const record of records) {
-				if (record.type === 'attributes' && record.target instanceof Element) applyTo(record.target)
+				const name = record.attributeName
+				if (name !== null && record.target instanceof Element) {
+					const carrierChanged = name.startsWith('data-')
+					syncAttribute(record.target, carrierChanged ? name.slice(5) : name, carrierChanged)
+				}
 				record.addedNodes.forEach((node) => {
 					if (node instanceof Element) syncSubtree(node)
 				})
 			}
 		})
-		observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: DATA_NAMES })
+		// React Aria writes window-local indices itself on column registration changes,
+		// including when the corresponding logical index did not change.
+		observer.observe(root, {
+			subtree: true,
+			childList: true,
+			attributes: true,
+			attributeFilter: [...DATA_NAMES, ...ARIA_NAMES],
+		})
 
 		return () => {
 			observer.disconnect()
 		}
-	}, [ref])
+	}, [collection, ref])
 }

@@ -127,6 +127,13 @@ describe('every emitted shadcn registry payload', () => {
 })
 
 describe('the data-grid registry payload', () => {
+	it('binds the shared compound in the installed kit entry', () => {
+		const entry = readPayload(GRID_ITEM).files.find((file) => file.target === 'components/data-grid/data-grid.tsx')
+		expect(entry?.content).toMatch(/import[\s\S]*?\bcreateDataGrid\b[\s\S]*?from ['"]@ez-kit\/data-grid-react['"]/)
+		expect(entry?.content).toMatch(/const bundle[^\n]*= createDataGrid(?:<[^>]+>)?\(/)
+		expect(entry?.content).toMatch(/const \{ DataGrid, .* \} = bundle/)
+	})
+
 	it('mentions the drag library nowhere at all', () => {
 		/*
 		 * The point of splitting the drag adapter into its own item, and the one assertion that says

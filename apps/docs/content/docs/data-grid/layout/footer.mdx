@@ -78,6 +78,7 @@ declaring `align` or `pinning` is. Set it explicitly for the two cases the colum
 Like [`stickyHeader`](/docs/data-grid/layout), it needs a bounded scroll container — `layout.maxHeight`,
 or the structural stylesheet's `400px` default. The grid sets `data-sticky="true"` on the
 `<tfoot>`; the kit CSS paints the opaque background that keeps rows from showing through.
+Bottom-pinned rows sit above a sticky footer.
 
 ## Custom composition
 
@@ -92,15 +93,19 @@ header/body pair, so there place `<DataGrid.Footer />` yourself:
 </DataGrid.Table>
 ```
 
-Giving it `children` replaces the per-column row with your own markup inside the kit's `<tfoot>` —
-a node, or a render function receiving `{ table, footerGroups }`:
+A footer callback receives one group. Compose its cells through `FooterRow` and `FooterCell`
+so the grid can apply the current column window and track positions.
 
 ```tsx
 <DataGrid.Footer>
-	{({ table }) => (
-		<tr>
-			<td colSpan={table.getVisibleLeafColumns().length}>{table.getRowModel().rows.length} rows</td>
-		</tr>
+	{({ table, footerGroup }) => (
+		<DataGrid.FooterRow footerGroup={footerGroup}>
+			{({ header }) => (
+				<DataGrid.FooterCell header={header}>
+					{({ content }) => (header.column.id === 'name' ? `${table.getRowModel().rows.length} products` : content)}
+				</DataGrid.FooterCell>
+			)}
+		</DataGrid.FooterRow>
 	)}
 </DataGrid.Footer>
 ```

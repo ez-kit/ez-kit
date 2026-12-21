@@ -104,6 +104,12 @@ describe('aria-expanded', () => {
 })
 
 describe('aria-rowcount / aria-rowindex', () => {
+	it('announces the full logical row set when row windowing is enabled', () => {
+		const { container } = renderGrid({ virtualization: true })
+		expect(tableOf(container)?.getAttribute('aria-rowcount')).toBe('13')
+		expect(container.querySelector('[data-slot="thead"] [data-slot="tr"]')?.getAttribute('aria-rowindex')).toBe('1')
+	})
+
 	it('counts the whole set, not the page, and indexes rows across pages', () => {
 		const { container } = renderGrid({ pagination: { pageSize: 5 }, initialState: { pagination: { pageIndex: 1 } } })
 

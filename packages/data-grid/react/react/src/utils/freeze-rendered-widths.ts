@@ -1,26 +1,24 @@
+import { isFixedTrack } from './column-size-vars'
+import { getColumnGeometry } from './column-window'
+
 import type { DataTable, GridFeatures } from '../types'
 import type { Header } from '@tanstack/table-core'
 
 const TABLE_SELECTOR = '[data-slot="table"]'
-const HEADER_CELL_SELECTOR = '[data-slot="th"]'
+const HEADER_CELL_SELECTOR = '[data-slot="thead"] [data-slot="th"]'
+const SCROLLPORT_SELECTOR = '[data-scrollport~="x"]'
 const RELEASE_EVENTS = ['mouseup', 'touchend', 'touchcancel'] as const
 
 type ColumnWidths = Record<string, number>
 
 /**
- * Writes the width every visible column renders at into `columnSizing`, before a drag starts, and
- * returns what it wrote.
+ * Freeze every flexible track at its rendered width before TanStack seeds the drag. An entry
+ * is necessary even when the rendered width equals the starting size: otherwise the track
+ * would still flex when the drag changes how much space is available to its neighbours.
  *
- * Two reasons, one write. A column that fills the free width renders wider than its starting
- * width, but TanStack starts a drag from the width in state — so without this the dragged column
- * snaps back to its starting width on the first move. And a column in `columnSizing` gets a fixed
- * track (see `getGridTemplateColumns`), so fixing **every** filling column, not only the dragged
- * one, is what keeps a drag to the one column: otherwise the width it gives up or takes flows into
- * the columns still filling, and the user watches a neighbour's edge move.
- *
- * Only widths that differ from the one in state are written, so a column that is already fixed
- * leaves `columnSizing` untouched. Under a controlled `columnSizing` the write reaches the table
- * through the consumer's `onChange` on the next render, which is too late for this drag.
+ * The last header row contains the leaf cells. A windowed row retains the full CSS template,
+ * so the browser's resolved tracks are also available for columns without mounted headers.
+ * At overflow those tracks are their floors if the kit cannot report resolved track pixels.
  */
 export function freezeRenderedWidths<TRow extends object>(
 	table: DataTable<GridFeatures, TRow>,
@@ -28,14 +26,27 @@ export function freezeRenderedWidths<TRow extends object>(
 ): ColumnWidths {
 	const tableEl = from.closest(TABLE_SELECTOR)
 	if (tableEl === null) return {}
-	const headerCells = Array.from(tableEl.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR))
+	const geometry = getColumnGeometry(table)
+	const { columnSizing } = table.store.state
+	const headerCells = Array.from(tableEl.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR)).filter(
+		(cell) => cell.closest(TABLE_SELECTOR) === tableEl,
+	)
+	const byId = new Map(headerCells.map((cell) => [cell.dataset.columnId, cell]))
+	const leafRow = headerCells.at(-1)?.parentElement
+	const template = leafRow && tableEl.ownerDocument.defaultView?.getComputedStyle(leafRow).gridTemplateColumns
+	const widths = template ? template.trim().split(/\s+/) : []
+	const completeTemplate = widths.length === geometry.columns.length && widths.every((width) => width.endsWith('px'))
+	const viewportWidth = tableEl.closest(SCROLLPORT_SELECTOR)?.clientWidth ?? 0
+	const overflows = viewportWidth > 0 && geometry.totalWidth > viewportWidth + 0.5
 
-	const rendered: ColumnWidths = {}
-	for (const column of table.getVisibleLeafColumns()) {
-		const cell = headerCells.find((candidate) => candidate.dataset.columnId === column.id)
-		if (cell === undefined) continue
-		const width = Math.round(cell.getBoundingClientRect().width * 100) / 100
-		if (width > 0 && width !== column.getSize()) rendered[column.id] = width
+	const rendered = Object.create(null) as ColumnWidths
+	for (const { id, index, width: floor, column, pin } of geometry.columns) {
+		if (isFixedTrack(column, columnSizing, pin !== false)) continue
+		let measured = completeTemplate
+			? Number.parseFloat(widths[index] ?? '')
+			: (byId.get(id)?.getBoundingClientRect().width ?? 0)
+		if (measured <= 0 && overflows) measured = floor
+		if (measured > 0) rendered[id] = Math.round(measured * 100) / 100
 	}
 
 	if (Object.keys(rendered).length > 0) table.setColumnSizing((old) => ({ ...old, ...rendered }))

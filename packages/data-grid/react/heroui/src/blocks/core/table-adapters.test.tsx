@@ -1,4 +1,5 @@
-import { act, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { createPortal } from 'react-dom'
 import { expect, it } from 'vitest'
 
 import { createColumns, DataGrid, useDataGrid } from '../../data-grid'
@@ -50,5 +51,38 @@ it('updates the row header of a retained Thead when the model order changes', as
 	})
 	await waitFor(() => {
 		expect(getByRole('rowheader')).toHaveTextContent('Ann')
+	})
+})
+
+it('forwards Escape from a portalled cell editor', async () => {
+	const columns = createColumns<(typeof DATA)[number]>([
+		{
+			accessorKey: 'name',
+			header: 'Name',
+			editing: {
+				component: ({ value }) =>
+					createPortal(
+						<input
+							aria-label='Portalled name'
+							value={value}
+							readOnly
+						/>,
+						document.body,
+					),
+			},
+		},
+	])
+	const { findByText, findByRole, queryByRole } = render(
+		<DataGrid
+			data={DATA}
+			columns={columns}
+			editing={{ mode: 'cell', onSave: () => {} }}
+		/>,
+	)
+	fireEvent.doubleClick(await findByText('Ann'))
+	const editor = await findByRole('textbox', { name: 'Portalled name' })
+	fireEvent.keyDown(editor, { key: 'Escape' })
+	await waitFor(() => {
+		expect(queryByRole('textbox', { name: 'Portalled name' })).not.toBeInTheDocument()
 	})
 })

@@ -1,12 +1,13 @@
 import {
 	canDropColumn,
+	columnWindowing,
 	CreatingMode,
 	dropColumn,
 	EditingMode,
 	featureConfig,
 	isFeatureEnabled,
 } from '@ez-kit/data-grid-core'
-import { useCallback, useId, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 
 import { CellTypesProvider, mergeCellTypes } from '../cell-types-context'
 import { GridComponentsProvider, useGridComponents } from '../components-context'
@@ -25,6 +26,7 @@ import { ActiveFiltersBar } from './active-filters-bar'
 import { Body } from './body'
 import { BottomBar } from './bottom-bar'
 import { DataGridCell } from './cell'
+import { CellEditSession } from './cell-edit-session'
 import { ClearFiltersButton } from './clear-filters-button'
 import { ColumnDragHandle } from './column-drag-handle'
 import { ComponentGuard } from './component-guard'
@@ -36,6 +38,7 @@ import { buildDndAnnouncements } from './dnd-announcements'
 import { EditingModal } from './editing-modal'
 import { EmptyStateRow } from './empty-state-row'
 import { Filter } from './filter'
+import { filterInputCommands } from './filter-input-commands'
 import { FilterPanel } from './filter-panel'
 import { Footer } from './footer'
 import { DataGridFooterCell } from './footer-cell'
@@ -51,7 +54,7 @@ import { NoResultsRow } from './no-results-row'
 import { PageSizer } from './page-sizer'
 import { Pagination } from './pagination'
 import { useReorderModeWarnings } from './reorder-mode-warnings'
-import { DataGridRow } from './row'
+import { DataGridRow, DataGridRowCells } from './row'
 import { RowCountStatus } from './row-count-status'
 import { RowDragHandle } from './row-drag-handle'
 import { RowDragRegistryProvider, useDisplaceRow, useRenderedRowIdsReader } from './row-drag-registry'
@@ -311,18 +314,25 @@ function GridRoot({ children }: { children: ReactNode }) {
 	// rather than for the slot so the two do not collide in one scope.
 	const { Root = 'div' } = useGridComponents().core
 	const table = useDataGridTable()
+	useEffect(
+		() => () => {
+			filterInputCommands(table).cancelPending()
+		},
+		[table],
+	)
 
 	return (
 		<GridEventScopeContext.Provider value={eventScope}>
 			<Root
 				data-slot='grid-root'
 				data-grid-event-scope={eventScope}
+				tabIndex={-1}
 				onKeyDownCapture={(event) => {
 					markGridEvent(event.nativeEvent, eventScope)
 				}}
 				className={joinClassNames(GRID_ROOT_CLASS_NAME, table.grid.layout.classNames?.root)}
 			>
-				{children}
+				<CellEditSession>{children}</CellEditSession>
 			</Root>
 		</GridEventScopeContext.Provider>
 	)
@@ -547,10 +557,9 @@ function GridDndProvider({ children }: { children: ReactNode }) {
 	 * rather than the model's for the rest of the gesture — see `DndProviderProps.onDisplace`, which has
 	 * the defect this closes and the measurement.
 	 *
-	 * The row axis on the table surface only. Columns are never virtualized, and the panel lists every
-	 * column at once, so neither surface re-renders mid-gesture into an order that could disagree with
-	 * the library's. The order handed over is the list the rows are drawn in — the one the library's
-	 * group is ordered by, and so the one whose arrangement a displacement steps from. `O(n)` per
+	 * Only table rows use this rendered projection. Column targets resolve separately by ID.
+	 * The order handed over is the list the rows are drawn in — the one the library's group is
+	 * ordered by, and so the one whose arrangement a displacement steps from. `O(n)` per
 	 * displacement, which happens at most once per row the pointer crosses.
 	 */
 	const onDisplace = useCallback(
@@ -565,6 +574,15 @@ function GridDndProvider({ children }: { children: ReactNode }) {
 		[table, displaceRow],
 	)
 
+	const stepKeyboardColumn = useCallback(
+		(sourceId: string, targetId: string, direction: 'left' | 'right' | 'cancel') => {
+			const id = columnWindowing.stepColumnDrag(table, sourceId, targetId, direction)
+			if (id !== undefined) table.scroll.toColumn(id)
+			return id
+		},
+		[table],
+	)
+
 	if (!adapter) return <>{children}</>
 
 	return (
@@ -572,6 +590,7 @@ function GridDndProvider({ children }: { children: ReactNode }) {
 			onDrop={onDrop}
 			canDrop={canDrop}
 			onDisplace={onDisplace}
+			stepKeyboardColumn={stepKeyboardColumn}
 			announcements={announcements}
 		>
 			{children}
@@ -828,6 +847,7 @@ export type DataGridStatics = {
 	HeaderExtras: typeof HeaderExtras
 	Body: typeof Body
 	Row: typeof DataGridRow
+	RowCells: typeof DataGridRowCells
 	Cell: typeof DataGridCell
 	Pagination: typeof Pagination
 	PageSizer: typeof PageSizer
@@ -900,6 +920,7 @@ export const DataGrid: DataGridType = /* @__PURE__ */ Object.assign(DataGridRoot
 	HeaderExtras,
 	Body,
 	Row: DataGridRow,
+	RowCells: DataGridRowCells,
 	Cell: DataGridCell,
 	Pagination,
 	PageSizer,

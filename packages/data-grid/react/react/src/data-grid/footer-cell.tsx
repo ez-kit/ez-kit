@@ -5,6 +5,7 @@ import { useColumnPin } from '../utils/use-column-pin'
 
 import { getAlignAttrs } from './align-attrs'
 import { resolveViewComponent } from './cell'
+import { useHeaderTrackAttrs } from './column-window-context'
 import { flexRender } from './flex-render'
 import { useRenderCallbackState, useDataGridState } from './table-context'
 
@@ -138,7 +139,13 @@ export function DataGridFooterCell<TRow extends object = ErasedRow>({
 }: DataGridFooterCellProps<TRow>) {
 	useRenderCallbackState(typeof children === 'function' || typeof header.column.columnDef.footer === 'function')
 	const { Td } = useGridComponents().core
-	const { pinned } = useColumnPin(header.column)
+	const pin = useColumnPin(header.column)
+	const {
+		attrs: { style: trackStyle, ...trackAttrs },
+		pinned: trackPin,
+	} = useHeaderTrackAttrs(header)
+	const pinned = trackPin ?? pin.pinned
+	const cellStyle = trackPin === undefined ? { ...pin.pinVars, ...trackStyle } : trackStyle
 	// `ColumnMeta` is declared `in out` in both its `TFeatures` and its `TData` upstream, so no
 	// concrete instantiation is assignable to any other and this cast is forced by the variance
 	// annotation rather than chosen. `FormColumnMeta` is the one name core declares for it, and
@@ -152,7 +159,9 @@ export function DataGridFooterCell<TRow extends object = ErasedRow>({
 	return (
 		<Td
 			data-slot='td'
-			colSpan={header.colSpan}
+			data-column-group={header.isPlaceholder || header.subHeaders.length > 0 ? 'true' : undefined}
+			{...trackAttrs}
+			style={cellStyle}
 			{...(pinned ? { pinned, 'data-pinned': pinned } : {})}
 			{...getAlignAttrs(meta, 'footer')}
 			{...(meta?.footerClassName !== undefined ? { className: meta.footerClassName } : {})}

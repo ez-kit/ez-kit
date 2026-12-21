@@ -278,163 +278,126 @@ plumbing:
 `<DataGrid.Footer />` is the footer row — the default layout mounts it for you, a custom body
 does not. See [Column footers](#column-footers).
 
-A render function gets the live table:
+A render function receives `{ table }`. Use the live table for summaries and actions.
 
 ```tsx
 <DataGrid.Table>
-	{({ table, headerGroups, rows }) => (
-		/* … */
+	{({ table }) => (
+		<>
+			<DataGrid.Header />
+			<DataGrid.Body />
+			{table.getRowModel().rows.length > 0 && <DataGrid.Footer />}
+		</>
 	)}
 </DataGrid.Table>
 ```
 
-`<DataGrid.Header />` reads the grid's own `layout.stickyHeader` option, so it keeps working when placed
-by hand.
+`<DataGrid.Header />` reads `layout.stickyHeader` in a custom layout too.
 
-## Body: compose the rows yourself
+## Compose a row or cell
 
-```tsx
-<DataGrid.Body>
-	{({ rows }) =>
-		rows.map((row) => (
-			<DataGrid.Row
-				key={row.id}
-				row={row}
-			/>
-		))
-	}
-</DataGrid.Body>
-```
-
-### Keep the built-in body and add to it
-
-Returning `rows.map(...)` replaces the body's contents. When you only wanted to _add_ something,
-take `content` instead — everything the built-in body would have rendered inside the `<tbody>`,
-already composed:
+A body renderer receives one mounted row. You can wrap the default content of each cell and still
+use row and column virtualization. The grid owns item keys, visual order, windowing and pinning.
+It also renders the creating row, expanded panels, loading and empty states, infinite-scroll
+sentinel and refetch overlay around your items.
 
 ```tsx
-<DataGrid.Body>
-	{({ content }) => (
-		<>
-			{content}
-			<tr data-slot='tr'>
-				<td colSpan={columns.length}>Σ {total}</td>
-			</tr>
-		</>
+<DataGrid.Body<Order>>
+	{({ row }) => (
+		<DataGrid.Row row={row}>
+			{({ cell }) => (
+				<DataGrid.Cell cell={cell}>
+					{({ content, value }) =>
+						cell.column.id === 'total' ? <Tooltip title={String(value)}>{content}</Tooltip> : content
+					}
+				</DataGrid.Cell>
+			)}
+		</DataGrid.Row>
 	)}
 </DataGrid.Body>
 ```
 
-`content` is the six parts below, in this order. Take them individually when you need to reorder
-or drop one:
+The cell's `content` includes the configured view, the active inline editor or a system control
+such as the selection checkbox. It also retains the cell's alignment, pinning and class. Static
+children replace the cell's contents and opt that cell out of inline editing. Function children
+can render the editor through `content`. To customize a whole column across layouts, configure
+its `cell.component`.
 
-| Part               | What it is                                                           |
-| ------------------ | -------------------------------------------------------------------- |
-| `creatingRow`      | The draft row `creating` mounts above the data, or `null`.           |
-| `pinnedTopRows`    | Rows pinned to the top, each with its expanded panel and pin offset. |
-| `centerRows`       | The unpinned rows, each with its expanded panel.                     |
-| `pinnedBottomRows` | Rows pinned to the bottom, measured like the top ones.               |
-| `loadMoreFooter`   | The infinite-scroll sentinel or trigger.                             |
-| `refetchOverlay`   | The overlay shown during a background refetch, or `null`.            |
+Name the row type with a type argument on a compound child that reads context, such as
+`<DataGrid.Body<Order>>`. Explicit `row`, `cell` and `header` props can also provide type
+inference to the components that receive them.
 
-Four branches are checked **before** your body, because each renders a `<tbody>` of its own rather
-than something that goes inside one: the **virtualized** body, and the **loading**, **empty** and
-**no-results** fallbacks. So a custom body does not replace the skeleton, and adding a summary row
-does not cost you the empty state.
+## Use a custom row root
 
-To own the body in one of those states, turn that state off where it is configured and read the
-state inside `children`:
+Return a component from the body renderer, then call `useDataGridRow()` **inside that component**.
+Spread `rowProps` on a single compatible row element and use `DataGrid.RowCells` to render the
+current cells. Pass your ref and handlers through the hook so it can compose them with the grid's
+measurement, navigation, selection and drag handlers.
 
 ```tsx
-<DataGrid
-	fallbacks={{ loading: false }}
-	…
->
-	<DataGrid.Table>
-		<DataGrid.Body>{({ content }) => (isPending ? <MySkeleton /> : content)}</DataGrid.Body>
-	</DataGrid.Table>
-</DataGrid>
+import { useDataGridRow, useGridComponents } from '@ez-kit/data-grid-react'
+
+function OrderRow() {
+	const { Tr } = useGridComponents().core
+	const { row, rowProps } = useDataGridRow<Order>()
+
+	return (
+		<Tr
+			{...rowProps}
+			aria-label={row.original.number}
+		>
+			<DataGrid.RowCells />
+		</Tr>
+	)
+}
+
+function OrderBody() {
+	return <DataGrid.Body>{() => <OrderRow />}</DataGrid.Body>
+}
 ```
 
-<Callout type='warn'>
-	Virtualization is the exception, and it has no opt-out: it renders and positions the rows itself, so it owns the
-	body outright. `children` on a virtualized grid are **ignored**, with a development warning. Compose one level
-	further down, at `<DataGrid.Row>`, or drop virtualization for that grid.
-</Callout>
+Use the kit's `Tr` for a component that works with both kits. A native `tr` with compatible
+cells works in shadcn. HeroUI's `Tr` registers the row in the React Aria collection and requires
+the matching kit cells. A `div` belongs only in a compatible non-table tree. The hook is also
+available in a descendant of the built-in `Row`.
 
-## Rows and cells: wrap the default instead of rebuilding it
+<DataGridDocsExample exampleId='virtualized-composed' />
 
-`<DataGrid.Row>` and `<DataGrid.Cell>` hand back the same thing under the same name. A row's
-`content` is its default cells; a cell's is whatever that cell would have rendered — its cell-type
-view, the inline editor while it is open, or the selection checkbox and expand chevron on a system
-column. Every lookup `cell.component`, `cell.type` and `editing.component` feed is already applied.
+## Migrate collection callbacks
 
-```tsx
-<DataGrid.Row row={row}>
-	{({ content }) => (
-		<>
-			<td data-slot='td'>
-				<DragHandle />
-			</td>
-			{content}
-		</>
-	)}
-</DataGrid.Row>
-```
+| Previous field or prop                                                                                                          | Replacement                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `Table` callback `rows`, `headerGroups`                                                                                         | Compose `Body` and `Header` inside the table. Use `table.getRowModel()` and `table.getHeaderGroups()` for model reads.       |
+| `Body` callback `rows`                                                                                                          | Receive one `row` and render a `Row` or compatible custom root.                                                              |
+| `Body` callback `content`, `creatingRow`, `pinnedTopRows`, `centerRows`, `pinnedBottomRows`, `loadMoreFooter`, `refetchOverlay` | The body renders these features around the row callback. Place summaries in `Footer` and put layout controls beside `Table`. |
+| `Row` callback `cells`, `content`                                                                                               | Receive one `cell` and render `Cell`. Omit the callback for the default cells.                                               |
+| `Header` callback `headerGroups`                                                                                                | Receive one `headerGroup` and render `HeaderRow`.                                                                            |
+| `HeaderRow` callback `headers`                                                                                                  | Receive one `header` and render `HeaderCell`. Omit the callback for default headers.                                         |
+| `Footer` callback `footerGroups`                                                                                                | Receive one `footerGroup` and render `FooterRow`.                                                                            |
+| `FooterRow` callback `headers`                                                                                                  | Receive one `header` and render `FooterCell`. Omit the callback for default footer cells.                                    |
+| Static children on collection slots                                                                                             | Use item callbacks for rows, headers and footers. Static JSX still works in `Table` and the leaf slots.                      |
+| `Cell` prop `row`                                                                                                               | Pass `cell` only. Read `cell.row` or the leaf callback's `row`.                                                              |
+| `useDataGridRow()` fields `cells`, `content`                                                                                    | Use `row` and `rowProps` on a custom root, with `DataGrid.RowCells` to render its cells.                                     |
 
-```tsx
-<DataGrid.Cell
-	cell={cell}
-	row={row}
->
-	{({ content, value }) => <Tooltip title={String(value)}>{content}</Tooltip>}
-</DataGrid.Cell>
-```
-
-Both keep their shell either way — the row keeps its `data-*` attributes and `rowProps`, the cell
-keeps its pinning offset, alignment and `cellClassName`.
-
-<Callout type='info'>
-	The two forms differ on one point. A cell whose `children` are a **static** node opts out of cell-editing — it has
-	nowhere to put an editor, so it does not take one, and double-click does nothing. The render-function form stays in:
-	its `content` **is** the editor while that cell is open, so it decides where the editor goes.
-</Callout>
-
-A column-wide change belongs on the column instead (`cell.component`), which also feeds the create
-and edit forms; these slots are for one row or one cell in a hand-composed table.
-
-### Typing the render arguments
-
-Every compound child reads the table from context rather than from a prop, so it has nothing to
-infer your row type from — `row.original` is `any` unless you say otherwise. Name the row type
-once, as a type argument, and the whole render function is typed:
-
-```tsx
-<DataGrid.Body<Order>>{({ rows }) => rows.map((row) => <td>{row.original.total}</td>)}</DataGrid.Body>
-```
-
-The same argument is available on `Table`, `Header`, `HeaderRow`, `HeaderCell`, `Row`, `Cell`,
-`Footer`, `FooterRow` and `FooterCell`, and on `useDataGridTable<Order>()` for a component of
-your own.
+The leaf slots `Cell`, `HeaderCell` and `FooterCell` still support their leaf content. Keep
+the model's collection methods for summaries and domain logic. The grid supplies the mounted
+items for rendering, so remove manual maps and their item keys from these callbacks.
 
 ## Header rows and cells: keep the chrome, change the markup
 
 `<DataGrid.Header>` composes three slots below it. Reach for them when `column.header` is not
 enough but you do not want to re-derive pinning, alignment, colSpan and the resize handle by hand.
 
-`<DataGrid.HeaderRow>` gives you one header group's headers in column order, already reflecting
-visibility and pinning:
+`<DataGrid.Header>` supplies one group and `<DataGrid.HeaderRow>` supplies one header in the
+current visual order. The grid applies visibility, pinning and virtualization.
 
 ```tsx
 <DataGrid.Header>
-	{({ headerGroups }) =>
-		headerGroups.map((headerGroup) => (
-			<DataGrid.HeaderRow
-				key={headerGroup.id}
-				headerGroup={headerGroup}
-			/>
-		))
-	}
+	{({ headerGroup }) => (
+		<DataGrid.HeaderRow headerGroup={headerGroup}>
+			{({ header }) => <DataGrid.HeaderCell header={header} />}
+		</DataGrid.HeaderRow>
+	)}
 </DataGrid.Header>
 ```
 
@@ -479,12 +442,8 @@ use the hook in a component rendered inside the header cell.
 
 ### The same, as a component
 
-A render function can only be written **at the call site**, because its parts arrive as arguments.
-That is fine for one line, and it is why a layout that customises the header ends up carrying the
-whole table tree: the body of the cell cannot move out.
-
-Every node that takes a render function also publishes the same object to a hook, so the body can be
-a component instead — one that takes no props at all:
+Use a named component when the inside of a leaf is shared across layouts. The hooks expose the
+leaf arguments or the current row scope, and give a diagnostic when called outside that scope.
 
 ```tsx
 import { useDataGridHeaderCell } from '@ez-kit/data-grid-react'
@@ -508,47 +467,14 @@ function OrdersHeaderCell() {
 </DataGrid.HeaderCell>
 ```
 
-The two forms are not alternatives with different capabilities — they are the same object, reached
-two ways. The component builds it once, passes it to a render function and publishes it to the hook,
-so neither form can grow a part the other lacks.
+| Hook                      | Available inside                           | Returns                                                            |
+| ------------------------- | ------------------------------------------ | ------------------------------------------------------------------ |
+| `useDataGridHeaderCell()` | A `DataGrid.HeaderCell` descendant         | Header content and controls, including `sortTrigger` and `filter`. |
+| `useDataGridRow()`        | A body item or a `DataGrid.Row` descendant | `row`, `rowProps`, `dragHandle` and `isDragging`.                  |
+| `useDataGridCell()`       | A `DataGrid.Cell` descendant               | `cell`, `row`, `value` and `content`.                              |
 
-| Hook                      | Available inside        | Returns                                                                     |
-| ------------------------- | ----------------------- | --------------------------------------------------------------------------- |
-| `useDataGridHeaderCell()` | `<DataGrid.HeaderCell>` | The table above: `sortTrigger`, `menu`, `filter`, `filterPopover`, …        |
-| `useDataGridRow()`        | `<DataGrid.Row>`        | `row`, `cells`, and `content` — the row's default cells.                    |
-| `useDataGridCell()`       | `<DataGrid.Cell>`       | `cell`, `row`, `value`, and `content` — what this cell would have rendered. |
-
-Each one throws outside its component, naming the one to render inside, so a misplaced call fails
-where it is written rather than rendering something empty.
-
-Reach for the hook when the body is worth a name or a file of its own, and for the render function
-when it is a line or two, or when it needs something from the surrounding `.map()` anyway. Both
-still need that map — the hook answers _which node am I in_, not _how many are there_.
-
-<Callout type="info">
-	These hooks carry the node, not the grid's state: they do not subscribe to anything.
-	`<DataGrid.Header>` owns the header's subscriptions and re-renders its cells together. For state,
-	pair them with `useDataGridState` — see [Reading grid state](/docs/data-grid/state).
-</Callout>
-
-`<DataGrid.Cell>` is the body-side equivalent: it keeps the `<td>`, its alignment, pinning
-offsets and `cellClassName`, and lets you replace only what goes inside.
-
-```tsx
-<DataGrid.Row row={row}>
-	{({ cells }) =>
-		cells.map((cell) => (
-			<DataGrid.Cell
-				key={cell.id}
-				cell={cell}
-				row={row}
-			>
-				{({ value }) => <strong>{String(value)}</strong>}
-			</DataGrid.Cell>
-		))
-	}
-</DataGrid.Row>
-```
+For additional reactive table state, select the value you render with
+[`useDataGridState`](/docs/data-grid/state).
 
 ## Fallbacks, modals and bars
 
@@ -648,45 +574,20 @@ const columns = createColumns<Row>([
 </DataGrid>
 ```
 
-Giving `<DataGrid.Footer>` `children` replaces the per-column row with your own markup inside
-the kit's `<tfoot>` — a node, or a render function receiving `{ table, footerGroups }`:
+Use `FooterRow` and `FooterCell` to customize individual footer items. These components apply the
+same track placement, pinning, alignment and column classes as the default footer.
 
 ```tsx
 <DataGrid.Footer>
-	{({ table }) => (
-		<tr>
-			<td colSpan={table.getVisibleLeafColumns().length}>{table.getRowModel().rows.length} rows</td>
-		</tr>
+	{({ footerGroup }) => (
+		<DataGrid.FooterRow footerGroup={footerGroup}>
+			{({ header }) => (
+				<DataGrid.FooterCell header={header}>
+					{({ content }) => (header.column.id === 'amount' ? <strong>{content}</strong> : content)}
+				</DataGrid.FooterCell>
+			)}
+		</DataGrid.FooterRow>
 	)}
-</DataGrid.Footer>
-```
-
-`<DataGrid.FooterRow>` and `<DataGrid.FooterCell>` are the footer's counterparts to
-`<DataGrid.HeaderRow>` and `<DataGrid.HeaderCell>`, for when only _one_ cell should differ. A
-hand-written `<td>` would give up the `colSpan`, the pinning offset, the `align.footer` attribute
-and the `footerClassName` that the default footer applies for you; these keep all of it:
-
-```tsx
-<DataGrid.Footer>
-	{({ footerGroups }) =>
-		footerGroups.map((group) => (
-			<DataGrid.FooterRow
-				key={group.id}
-				footerGroup={group}
-			>
-				{({ headers }) =>
-					headers.map((header) => (
-						<DataGrid.FooterCell
-							key={header.id}
-							header={header}
-						>
-							{({ content }) => (header.column.id === 'amount' ? <strong>{content}</strong> : content)}
-						</DataGrid.FooterCell>
-					))
-				}
-			</DataGrid.FooterRow>
-		))
-	}
 </DataGrid.Footer>
 ```
 

@@ -3,6 +3,7 @@
 import { NumberField } from '@heroui/react'
 import { useLayoutEffect, useRef } from 'react'
 
+import type { FieldState } from '@ez-kit/data-grid-react'
 import type { ReactNode } from 'react'
 
 /**
@@ -21,6 +22,7 @@ type NumberFieldControlProps = {
 	onBlur?: () => void
 	/** Filter-only: emit the number already parsed by React Aria while retaining raw input. */
 	live?: boolean
+	inputText?: FieldState['inputText']
 	isInvalid?: boolean
 	minValue?: number | undefined
 	maxValue?: number | undefined
@@ -56,6 +58,7 @@ export function NumberFieldControl({
 	'aria-label': ariaLabel,
 	withSteppers = false,
 	live = false,
+	inputText,
 	header,
 	footer,
 }: NumberFieldControlProps) {
@@ -64,7 +67,7 @@ export function NumberFieldControl({
 			{...(className === undefined ? {} : { className })}
 			value={value ?? NaN}
 			onChange={(next) => {
-				if (!live || !Object.is(Number.isNaN(next) ? undefined : next, value))
+				if (!(live || inputText) || !Object.is(Number.isNaN(next) ? undefined : next, value))
 					onChange(Number.isNaN(next) ? undefined : next)
 			}}
 			{...(isInvalid === undefined ? {} : { isInvalid })}
@@ -74,9 +77,10 @@ export function NumberFieldControl({
 		>
 			{({ state }) => (
 				<>
-					{live && (
+					{(live || inputText) && (
 						<LiveNumberValue
 							state={state}
+							inputText={inputText}
 							value={value}
 							onChange={onChange}
 						/>
@@ -103,16 +107,28 @@ export function NumberFieldControl({
 /** Reads React Aria's parsed value; never parses or commits/formats the user's raw text. */
 function LiveNumberValue({
 	state,
+	inputText,
 	value,
 	onChange,
 }: {
 	state: { inputValue: string; numberValue: number; setInputValue: (value: string) => void }
+	inputText: FieldState['inputText']
 	value: number | undefined
 	onChange: (value: number | undefined) => void
 }) {
+	const restored = useRef(false)
 	const previous = useRef({ value, text: state.inputValue })
 	const emitted = useRef<{ value: number | undefined; text: string } | undefined>(undefined)
 	useLayoutEffect(() => {
+		if (!restored.current) {
+			restored.current = true
+			const saved = inputText?.value
+			if (saved !== undefined && saved !== state.inputValue) {
+				previous.current.text = saved
+				state.setInputValue(saved)
+				return
+			}
+		}
 		const old = previous.current
 		previous.current = { value, text: state.inputValue }
 		if (!Object.is(old.value, value)) {
@@ -126,8 +142,12 @@ function LiveNumberValue({
 			return
 		}
 		if (old.text === state.inputValue) return
-		if (state.inputValue !== '' && Number.isNaN(state.numberValue)) return
+		if (state.inputValue !== '' && Number.isNaN(state.numberValue)) {
+			inputText?.set(state.inputValue, value)
+			return
+		}
 		const next = state.inputValue === '' ? undefined : state.numberValue
+		inputText?.set(state.inputValue, next)
 		if (emitted.current && Object.is(emitted.current.value, next)) {
 			// Formatting on blur (or another spelling of the same number) is not a new scalar edit.
 			emitted.current.text = state.inputValue
@@ -135,6 +155,6 @@ function LiveNumberValue({
 		}
 		emitted.current = { value: next, text: state.inputValue }
 		onChange(next)
-	}, [state, value, onChange])
+	}, [state, value, onChange, inputText])
 	return null
 }

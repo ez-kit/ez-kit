@@ -159,7 +159,7 @@ test.describe('a virtualized grid that loads more rows', () => {
 	 */
 	const LOADER = `${VIRTUALIZED_BODY} [data-slot="load-more"]`
 
-	/** The example's simulated network latency (`_api.ts`), which the frozen clock never reaches. */
+	/** The example's simulated network latency (`_api.ts`). */
 	const FETCH_DELAY_MS = 600
 
 	/**
@@ -213,26 +213,34 @@ test.describe('a virtualized grid that loads more rows', () => {
 	 * jsdom returns zeros from `getBoundingClientRect`, so no unit test can hold this, and no other
 	 * spec measures the loader at all.
 	 *
-	 * **Deterministic, with no poll, because the state is frozen rather than raced.** The example's
-	 * trigger is `auto` and its loader renders content only while a page is in flight — and the flight
-	 * is a 600 ms `setTimeout`, with ten pages of twenty rows behind it. A poll for that window is not
-	 * merely slow: each attempt *consumes* one of the nine windows by scrolling to the bottom, and once
-	 * the last page lands the loader unmounts for good, so the failure state absorbs and no budget
-	 * rescues it. `page.clock.install()` removes the race instead: the grid's own mount-time auto-load
-	 * schedules the timer, the clock never reaches it, and the loader stays mounted indefinitely.
+	 * The example's `auto` trigger renders the loader only during a 600 ms simulated request.
+	 * Playwright's installed clock still advances until it is paused. Pause it before navigation
+	 * and advance in steps shorter than a request until the first page's rows and the next
+	 * request's loader are mounted together.
+	 * The next request remains pending while the test scrolls and measures its geometry once.
 	 *
 	 * The virtualizer survives the installed clock, which was the thing to check before relying on it
 	 * — Playwright's clock stubs `requestAnimationFrame` too. Measured under it: 20 rows mounted, a
-	 * 980 px reservation and a 1 082 px range, identical to the un-stubbed figures, and the measurement
-	 * below is stable across further `runFor` calls.
+	 * 980 px reservation and a 1 082 px range, identical to the un-stubbed figures.
 	 */
-	test('keeps the loader inside the scrollport at the bottom of the range', async ({ grid, page }) => {
-		await page.clock.install()
-		await grid.open(INFINITE_EXAMPLE)
-		// Page 1 lands; the auto-trigger immediately asks for page 2, whose timer the clock never
-		// reaches — so from here the grid holds a window, a reservation and a mounted loader, and holds
-		// them still.
-		await page.clock.runFor(FETCH_DELAY_MS + 100)
+	test('keeps the loader inside the scrollport at the bottom of the range', async ({ kit, page }) => {
+		const time = Date.UTC(2026, 0, 1)
+		await page.clock.install({ time })
+		await page.clock.pauseAt(time + 60_000)
+		await page.goto(`/examples/${kit}/${INFINITE_EXAMPLE}?theme=light`)
+		const loader = page.locator(LOADER)
+		const rows = page.locator(`${VIRTUALIZED_BODY} [data-row-id]`)
+		const ready = async () => (await loader.count()) === 1 && (await rows.count()) > 0
+		await expect
+			.poll(
+				async () => {
+					if (await ready()) return true
+					await page.clock.runFor(FETCH_DELAY_MS / 3)
+					return ready()
+				},
+				{ intervals: [50] },
+			)
+			.toBe(true)
 
 		expect(await loaderAtBottomOfScroll(page)).toEqual({ hasBox: true, isInside: true, isHittable: true })
 	})

@@ -46,15 +46,42 @@ Static children are supported and stay reactive; a render function is optional:
 </DataGrid.Table>
 ```
 
-Visibility, pinning, column order, filtering, grouping and pagination update the components
-that read them. Replacing `data`, `columns`, or configuration (including server totals, messages
-and layout), or calling `table.setData`, also refreshes composed children. Updates preserve
-keyed rows and cells; an unrelated host render with unchanged inputs leaves them alone.
-Custom components should select the values they render, for example
-`useDataGridState(() => row.getVisibleCells())`; `useDataGridTable` does not subscribe to
-state slices. Keep data, columns, renderer functions and configuration payloads stable until
-they change, and replace them immutably. A retained Row or HeaderCell still needs a new
-`row` or `header` prop when replacing data or column definitions creates a new model.
+Collection render functions receive one mounted item at a time. The grid applies visibility,
+pinning, order, and both virtualization windows before calling them.
+
+```tsx
+<DataGrid.Body<Order>>
+	{({ row }) => (
+		<DataGrid.Row row={row}>
+			{({ cell }) => (
+				<DataGrid.Cell cell={cell}>{({ content }) => <CellDecoration>{content}</CellDecoration>}</DataGrid.Cell>
+			)}
+		</DataGrid.Row>
+	)}
+</DataGrid.Body>
+```
+
+Replace manual maps with these item callbacks. Header and Footer receive `headerGroup` and
+`footerGroup`. Their row components receive `header`. The table shell receives `{ table }`.
+`Cell` reads its row from `cell.row`. Use `useDataGridRow().rowProps` on a compatible custom
+row root and `DataGrid.RowCells` inside it. The fallback, creation, expansion and loading
+surfaces are owned by the grid.
+
+Visibility, pinning, order, filtering, grouping and pagination update the components that read
+them. Replacing data, columns or configuration, including through `table.setData` for data,
+refreshes composed children. Keep inputs stable until they change and select additional state
+with `useDataGridState`.
+
+[Composition and migration guide](https://ez-kit-docs.vercel.app/docs/data-grid/layout/composition#migrate-collection-callbacks)
+
+## Virtualization
+
+Enable either axis with `virtualization={{ row: true, column: true }}`. Bare `true` enables
+rows only. Use `row: { dynamic: true }` to measure mounted rows. Both virtual and ordinary
+React tables expose `table.scroll.toRow(id)`, `toColumn(id)` and `toCell(rowId, columnId)`.
+These commands use IDs from the current visible model and preserve focus.
+
+[Virtualization guide](https://ez-kit-docs.vercel.app/docs/data-grid/virtualization)
 
 ## Core API subpaths
 

@@ -1,6 +1,8 @@
 import { createColumns } from '@ez-kit/data-grid-core'
-import { render, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
 
 import { DataGrid } from '../../data-grid'
 
@@ -85,4 +87,142 @@ describe('ARIA state survives React Aria', () => {
 		})
 		expect(container.querySelector('[data-slot="table"]')?.hasAttribute('aria-rowcount')).toBe(false)
 	})
+
+	it('retains the empty-state row when every data column is hidden', async () => {
+		const { container } = renderGrid({
+			data: [],
+			initialState: { columnVisibility: { name: false } },
+			virtualization: { column: true },
+		})
+		await waitFor(() => {
+			expect(container.querySelector('[data-slot="empty-state-cell"]')?.textContent).toContain('No data')
+		})
+		expect(container.querySelectorAll('[data-slot="th"]')).toHaveLength(0)
+	})
+
+	it('retains a loading announcement when there are no columns to register', async () => {
+		const { container } = renderGrid({
+			data: [],
+			state: { columnVisibility: { name: false }, loading: { isPending: true } },
+			virtualization: { column: true },
+		})
+		await waitFor(() => {
+			expect(container.querySelector('[data-loading-row="true"]')?.textContent).toContain('Loading')
+		})
+		expect(container.querySelectorAll('[data-slot="th"]')).toHaveLength(0)
+	})
+
+	it('names rows when a system column is the only mounted column', async () => {
+		const { container } = renderGrid({
+			selection: true,
+			initialState: { columnVisibility: { name: false } },
+			virtualization: { column: true },
+		})
+		await waitFor(() => {
+			const header = container.querySelector('[data-row-id="1"] [role="rowheader"]')
+			expect(header?.textContent).toContain('1')
+		})
+	})
+
+	it('retains the logical index when the collection writes its local position again', async () => {
+		const { container } = renderGrid({ virtualization: { column: true } })
+		const header = await waitFor(() => {
+			const element = container.querySelector('[data-slot="th"][data-column-id="name"]')
+			expect(element?.getAttribute('aria-colindex')).toBe('1')
+			if (!element) throw new Error('The named header did not mount')
+			return element
+		})
+
+		header.setAttribute('aria-colindex', '9')
+		await waitFor(() => {
+			expect(header.getAttribute('aria-colindex')).toBe('1')
+		})
+	})
+
+	it('hydrates a bounded collection seed with both pins before measuring the scrollport', async () => {
+		const columns = createColumns<Row>(
+			Array.from({ length: 12 }, (_, index) => ({
+				id: `c${String(index)}`,
+				accessorKey: 'name',
+				header: `Column ${String(index)}`,
+				width: 100,
+				...(index === 0 ? { pinning: 'start' as const } : index === 11 ? { pinning: 'end' as const } : {}),
+			})),
+		)
+		const fixture = (
+			<DataGrid
+				data={ROWS.slice(0, 1)}
+				columns={columns}
+				virtualization={{ column: { overscan: 0 } }}
+			/>
+		)
+		const host = document.createElement('div')
+		const ids = () =>
+			[...host.querySelectorAll('thead th[data-column-id]')].map((cell) => cell.getAttribute('data-column-id'))
+		document.body.append(host)
+		try {
+			vi.stubGlobal('window', undefined)
+			vi.stubGlobal('ResizeObserver', undefined)
+			try {
+				host.innerHTML = renderToString(fixture)
+			} finally {
+				vi.unstubAllGlobals()
+			}
+			expect(ids()).toEqual(['c0', 'c1', 'c11'])
+			vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360)
+			vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1200)
+			const onRecoverableError = vi.fn()
+			const root = hydrateRoot(host, fixture, { onRecoverableError })
+			try {
+				await act(async () => {})
+				expect(onRecoverableError).not.toHaveBeenCalled()
+				expect(ids()).toEqual(['c0', 'c1', 'c2', 'c11'])
+				expect(host.querySelectorAll('tbody [role="rowheader"]')).toHaveLength(1)
+			} finally {
+				act(() => {
+					root.unmount()
+				})
+			}
+		} finally {
+			vi.restoreAllMocks()
+			host.remove()
+		}
+	})
+
+	it.each([false, true])(
+		'keeps the footer collection in sync when its leading cell leaves (grouped: %s)',
+		async (grouped) => {
+			const leaves = Array.from({ length: 30 }, (_, index) => ({
+				id: `c${String(index)}`,
+				accessorKey: 'name' as const,
+				header: `Column ${String(index)}`,
+				footer: `Total ${String(index)}`,
+				width: 100,
+			}))
+			const columns = createColumns<Row>(
+				grouped
+					? Array.from({ length: 6 }, (_, index) => ({
+							id: `group${String(index)}`,
+							header: `Group ${String(index)}`,
+							footer: `Group total ${String(index)}`,
+							columns: leaves.slice(index * 5, (index + 1) * 5),
+						}))
+					: leaves,
+			)
+			const { container } = renderGrid({ columns, virtualization: { column: true } })
+			const port = container.querySelector('[data-slot="table-scroll"]')
+			if (!(port instanceof HTMLElement)) throw new Error('The scrollport did not mount')
+			Object.defineProperties(port, { clientWidth: { value: 540 }, scrollWidth: { value: 3000 } })
+
+			for (const offset of [0, 414, 415, 900, 1500, 0]) {
+				fireEvent.scroll(port, { target: { scrollLeft: offset } })
+				await waitFor(() => {
+					const headers = container.querySelectorAll('thead th')
+					expect(headers.length).toBeGreaterThan(0)
+					const footer = [...container.querySelectorAll('tfoot tr:first-child td')].map((cell) => cell.textContent)
+					expect(footer).toEqual([...headers].map((header) => header.textContent.replace('Column', 'Total')))
+				})
+			}
+		},
+	)
 })
