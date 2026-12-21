@@ -39,12 +39,6 @@ const { partitionKey: toDragKey, registeredId: toSortableId, readSource } = drag
 export { AnchorSide }
 export type { DragAnchor }
 
-/** `PointerEvent.pointerType` for a mouse. */
-const POINTER_TYPE_MOUSE = 'mouse'
-
-/** `PointerEvent.pointerType` for a finger. */
-const POINTER_TYPE_TOUCH = 'touch'
-
 /**
  * `Node.ELEMENT_NODE`, as a number rather than through the global: `Node` is bound to one realm, and
  * every docs example renders the grid inside an iframe.
@@ -59,45 +53,6 @@ const CONTENT_EDITABLE_ATTRIBUTE = 'contenteditable'
 
 /** The one value of it that means "no". */
 const CONTENT_EDITABLE_FALSE = 'false'
-
-/**
- * How far a pointer must travel from the handle before a drag starts, in CSS pixels.
- *
- * **Adopted from the library rather than chosen here:** `@dnd-kit/dom@0.1.21`'s pointer sensor
- * applies `distance: { value: 5 }` to every pointer it constrains (`index.js:1545-1548`). It is
- * named and passed explicitly because of the one path that constraint never reached — see
- * {@link dragActivationConstraints}.
- */
-const DRAG_DISTANCE_PX = 5
-
-/**
- * How long a finger must rest on the handle before a drag starts. The library's 250 ms
- * (`index.js:1535-1538`).
- */
-const DRAG_TOUCH_DELAY_MS = 250
-
-/**
- * How far a finger may stray during that delay before the gesture is left to the scroller. The
- * library's 5 px (`index.js:1535-1538`).
- */
-const DRAG_TOUCH_TOLERANCE_PX = 5
-
-/**
- * How long any other pointer must rest before a drag starts. The library's 200 ms, which it applies
- * to both of its remaining branches — the text field (`index.js:1540-1544`) and everything else
- * (`index.js:1545-1548`).
- */
-const DRAG_HOLD_DELAY_MS = 200
-
-/** How far it may stray during that delay. The library's 10 px (`index.js:1545-1548`). */
-const DRAG_HOLD_TOLERANCE_PX = 10
-
-/**
- * How far a pointer resting in a text field may stray before the gesture is left to the caret: not
- * at all. The library's `0` (`index.js:1540-1544`), and {@link dragActivationConstraints} has why it
- * is load bearing here rather than defensive.
- */
-const DRAG_TEXT_INPUT_TOLERANCE_PX = 0
 
 /**
  * Whether a pointer event's target is an element at all.
@@ -180,7 +135,7 @@ export type DragActivationSource = { handle?: Element | undefined }
  *   of `<DataGrid.HeaderCell>` and `<RowDragHandle/>` an offered child, while the sortable is
  *   registered on the `<th>` or the row either way — so a header written without one is a draggable
  *   element containing that column's filter input. Dragging a few pixels to select text in it would
- *   otherwise cross {@link DRAG_DISTANCE_PX} and start a column drag mid-selection; upstream
+ *   otherwise cross the activation distance and start a column drag mid-selection; upstream
  *   abandons the drag on the first pixel instead, and so does this.
  * - **anything else** (a pen, a mouse that came down outside the handle, and whatever a later
  *   pointer type turns out to be) — upstream's values verbatim.
@@ -194,22 +149,11 @@ export function dragActivationConstraints(
 ): DragActivationConstraints {
 	const { pointerType, target } = event
 
-	if (pointerType === POINTER_TYPE_MOUSE && isOnHandle(target, source.handle)) {
-		return { distance: { value: DRAG_DISTANCE_PX } }
-	}
-
-	if (pointerType === POINTER_TYPE_TOUCH) {
-		return { delay: { value: DRAG_TOUCH_DELAY_MS, tolerance: DRAG_TOUCH_TOLERANCE_PX } }
-	}
-
-	if (isTextInputTarget(target) && !event.defaultPrevented) {
-		return { delay: { value: DRAG_HOLD_DELAY_MS, tolerance: DRAG_TEXT_INPUT_TOLERANCE_PX } }
-	}
-
-	return {
-		delay: { value: DRAG_HOLD_DELAY_MS, tolerance: DRAG_HOLD_TOLERANCE_PX },
-		distance: { value: DRAG_DISTANCE_PX },
-	}
+	return dragAddressModel.pointerActivation(
+		pointerType,
+		isOnHandle(target, source.handle),
+		!event.defaultPrevented && isTextInputTarget(target),
+	)
 }
 
 /**
@@ -530,10 +474,7 @@ export type DropContext = {
  *
  */
 export function toDropEvent(event: SortableDragEndEvent, context: DropContext): DndDropEvent | null {
-	const { source, target } = event.operation
-	return event.canceled || !source?.sortable || !hasTravelled(context.startAnchor, context.endAnchor)
-		? null
-		: dragAddressModel.readPair(source, target, context.hoveredTargetId)
+	return event.canceled ? null : dragAddressModel.readDrop(event.operation, context)
 }
 
 /**
@@ -588,13 +529,7 @@ export function toDragOverEvent(event: SortableDragOverEvent): DndDragOverEvent 
  * than approximate, and it covers a version that stops exposing `group` on the sortable.
  */
 function sourceAnchor(event: SortableDragStartEvent, manager: SortableManager): DragAnchor | null {
-	const { source } = event.operation
-	if (!source) return null
-
-	const group = source.sortable?.group ?? source.type
-	if (group === undefined) return null
-
-	return toDragAnchor(manager, source.id, group)
+	return dragAddressModel.sourceAnchor(manager.registry.droppables, event.operation.source)
 }
 
 /**
@@ -620,16 +555,20 @@ function toDragInput(operation: { activatorEvent?: Event | null }): DragInput {
 	return typeof event?.key === 'string' ? DragInput.Keyboard : DragInput.Pointer
 }
 
-type WindowedColumnDrag = { root: Element; sourceId: string }
+type WindowedColumnDrag = { root: Element; sourceId: string; sourceIndex: number }
 
-function windowedColumnDrag(event: SortableDragStartEvent, input: DragInput): WindowedColumnDrag | null {
+function windowedColumnDrag(event: SortableDragStartEvent): WindowedColumnDrag | null {
 	const source = event.operation.source
 	const address = readSource(source)
 	if (address?.axis !== DragAxis.Column || address.surface !== DragSurface.Table) return null
 	const root = source?.element?.closest('[data-column-virtualized="true"]')
-	const port = root?.closest('[data-scrollport~="x"]')
-	if (!port || (input === DragInput.Pointer && port.scrollWidth <= port.clientWidth)) return null
-	return root ? { root, sourceId: address.sourceId } : null
+	return root
+		? {
+				root,
+				sourceId: address.sourceId,
+				sourceIndex: Number(source?.element?.ariaColIndex),
+			}
+		: null
 }
 
 type KeyboardColumnDrag = {
@@ -696,22 +635,41 @@ function startKeyboardColumnDrag(
  * though the source stays registered. Resolve the visible header at the pointer's release
  * position instead of inferring movement from a window-local neighbour.
  */
-function windowedColumnDrop(
+function windowedColumnTarget(
 	drag: WindowedColumnDrag,
-	event: SortableDragEndEvent,
+	point: { x: number; y: number },
 	canDrop: DndProviderProps['canDrop'],
-): DndDropEvent | null {
-	const point = event.operation.position?.current
-	if (event.canceled || !point || !event.operation.source || !drag.root.isConnected) return null
+) {
 	for (const hit of drag.root.ownerDocument.elementsFromPoint(point.x, point.y)) {
 		const cell = hit.closest<HTMLElement>('[data-slot="th"][data-column-id]')
 		if (cell?.closest('[data-slot="table"]') !== drag.root) continue
 		const targetId = cell.dataset.columnId
 		if (targetId === undefined || targetId === drag.sourceId) continue
 		const drop = { axis: DragAxis.Column, surface: DragSurface.Table, sourceId: drag.sourceId, targetId }
-		return canDrop(drop) ? drop : null
+		return canDrop(drop) ? { cell, drop } : null
 	}
 	return null
+}
+
+const COLUMN_DROP_SIDE = 'data-column-drop-side'
+
+function trackColumnTarget(drag: WindowedColumnDrag, manager: DragDropManager, state: Pick<DragState, 'canDrop'>) {
+	let marked: HTMLElement | undefined
+	// A stationary pointer can cross columns when the scrollport moves.
+	const update = () => {
+		const cell = windowedColumnTarget(drag, manager.dragOperation.position.current, state.canDrop)?.cell
+		if (cell !== marked) {
+			marked?.removeAttribute(COLUMN_DROP_SIDE)
+			cell?.setAttribute(COLUMN_DROP_SIDE, Number(cell.ariaColIndex) > drag.sourceIndex ? 'end' : 'start')
+			marked = cell
+		}
+		frame = requestAnimationFrame(update)
+	}
+	let frame = requestAnimationFrame(update)
+	return () => {
+		cancelAnimationFrame(frame)
+		marked?.removeAttribute(COLUMN_DROP_SIDE)
+	}
 }
 
 /**
@@ -807,7 +765,7 @@ function toAccessibilityOptions(
 
 type DragState = DropContext & {
 	operation: number
-	windowedColumn: WindowedColumnDrag | null
+	windowedColumn: (WindowedColumnDrag & { stop: () => void }) | null
 	keyboardColumn: KeyboardColumnDrag | null
 	canDrop: DndProviderProps['canDrop']
 }
@@ -929,6 +887,7 @@ function DndProvider({ onDrop, canDrop, onDisplace, stepKeyboardColumn, announce
 	useEffect(
 		() => () => {
 			state.keyboardColumn?.stop()
+			state.windowedColumn?.stop()
 		},
 		[state],
 	)
@@ -978,16 +937,19 @@ function DndProvider({ onDrop, canDrop, onDisplace, stepKeyboardColumn, announce
 				state.startAnchor = sourceAnchor(event as SortableDragStartEvent, manager)
 				state.endAnchor = null
 				const input = toDragInput(event.operation)
-				const drag = windowedColumnDrag(event as SortableDragStartEvent, input)
-				state.windowedColumn = input === DragInput.Pointer ? drag : null
+				const drag = windowedColumnDrag(event as SortableDragStartEvent)
+				state.windowedColumn =
+					drag && input === DragInput.Pointer ? { ...drag, stop: trackColumnTarget(drag, manager, state) } : null
+				const feedback = manager.registry.plugins.get(Feedback)
+				if (feedback) feedback.dropAnimation = state.windowedColumn ? null : undefined
 				state.keyboardColumn =
 					drag && input === DragInput.Keyboard && stepKeyboardColumn
 						? startKeyboardColumnDrag(drag, manager, stepKeyboardColumn)
 						: null
 			}}
 			onDragOver={(event, manager) => {
-				// Logical keyboard steps have their own target and never permute the mounted DOM.
-				if (state.keyboardColumn) {
+				// Explicit column tracks don't move with their DOM nodes.
+				if (state.keyboardColumn || state.windowedColumn) {
 					event.preventDefault()
 					return
 				}
@@ -1048,10 +1010,12 @@ function DndProvider({ onDrop, canDrop, onDisplace, stepKeyboardColumn, announce
 				// The one commit, on every path and on this listener alone. An announcement callback may
 				// have read the same refs a moment ago to describe this drop; it did not perform it.
 				// Clearing comes after, which is what the ordering in `toAccessibilityOptions` rests on.
-				const ended = event as SortableDragEndEvent
-				const drop = state.windowedColumn
-					? windowedColumnDrop(state.windowedColumn, ended, canDrop)
-					: resolveDrop(ended, state)
+				const drag = state.windowedColumn
+				const drop =
+					drag && !event.canceled
+						? windowedColumnTarget(drag, event.operation.position.current, canDrop)?.drop
+						: resolveDrop(event as SortableDragEndEvent, state)
+				drag?.stop()
 				if (drop) onDrop(drop)
 				state.operation += 1
 				state.hoveredTargetId = null

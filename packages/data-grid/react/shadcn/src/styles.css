@@ -243,6 +243,24 @@
 		@apply relative z-[2] opacity-60;
 	}
 
+	& [data-column-drop-side]:not([data-pinned]) {
+		position: relative;
+	}
+	& [data-column-drop-side]::before {
+		content: '';
+		pointer-events: none;
+		position: absolute;
+		inset-block: 0;
+		z-index: 1;
+		border-inline-start: 3px solid var(--primary);
+	}
+	& [data-column-drop-side='start']::before {
+		inset-inline-start: 0;
+	}
+	& [data-column-drop-side='end']::before {
+		inset-inline-end: 0;
+	}
+
 	& button[data-slot='row-drag-handle'],
 	& button[data-slot='column-drag-handle'] {
 		@apply size-6 rounded-sm bg-transparent p-0 text-muted-foreground;

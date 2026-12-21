@@ -6,15 +6,16 @@ const EXAMPLE = 'virtualized-column-drag'
 const PORT = '[data-scrollport~="x"]'
 const SOURCE = '[data-slot="th"][data-column-id="c1"]'
 const HELD = '[data-slot="td"][data-column-id="c1"]'
+const INSERTION_EDGE = '[data-column-drop-side]'
 
-async function pickUp(page: Page, rtl: boolean) {
-	const handle = await boxOf(page.locator(SOURCE).locator('[data-slot="column-drag-handle"]'))
+async function pickUp(page: Page, rtl: boolean, source = SOURCE) {
+	const handle = await boxOf(page.locator(source).locator('[data-slot="column-drag-handle"]'))
 	const y = handle.y + handle.height / 2
 	const x = handle.x + handle.width / 2
 	await page.mouse.move(x, y)
 	await page.mouse.down()
 	await page.mouse.move(x + (rtl ? -16 : 16), y, { steps: 4 })
-	await expect(page.locator(`${SOURCE}[data-column-dragging]`).first()).toBeVisible()
+	await expect(page.locator(`${source}[data-column-dragging]`).first()).toBeVisible()
 	return y
 }
 
@@ -90,6 +91,14 @@ test.describe('dragging a column past the horizontal window', () => {
 			if (!target) throw new Error('No visible center column to release onto')
 			await page.mouse.move(target.x, target.y, { steps: 6 })
 
+			const edge = port.locator(INSERTION_EDGE)
+			await expect(edge).toHaveAttribute('data-column-drop-side', 'end')
+			await expect
+				.poll(() => edge.evaluate((header) => getComputedStyle(header, '::before').borderInlineStartWidth))
+				.toBe('3px')
+			const preview = await edge.getAttribute('data-column-id')
+			await expect(page.getByLabel('Committed column order')).toBeEmpty()
+
 			// The horizontal window and drag transforms can move headers after aiming. Read the
 			// header hit by the real release before the document sensor handles the drop.
 			const release = await port.evaluateHandle((element) => ({
@@ -112,6 +121,8 @@ test.describe('dragging a column past the horizontal window', () => {
 			await page.mouse.up()
 			const columnId = await release.evaluate((sample) => sample.columnId)
 			await release.dispose()
+			expect(preview).toBe(columnId)
+			await expect(edge).toHaveCount(0)
 
 			const order = page.getByLabel('Committed column order')
 			const expected = Array.from({ length: 31 }, (_, index) => `c${String(index)}`)
@@ -153,6 +164,27 @@ test.describe('dragging a column past the horizontal window', () => {
 			await expect(page.getByText('Dropped column c1 at position 16 of 32.', { exact: true })).toBeAttached()
 		})
 	}
+
+	test('marks a backward insertion and clears it over a pinned column', async ({ grid, page }) => {
+		await grid.open(EXAMPLE)
+		const port = page.locator(PORT)
+		const marker = port.locator(INSERTION_EDGE)
+		const y = await pickUp(page, false, '[data-slot="th"][data-column-id="c3"]')
+		const previous = await boxOf(port.locator('[data-slot="th"][data-column-id="c2"]'))
+		await page.mouse.move(previous.x + previous.width / 2, y, { steps: 6 })
+		await expect(marker).toHaveAttribute('data-column-id', 'c2')
+		await expect(marker).toHaveAttribute('data-column-drop-side', 'start')
+		await port.evaluate((element) => {
+			element.scrollLeft = 220
+		})
+		await expect(marker).toHaveAttribute('data-column-id', 'c4')
+		await expect(marker).toHaveAttribute('data-column-drop-side', 'end')
+		const pinned = await boxOf(port.locator('[data-slot="th"][data-column-id="c0"]'))
+		await page.mouse.move(pinned.x + pinned.width / 2, y, { steps: 6 })
+		await expect(marker).toHaveCount(0)
+		await page.mouse.up()
+		await expect(page.getByLabel('Committed column order')).toBeEmpty()
+	})
 
 	test('moves several keyboard steps when the virtualized tracks all fit', async ({ grid, page }) => {
 		await page.setViewportSize({ width: 4000, height: 900 })
@@ -200,6 +232,7 @@ test.describe('dragging a column past the horizontal window', () => {
 			await page.mouse.up()
 			await expect(page.getByLabel('Committed column order')).toBeEmpty()
 			await expect(page.locator(HELD)).toHaveCount(0)
+			await expect(page.locator(INSERTION_EDGE)).toHaveCount(0)
 		})
 	}
 })

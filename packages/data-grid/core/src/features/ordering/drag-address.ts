@@ -81,6 +81,29 @@ function hasTravelled(start: DragAnchor | null, end: DragAnchor | null): boolean
 	return start !== null && end !== null && (start.side !== end.side || start.id !== end.id)
 }
 
+function sourceAnchor(members: Iterable<IndexedItem>, source: (RegisteredItem & IndexedItem) | null) {
+	const group = source?.sortable?.group ?? source?.type
+	return source && group !== undefined ? anchor(members, source.id, group) : null
+}
+
+function readDrop(
+	operation: { source: (RegisteredItem & IndexedItem) | null; target: RegisteredItem | null },
+	context: { startAnchor: DragAnchor | null; endAnchor: DragAnchor | null; hoveredTargetId: string | null },
+) {
+	return operation.source?.sortable && hasTravelled(context.startAnchor, context.endAnchor)
+		? readPair(operation.source, operation.target, context.hoveredTargetId)
+		: null
+}
+
+// Keep the default sensor thresholds. A mouse on a handle requires movement
+// so that clicking does not pick up an item.
+function pointerActivation(pointerType: string, onHandle: boolean, textInput: boolean) {
+	const distance = { value: 5 }
+	if (pointerType === 'mouse' && onHandle) return { distance }
+	if (pointerType === 'touch') return { delay: { value: 250, tolerance: 5 } }
+	return textInput ? { delay: { value: 200, tolerance: 0 } } : { distance, delay: { value: 200, tolerance: 10 } }
+}
+
 export const dragAddressModel = {
 	partitionKey,
 	registeredId,
@@ -88,4 +111,7 @@ export const dragAddressModel = {
 	readPair,
 	anchor,
 	hasTravelled,
+	sourceAnchor,
+	readDrop,
+	pointerActivation,
 }
