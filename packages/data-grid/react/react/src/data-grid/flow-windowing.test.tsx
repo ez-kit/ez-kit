@@ -118,11 +118,11 @@ function renderWindow(items: VirtualItem[]) {
 			columns={TEST_COLUMNS}
 			pagination={{ pageSize: ROW_COUNT }}
 		>
-			<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
-				<DataGrid.Table>
+			<DataGrid.Table>
+				<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
 					<DataGrid.Body />
-				</DataGrid.Table>
-			</VirtualProvider>
+				</VirtualProvider>
+			</DataGrid.Table>
 		</Grid>,
 	)
 }
@@ -151,11 +151,11 @@ function renderWindowWithInfinite(items: VirtualItem[]) {
 				onLoadMore: () => {},
 			}}
 		>
-			<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
-				<DataGrid.Table>
+			<DataGrid.Table>
+				<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
 					<DataGrid.Body />
-				</DataGrid.Table>
-			</VirtualProvider>
+				</VirtualProvider>
+			</DataGrid.Table>
 		</Grid>,
 	)
 }
@@ -192,11 +192,11 @@ function renderWindowWithPinnedRows(items: VirtualItem[]) {
 			pinning={{ row: true }}
 			initialState={{ rowPinning: { top: [PINNED_TOP_ROW_ID], bottom: [PINNED_BOTTOM_ROW_ID] } }}
 		>
-			<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
-				<DataGrid.Table>
+			<DataGrid.Table>
+				<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
 					<DataGrid.Body />
-				</DataGrid.Table>
-			</VirtualProvider>
+				</VirtualProvider>
+			</DataGrid.Table>
 		</Grid>,
 	)
 }
@@ -220,11 +220,11 @@ function renderVirtualShell(layout: { stickyHeader: boolean }) {
 			pinning={{ row: true }}
 			initialState={{ rowPinning: { top: [PINNED_TOP_ROW_ID], bottom: [PINNED_BOTTOM_ROW_ID] } }}
 		>
-			<VirtualProvider rowVirtualizer={stubVirtualizer(windowItems(10, WINDOW_COUNT))}>
-				<DataGrid.Table>
+			<DataGrid.Table>
+				<VirtualProvider rowVirtualizer={stubVirtualizer(windowItems(10, WINDOW_COUNT))}>
 					<DataGrid.Body />
-				</DataGrid.Table>
-			</VirtualProvider>
+				</VirtualProvider>
+			</DataGrid.Table>
 		</Grid>,
 	)
 }
@@ -267,11 +267,11 @@ function renderWindowWithDrag(draggingId: string, ...windows: VirtualItem[][]) {
 			pagination={{ pageSize: ROW_COUNT }}
 			ordering={{ row: true }}
 		>
-			<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
-				<DataGrid.Table>
+			<DataGrid.Table>
+				<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
 					<DataGrid.Body />
-				</DataGrid.Table>
-			</VirtualProvider>
+				</VirtualProvider>
+			</DataGrid.Table>
 		</DragGrid>
 	)
 	const [first, ...rest] = windows
@@ -534,11 +534,11 @@ describe('flow windowing while a drag displaces the held row', () => {
 				pagination={{ pageSize: ROW_COUNT }}
 				ordering={{ row: true }}
 			>
-				<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
-					<DataGrid.Table>
+				<DataGrid.Table>
+					<VirtualProvider rowVirtualizer={stubVirtualizer(items)}>
 						<DataGrid.Body />
-					</DataGrid.Table>
-				</VirtualProvider>
+					</VirtualProvider>
+				</DataGrid.Table>
 			</DragGrid>
 		)
 		const result = render(tree(firstWindow))

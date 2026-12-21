@@ -1,7 +1,7 @@
+import { mergeGridDefaults } from '@ez-kit/data-grid-core'
 import { createContext, useContext, useMemo } from 'react'
 
 import { joinClassNames } from './utils/class-names'
-import { deepMerge } from './utils/deep-merge'
 
 import type { GridFeatures } from './types'
 import type { LayoutClassNames, UseDataGridConfig } from './use-data-grid'
@@ -129,7 +129,7 @@ function joinLayoutClassNames(
  * every grid that narrows beneath a bound bundle.
  */
 function mergeOptionLayers(base: OptionsRecord, over: OptionsRecord): OptionsRecord {
-	const merged = deepMerge(base, over)
+	const merged = mergeGridDefaults(base, over)
 	if (over.features !== undefined) merged.features = over.features
 	const classNames = joinLayoutClassNames(
 		(base.layout as LayoutRecord | undefined)?.classNames,

@@ -30,6 +30,16 @@ export { createTableOptions } from './create-table/create-table-options'
  */
 export type { GridOptions, StateHandlerTable } from './create-table/create-table-options'
 export type { ColumnStateApi } from './column-state'
+export { rowOrderModel } from './features/ordering/row-order-model'
+export type { VirtualWindowPads, VirtualWindowSpan } from './features/ordering/virtual-row-entries'
+export { columnOrderModel } from './features/ordering/column-order-model'
+export { AnchorSide, DragAxis, DragSurface, dragAddressModel } from './features/ordering/drag-address'
+export type { DragAnchor } from './features/ordering/drag-address'
+export type { ColumnMoveCapabilities } from './features/ordering/column-order-model'
+export type { DragProjection } from './features/ordering/project-drag-order'
+export { columnWindowing } from './column-windowing'
+export { createVirtualRowHeights } from './utils/virtual-row-heights'
+export type { ColumnGeometry, ColumnRange, ColumnTrack, ColumnWindow } from './column-windowing'
 
 // Default option values (single source; referenced by the React adapter + UI kits)
 export {
@@ -352,6 +362,7 @@ export type {
 	TableConfig,
 	TableSnapshot,
 	RowVirtualizationConfig,
+	ColumnVirtualizationConfig,
 	VirtualizationConfig,
 } from './types'
 
@@ -363,3 +374,11 @@ export {
 	selectedIds,
 	type OriginalRows,
 } from './features/selection/row-selection-data'
+
+export { adapterState } from './adapter-state'
+export type { ColumnSliceCache } from './adapter-state'
+export { splitRowActions } from './features/row-actions/split-row-actions'
+export { rowSetModel } from './features/ordering/row-set-model'
+export { mergeGridDefaults, normalizeVirtualization } from './utils/grid-defaults'
+export type { NormalizedVirtualizationConfig } from './utils/grid-defaults'
+export { mergeOptionDefaults } from './utils/merge-option-defaults'

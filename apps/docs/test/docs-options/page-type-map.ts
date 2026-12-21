@@ -310,7 +310,6 @@ export const GRID_TYPE = {
 		name: 'ReactGlobalFilteringConfig',
 		typeArgs: FEATURES_TYPE_ARGS,
 	},
-	VirtualizationConfig: { module: TypeModule.Core, name: 'VirtualizationConfig' },
 	FlashCellsParams: { module: TypeModule.Core, name: 'FlashCellsParams' },
 	SelectionBarConfig: { module: TypeModule.React, name: 'SelectionBarConfig', typeArgs: ROW_TYPE_ARGS },
 	ActionItemDef: { module: TypeModule.Core, name: 'ActionItemDef' },
@@ -635,9 +634,8 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 		optionTables: [],
 		nonOptionTables: [
 			{
-				heading: 'Keep the built-in body and add to it',
-				reason:
-					'Names the parts `<DataGrid.Body>` hands its children (`creatingRow`, `centerRows`, `loadMoreFooter`, …) — properties of a callback argument, the same shape as the header-cell table below, not options anyone sets.',
+				heading: 'Migrate collection callbacks',
+				reason: 'Maps previous collection callback arguments and JSX props to their replacements.',
 			},
 			{
 				heading: 'Header rows and cells: keep the chrome, change the markup',
@@ -824,7 +822,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 			// The keys a defaults layer deliberately cannot carry — real `UseDataGridConfig` keys,
 			// which is exactly what makes the row meaningful.
 			{ heading: 'What can be defaulted', roots: [GRID_TYPE.UseDataGridConfig], expectedCount: 4 },
-			{ heading: 'Built-in default values', roots: [GRID_TYPE.UseDataGridConfig], expectedCount: 36 },
+			{ heading: 'Built-in default values', roots: [GRID_TYPE.UseDataGridConfig], expectedCount: 38 },
 		],
 		nonOptionTables: [{ heading: 'When to use which', reason: 'Maps a situation to an API, naming no keys.' }],
 	},
@@ -1455,11 +1453,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	},
 	{
 		page: DocPage.Virtualization,
-		// Two roots because the table addresses the option from two depths: the first two rows
-		// are full paths from the grid config, the last two are written relative to `row`.
-		optionTables: [
-			{ heading: 'Options', roots: [GRID_TYPE.UseDataGridConfig, GRID_TYPE.VirtualizationConfig], expectedCount: 5 },
-		],
+		optionTables: [{ heading: 'Options', roots: [GRID_TYPE.UseDataGridConfig], expectedCount: 10 }],
 		nonOptionTables: [],
 	},
 	{

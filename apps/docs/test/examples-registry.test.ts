@@ -39,6 +39,20 @@ function sourcePathOf(product: ExampleProduct, sourceFile: string): string {
 }
 
 describe('example manifests', () => {
+	it.each([
+		['column-virtualization', 'virtualization.mdx'],
+		['virtualized-dynamic-rows', 'virtualization.mdx'],
+		['virtualized-composed', 'layout/composition.mdx'],
+		['virtualized-scroll', 'virtualization.mdx'],
+		['virtualized-interactions', 'editing/index.mdx'],
+		['virtualized-navigation', 'accessibility.mdx'],
+		['virtualized-column-drag', 'drag-and-drop/columns.mdx'],
+	])('registers the %s example used in %s', (id, page) => {
+		expect(exampleEntries.some((entry) => entry.id === id && entry.product === ExampleProduct.DataGrid)).toBe(true)
+		const source = readFileSync(join(docsRoot, 'content/docs/data-grid', page), 'utf8')
+		expect(source).toContain(`exampleId='${id}'`)
+	})
+
 	it('names an id at most once across products', () => {
 		const seen = new Map<string, number>()
 		for (const { id } of exampleEntries) seen.set(id, (seen.get(id) ?? 0) + 1)

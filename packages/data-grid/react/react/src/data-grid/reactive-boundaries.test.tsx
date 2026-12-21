@@ -74,16 +74,15 @@ describe('retained reactive boundaries', () => {
 						</thead>
 						<tbody>
 							<DataGrid.Row row={row}>
-								{({ row: r }) => <td data-testid='row'>{String(r.getIsPinned())}</td>}
+								{({ row: r, cell }) =>
+									`name` === cell.column.id ? <td data-testid='row'>{String(r.getIsPinned())}</td> : null
+								}
 							</DataGrid.Row>
-							<DataGrid.Row row={row}>
-								<DataGrid.Cell
-									cell={cell}
-									row={row}
-								>
+							<tr>
+								<DataGrid.Cell cell={cell}>
 									{({ row: r }) => <span data-testid='cell'>{String(r.getIsSelected())}</span>}
 								</DataGrid.Cell>
-							</DataGrid.Row>
+							</tr>
 						</tbody>
 						<tfoot>
 							<tr>

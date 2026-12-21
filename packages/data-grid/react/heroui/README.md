@@ -70,6 +70,14 @@ Registering a feature does not switch it on: `features` decides what exists, the
 
 Composing a set governs **behaviour** — an unregistered feature contributes no state slice, no API and no work at runtime — **and it governs your bundle**. Measured against the built entry: `tableFeatures` alone costs 994 bytes, `rowSortingFeature` 998, a sorting-only set 1 035, and `editingFeature` 17 163, which is what a feature with a real implementation behind it weighs. The all-in set lives on its own subpath, `@ez-kit/data-grid-core/features/all`, precisely so that reaching it is a choice: while it sat on the main entry, each of those imports cost ~46 kB, because a top-level `tableFeatures({ …stockFeatures, … })` call is not something a bundler can drop.
 
+## Virtualization and composition
+
+Use `virtualization={{ row: true, column: true }}` to window both axes, or a bare
+`virtualization` prop for rows alone. Collection callbacks receive a mounted item. Replace
+manual maps with the item callback and pass only `cell` to `DataGrid.Cell`.
+
+[Virtualization](https://ez-kit-docs.vercel.app/docs/data-grid/virtualization) · [Composition and migration](https://ez-kit-docs.vercel.app/docs/data-grid/layout/composition#migrate-collection-callbacks)
+
 ## Drag and drop
 
 This kit's `/dnd` entry re-exports `@ez-kit/data-grid-react/dnd-kit` while preserving

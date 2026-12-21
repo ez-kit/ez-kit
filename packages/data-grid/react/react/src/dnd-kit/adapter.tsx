@@ -10,7 +10,8 @@ import {
 } from '@dnd-kit/dom'
 import { DragDropProvider, KeyboardSensor, PointerSensor } from '@dnd-kit/react'
 import { useSortable } from '@dnd-kit/react/sortable'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { AnchorSide, dragAddressModel } from '@ez-kit/data-grid-core'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { DragAxis, DragInput, DragSurface } from '../data-grid/dnd/types'
 
@@ -18,12 +19,13 @@ import type {
 	DndAdapter,
 	DndAnnouncements,
 	DndDragOverEvent,
-	DndDragSourceEvent,
 	DndDropEvent,
 	DndProviderProps,
 	DragSpec,
 	SortableItemHandle,
 } from '../data-grid/dnd/types'
+import type { DragDropManager } from '@dnd-kit/dom'
+import type { DragAnchor } from '@ez-kit/data-grid-core'
 
 /**
  * The optional dnd-kit binding for the shared grid contract. Import it from
@@ -32,20 +34,10 @@ import type {
  * this binding authors no visual styles and imports no UI kit components.
  */
 
-/** The one character that joins an axis to a surface. Neither closed set contains it. */
-const DRAG_KEY_SEPARATOR = ':'
+const { partitionKey: toDragKey, registeredId: toSortableId, readSource } = dragAddressModel
 
-/** The axes this adapter sets. dnd-kit's `Type` is `string | number | symbol`; these are strings. */
-const DRAG_AXES: readonly string[] = [DragAxis.Row, DragAxis.Column, DragAxis.Sorting]
-
-/** The surfaces this adapter sets. */
-const DRAG_SURFACES: readonly string[] = [DragSurface.Table, DragSurface.Panel]
-
-/** `PointerEvent.pointerType` for a mouse. */
-const POINTER_TYPE_MOUSE = 'mouse'
-
-/** `PointerEvent.pointerType` for a finger. */
-const POINTER_TYPE_TOUCH = 'touch'
+export { AnchorSide }
+export type { DragAnchor }
 
 /**
  * `Node.ELEMENT_NODE`, as a number rather than through the global: `Node` is bound to one realm, and
@@ -63,45 +55,6 @@ const CONTENT_EDITABLE_ATTRIBUTE = 'contenteditable'
 const CONTENT_EDITABLE_FALSE = 'false'
 
 /**
- * How far a pointer must travel from the handle before a drag starts, in CSS pixels.
- *
- * **Adopted from the library rather than chosen here:** `@dnd-kit/dom@0.1.21`'s pointer sensor
- * applies `distance: { value: 5 }` to every pointer it constrains (`index.js:1545-1548`). It is
- * named and passed explicitly because of the one path that constraint never reached — see
- * {@link dragActivationConstraints}.
- */
-const DRAG_DISTANCE_PX = 5
-
-/**
- * How long a finger must rest on the handle before a drag starts. The library's 250 ms
- * (`index.js:1535-1538`).
- */
-const DRAG_TOUCH_DELAY_MS = 250
-
-/**
- * How far a finger may stray during that delay before the gesture is left to the scroller. The
- * library's 5 px (`index.js:1535-1538`).
- */
-const DRAG_TOUCH_TOLERANCE_PX = 5
-
-/**
- * How long any other pointer must rest before a drag starts. The library's 200 ms, which it applies
- * to both of its remaining branches — the text field (`index.js:1540-1544`) and everything else
- * (`index.js:1545-1548`).
- */
-const DRAG_HOLD_DELAY_MS = 200
-
-/** How far it may stray during that delay. The library's 10 px (`index.js:1545-1548`). */
-const DRAG_HOLD_TOLERANCE_PX = 10
-
-/**
- * How far a pointer resting in a text field may stray before the gesture is left to the caret: not
- * at all. The library's `0` (`index.js:1540-1544`), and {@link dragActivationConstraints} has why it
- * is load bearing here rather than defensive.
- */
-const DRAG_TEXT_INPUT_TOLERANCE_PX = 0
-
-/**
  * Whether a pointer event's target is an element at all.
  *
  * Reimplemented rather than imported: the library's `isElement` is exported from
@@ -110,7 +63,7 @@ const DRAG_TEXT_INPUT_TOLERANCE_PX = 0
  * re-export of them, which these guards have no equivalent of.
  */
 function isElementTarget(target: EventTarget | null): target is Element {
-	return target !== null && (target as Node).nodeType === ELEMENT_NODE_TYPE
+	return (target as Node | null)?.nodeType === ELEMENT_NODE_TYPE
 }
 
 /**
@@ -121,9 +74,7 @@ function isElementTarget(target: EventTarget | null): target is Element {
  * defect: see {@link dragActivationConstraints}.
  */
 function isOnHandle(target: EventTarget | null, handle: Element | undefined): boolean {
-	if (!isElementTarget(target) || !handle) return false
-
-	return handle === target || handle.contains(target)
+	return isElementTarget(target) && handle?.contains(target) === true
 }
 
 /**
@@ -184,7 +135,7 @@ export type DragActivationSource = { handle?: Element | undefined }
  *   of `<DataGrid.HeaderCell>` and `<RowDragHandle/>` an offered child, while the sortable is
  *   registered on the `<th>` or the row either way — so a header written without one is a draggable
  *   element containing that column's filter input. Dragging a few pixels to select text in it would
- *   otherwise cross {@link DRAG_DISTANCE_PX} and start a column drag mid-selection; upstream
+ *   otherwise cross the activation distance and start a column drag mid-selection; upstream
  *   abandons the drag on the first pixel instead, and so does this.
  * - **anything else** (a pen, a mouse that came down outside the handle, and whatever a later
  *   pointer type turns out to be) — upstream's values verbatim.
@@ -198,22 +149,11 @@ export function dragActivationConstraints(
 ): DragActivationConstraints {
 	const { pointerType, target } = event
 
-	if (pointerType === POINTER_TYPE_MOUSE && isOnHandle(target, source.handle)) {
-		return { distance: { value: DRAG_DISTANCE_PX } }
-	}
-
-	if (pointerType === POINTER_TYPE_TOUCH) {
-		return { delay: { value: DRAG_TOUCH_DELAY_MS, tolerance: DRAG_TOUCH_TOLERANCE_PX } }
-	}
-
-	if (isTextInputTarget(target) && !event.defaultPrevented) {
-		return { delay: { value: DRAG_HOLD_DELAY_MS, tolerance: DRAG_TEXT_INPUT_TOLERANCE_PX } }
-	}
-
-	return {
-		delay: { value: DRAG_HOLD_DELAY_MS, tolerance: DRAG_HOLD_TOLERANCE_PX },
-		distance: { value: DRAG_DISTANCE_PX },
-	}
+	return dragAddressModel.pointerActivation(
+		pointerType,
+		isOnHandle(target, source.handle),
+		!event.defaultPrevented && isTextInputTarget(target),
+	)
 }
 
 /**
@@ -237,10 +177,10 @@ export function dragActivationConstraints(
 /** Translate the adapter's activation policy into dnd-kit 0.5 constraint instances. */
 function pointerActivationConstraints(event: DragActivationEvent, source: DragActivationSource) {
 	const { delay, distance } = dragActivationConstraints(event, source)
-	return [
-		...(delay ? [new PointerActivationConstraints.Delay(delay)] : []),
-		...(distance ? [new PointerActivationConstraints.Distance(distance)] : []),
-	]
+	const constraints = []
+	if (delay) constraints.push(new PointerActivationConstraints.Delay(delay))
+	if (distance) constraints.push(new PointerActivationConstraints.Distance(distance))
+	return constraints
 }
 
 const DRAG_SENSORS = [PointerSensor.configure({ activationConstraints: pointerActivationConstraints }), KeyboardSensor]
@@ -308,104 +248,11 @@ const DRAG_SENSORS = [PointerSensor.configure({ activationConstraints: pointerAc
  * `aria-pressed` / `aria-grabbed` / `aria-disabled` reflection is unconditional and is one of the
  * reasons the plugin is configured rather than replaced.
  */
-const DRAG_PLUGINS_BESIDE_ACCESSIBILITY = [AutoScroller, Cursor, Feedback, PreventSelection]
 
 /**
  * The array as it is mounted when the grid passes no announcements: the plugin unconfigured, and the
  * other four kept. Module scope, so a grid without announcements never reassigns `manager.plugins`.
  */
-const DRAG_PLUGINS = [Accessibility, ...DRAG_PLUGINS_BESIDE_ACCESSIBILITY]
-
-/**
- * How one sortable's **partition** is spelled for dnd-kit: `<axis>:<surface>`.
- *
- * Three of the library's options take it — `type`, `accept` and `group` — and they do two different
- * jobs. `type` / `accept` gate *collisions*, so a row can never be a drop target for a column
- * header. `group` partitions the *index space*, which is what `OptimisticSortingPlugin` requires to
- * be dense (`0..n-1`) per group: it sorts each group's sortables by index and asserts the i-th has
- * `index === i`, bailing out of everything otherwise. Both jobs want the same partition, so both
- * get the same string.
- *
- * **Both halves are needed, and the panel is why.** Rows at `0..7` beside columns at `0..4` in one
- * group fail the density assertion at the second position — measured, and the failure is silent for
- * both axes. The column axis then turned out to have *two* index spaces of its own: the header
- * registers the visible leaves, the visibility panel every listed leaf including the hidden ones, and
- * those two lists have different lengths. So the axis alone does not partition it either.
- *
- * **This is not the composite `group` key the PRD removed in r3, and the difference is not cosmetic.**
- * That one encoded a column's pin band and its `parentId` to enforce boundaries mid-drag — facts
- * about data, carried in a string, which is why it needed an injective encoding against ids that may
- * contain the separator. Boundaries are enforced by `canDrop` and the core drop helpers instead.
- * What this joins is two closed sets of literals, neither of which contains `:` and neither of which
- * a caller supplies — so the encoding is injective by construction and {@link fromDragKey} refuses
- * anything else rather than guessing.
- */
-function toDragKey(spec: Pick<DragSpec, 'axis' | 'surface'>): string {
-	return `${spec.axis}${DRAG_KEY_SEPARATOR}${spec.surface}`
-}
-
-/**
- * Read a key back, or `null` when it is not one this adapter wrote.
- *
- * `null` covers every "not ours": another `DragDropProvider` in the tree, a droppable registered in
- * this one without a `type`, or a shape a future version of the library hands over. Refusing is the
- * right answer to all of them — a drag this adapter did not register is not one it can commit.
- */
-function fromDragKey(key: string | number | symbol | undefined): Pick<DragSpec, 'axis' | 'surface'> | null {
-	if (typeof key !== 'string') return null
-
-	const parts = key.split(DRAG_KEY_SEPARATOR)
-	if (parts.length !== 2) return null
-
-	const [axis, surface] = parts
-	if (axis === undefined || !DRAG_AXES.includes(axis)) return null
-	if (surface === undefined || !DRAG_SURFACES.includes(surface)) return null
-
-	return { axis: axis as DragSpec['axis'], surface: surface as DragSpec['surface'] }
-}
-
-/**
- * The identifier one sortable is **registered** under: its partition, then the grid's own id.
- *
- * **dnd-kit's registry is keyed by id across the whole manager — not per `group`, not per `type` —
- * and a second registration under an existing id replaces the first.** Measured, and the symptom was
- * severe: the column panel lists the same columns the header does, so both surfaces registered a
- * sortable called `name`. Opening the panel replaced the header's `name` draggable with the panel's,
- * whose element lives in a popover; closing it unregistered that entry outright. From the first time
- * the panel was opened, **the header's handle stopped starting a drag at all** — not a failed commit,
- * no pickup, and nothing in the DOM to show why. The same hazard exists across axes: a grid whose
- * `getRowId` returns a string that is also a column id would have collided before the panel existed.
- *
- * So the registered id carries the partition and the port's id stays the grid's own. The encoding is
- * injective without escaping anything, which is the part worth being precise about: the first two
- * segments are drawn from two closed sets of literals that contain no `:`, so
- * {@link fromSortableId} recovers the id by skipping exactly two separators — and an id containing
- * any number of `:` survives untouched.
- *
- * **This is not the composite key the PRD removed in r3, and the distinction is the same one
- * {@link toDragKey} draws.** That key encoded a column's pin band and its `parentId` — data, in order
- * to enforce boundaries mid-drag, which is why it needed an injective encoding of *caller* values.
- * Boundaries are still refused by `canDrop` and the core drop helpers. This prefix exists because the
- * library demands a unique id per registration and two surfaces legitimately show the same column.
- */
-function toSortableId(spec: DragSpec): string {
-	return `${toDragKey(spec)}${DRAG_KEY_SEPARATOR}${spec.id}`
-}
-
-/**
- * Recover the grid's own id from a registered one, or `null` when the shape is not this adapter's.
- *
- * Skips exactly two separators rather than splitting: an id may contain `:` and must come back
- * byte-identical, which is what makes the prefix safe to add at all.
- */
-function fromSortableId(raw: string | number): string | null {
-	const text = String(raw)
-	const first = text.indexOf(DRAG_KEY_SEPARATOR)
-	if (first === -1) return null
-	const second = text.indexOf(DRAG_KEY_SEPARATOR, first + 1)
-	if (second === -1) return null
-	return text.slice(second + 1)
-}
 
 /**
  * The shape this adapter reads out of dnd-kit's `dragend` event.
@@ -444,6 +291,7 @@ export type SortableDragEndEvent = {
 			sortable?: { index?: number; initialIndex?: number; group?: string | number | symbol }
 		} | null
 		target: { id: string | number; type?: string | number | symbol } | null
+		position?: { current: { x: number; y: number } }
 		/** See {@link SortableDragStartEvent.operation.activatorEvent}. */
 		activatorEvent?: Event | null
 	}
@@ -462,6 +310,7 @@ export type SortableDragStartEvent = {
 		source: {
 			id: string | number
 			type?: string | number | symbol
+			element?: Element | null
 			sortable?: { group?: string | number | symbol }
 		} | null
 		/**
@@ -472,39 +321,6 @@ export type SortableDragStartEvent = {
 		 */
 		activatorEvent?: Event | null
 	}
-}
-
-/**
- * Which side of the source its anchor sits on.
- *
- * A const object plus a union of the same name rather than a bare literal union, per this repo's
- * closed-set convention.
- */
-export const AnchorSide = {
-	/** The item immediately before the source — the usual case. */
-	Before: 'before',
-	/** The item immediately after it, which is the answer only when the source is first. */
-	After: 'after',
-} as const
-
-export type AnchorSide = (typeof AnchorSide)[keyof typeof AnchorSide]
-
-/**
- * Where the source sits in its group, named by a **neighbour's id** rather than by a number.
- *
- * Both halves are compared. The side matters because a source that is first has no predecessor and is
- * anchored to its successor instead; if it stops being first, the side alone already says it moved.
- */
-export type DragAnchor = {
-	side: AnchorSide
-	/**
-	 * The neighbour's **registered** id — the `<axis>:<surface>:<id>` form, unparsed.
-	 *
-	 * Unparsed on purpose: an anchor is never reported onward, only compared with another anchor, so
-	 * there is nothing to gain by stripping the prefix and something to lose — {@link fromSortableId}
-	 * can answer `null`, which would turn an unfamiliar neighbour into a refused drop.
-	 */
-	id: string
 }
 
 /**
@@ -565,47 +381,10 @@ export type SortableManager = {
  * numbers suffered from, because two distinct ids do not compare equal the way two stale numbers do.
  */
 export function toDragAnchor(manager: SortableManager, sourceId: string | number, group: unknown): DragAnchor | null {
-	const { droppables } = manager.registry
-
-	/** The id of the group's member at one index, or `null` when the group has no such position. */
-	const memberAt = (index: number): string | null => {
-		for (const entry of droppables) {
-			if (entry.sortable && entry.sortable.group === group && entry.sortable.index === index) return String(entry.id)
-		}
-
-		return null
-	}
-
-	let sourceIndex: number | undefined
-	for (const entry of droppables) {
-		if (!entry.sortable || entry.sortable.group !== group) continue
-		if (String(entry.id) !== String(sourceId)) continue
-		sourceIndex = entry.sortable.index
-		break
-	}
-	if (typeof sourceIndex !== 'number') return null
-
-	const before = memberAt(sourceIndex - 1)
-	if (before !== null) return { side: AnchorSide.Before, id: before }
-
-	// First in its group, so it is anchored to what follows it. A group of one has neither, and
-	// nothing to move within: `null` refuses the drop.
-	const after = memberAt(sourceIndex + 1)
-
-	return after === null ? null : { side: AnchorSide.After, id: after }
+	return dragAddressModel.anchor(manager.registry.droppables, sourceId, group)
 }
 
-/**
- * Whether the source moved, by comparing the anchor it started with against the one it ended with.
- *
- * A missing anchor on either side is "did not travel": the source was not in its group's order, or the
- * group holds one item. Both are refusals rather than unknowns — there is no move to commit.
- */
-export function hasTravelled(start: DragAnchor | null, end: DragAnchor | null): boolean {
-	if (!start || !end) return false
-
-	return start.side !== end.side || start.id !== end.id
-}
+export const { hasTravelled } = dragAddressModel
 
 /**
  * What {@link toDropEvent} needs beside the event, all of it gathered by {@link DndProvider} across
@@ -695,35 +474,7 @@ export type DropContext = {
  *
  */
 export function toDropEvent(event: SortableDragEndEvent, context: DropContext): DndDropEvent | null {
-	if (event.canceled) return null
-
-	const { source, target } = event.operation
-	if (!source || !target) return null
-
-	const kind = fromDragKey(source.type)
-	if (!kind) return null
-	if (target.type !== source.type) return null
-
-	// A plain draggable has no sortable behind it, so it has no place in any index space and no
-	// anchor to have moved away from. Not a sortable's drop, so not this adapter's to commit.
-	if (!source.sortable) return null
-	if (!hasTravelled(context.startAnchor, context.endAnchor)) return null
-
-	const sourceId = fromSortableId(source.id)
-	if (sourceId === null) return null
-
-	/*
-	 * The remembered hover first, the library's own target only when there was none. That order is
-	 * the point rather than a preference: a hover the grid refused was never remembered, so falling
-	 * back to the library's value *ahead* of the remembered one would commit against the illegal
-	 * item the pointer happened to rest on and throw away the legal position the item was displaced
-	 * to. The backstop exists for an operation that delivered no usable `dragover` at all.
-	 */
-	const reported = fromSortableId(target.id)
-	const targetId = context.hoveredTargetId ?? reported
-	if (targetId === null || targetId === sourceId) return null
-
-	return { ...kind, sourceId, targetId }
+	return event.canceled ? null : dragAddressModel.readDrop(event.operation, context)
 }
 
 /**
@@ -763,19 +514,7 @@ export type SortableDragOverEvent = {
  * is the only way to reach it: nothing about a hover is observable in jsdom.
  */
 export function toDragOverEvent(event: SortableDragOverEvent): DndDragOverEvent | null {
-	const { source, target } = event.operation
-	if (!source || !target) return null
-
-	const kind = fromDragKey(source.type)
-	if (!kind) return null
-	if (target.type !== source.type) return null
-	if (source.id === target.id) return null
-
-	const sourceId = fromSortableId(source.id)
-	const targetId = fromSortableId(target.id)
-	if (sourceId === null || targetId === null) return null
-
-	return { ...kind, sourceId, targetId }
+	return dragAddressModel.readPair(event.operation.source, event.operation.target)
 }
 
 /**
@@ -790,13 +529,7 @@ export function toDragOverEvent(event: SortableDragOverEvent): DndDragOverEvent 
  * than approximate, and it covers a version that stops exposing `group` on the sortable.
  */
 function sourceAnchor(event: SortableDragStartEvent, manager: SortableManager): DragAnchor | null {
-	const { source } = event.operation
-	if (!source) return null
-
-	const group = source.sortable?.group ?? source.type
-	if (group === undefined) return null
-
-	return toDragAnchor(manager, source.id, group)
+	return dragAddressModel.sourceAnchor(manager.registry.droppables, event.operation.source)
 }
 
 /**
@@ -818,10 +551,159 @@ function sourceAnchor(event: SortableDragStartEvent, manager: SortableManager): 
  * than narrating every mouse move.
  */
 function toDragInput(operation: { activatorEvent?: Event | null }): DragInput {
-	const { activatorEvent } = operation
-	if (!activatorEvent) return DragInput.Pointer
+	const event = operation.activatorEvent as { key?: unknown } | null | undefined
+	return typeof event?.key === 'string' ? DragInput.Keyboard : DragInput.Pointer
+}
 
-	return typeof (activatorEvent as { key?: unknown }).key === 'string' ? DragInput.Keyboard : DragInput.Pointer
+type WindowedColumnDrag = { root: HTMLElement; row: Element; sourceId: string; sourceIndex: number }
+
+function windowedColumnDrag(event: SortableDragStartEvent): WindowedColumnDrag | null {
+	const source = event.operation.source
+	const address = readSource(source)
+	if (address?.axis !== DragAxis.Column || address.surface !== DragSurface.Table) return null
+	const element = source?.element
+	const root = element?.closest<HTMLElement>('[data-column-virtualized="true"]')
+	const row = element?.parentElement
+	return root && row
+		? {
+				root,
+				row,
+				sourceId: address.sourceId,
+				sourceIndex: Number(element.ariaColIndex),
+			}
+		: null
+}
+
+type KeyboardColumnDrag = {
+	move: DndDragOverEvent
+	stop: () => void
+}
+
+function startKeyboardColumnDrag(
+	drag: WindowedColumnDrag,
+	manager: DragDropManager,
+	step: NonNullable<DndProviderProps['stepKeyboardColumn']>,
+): KeyboardColumnDrag | null {
+	const view = drag.root.ownerDocument.defaultView
+	if (!view) return null
+
+	const move: DndDragOverEvent = {
+		axis: DragAxis.Column,
+		surface: DragSurface.Table,
+		sourceId: drag.sourceId,
+		targetId: drag.sourceId,
+	}
+	const controller = new AbortController()
+	const { signal } = controller
+	const onKeyDown = (event: KeyboardEvent) => {
+		if (!manager.dragOperation.status.dragging || !drag.root.isConnected) return
+		const key = event.key
+		if (key === 'Escape') {
+			// Reveal the original handle before the sensor cancels and restores its focus.
+			step(move.sourceId, move.targetId, 'cancel')
+			return
+		}
+		if (!key.startsWith('Arrow')) return
+
+		// The sensor still owns pickup and release. Its pixel steps and collision targets only
+		// describe mounted items, so intercept arrows before its document capture listener.
+		event.preventDefault()
+		event.stopPropagation()
+		const direction = key === 'ArrowLeft' ? 'left' : key === 'ArrowRight' ? 'right' : null
+		if (!direction) return
+		const target = step(move.sourceId, move.targetId, direction)
+		if (target === undefined) return
+		move.targetId = target
+		view.requestAnimationFrame(() => {
+			if (signal.aborted || move.targetId !== target) return
+			// Give the scrolled window a chance to register its new header. The logical move
+			// already succeeded regardless of whether that header has painted yet.
+			const sortable = manager.registry.droppables.get(toSortableId({ ...move, id: target }))
+			const bounds = sortable?.element?.getBoundingClientRect()
+			const position = manager.dragOperation.position.current
+			manager.actions.move({ to: bounds ? { x: (bounds.left + bounds.right) / 2, y: position.y } : position })
+		})
+	}
+	view.addEventListener('keydown', onKeyDown, { capture: true, signal })
+	return {
+		move,
+		stop: () => {
+			controller.abort()
+		},
+	}
+}
+
+/**
+ * When a horizontal window turns over, registered sortable neighbours can disappear even
+ * though the source stays registered. Use the committed track rectangles for hit testing
+ * so a header moving aside cannot immediately change the target under a stationary pointer.
+ */
+function windowedColumnTarget(
+	drag: WindowedColumnDrag,
+	point: { x: number; y: number },
+	canDrop: DndProviderProps['canDrop'],
+) {
+	if (!drag.root.contains(drag.root.ownerDocument.elementFromPoint(point.x, point.y))) return null
+	let target: HTMLElement | undefined
+	let targetLeft = 0
+	for (const cell of drag.row.querySelectorAll<HTMLElement>(':scope > [data-column-id]:not([data-dnd-dragging])')) {
+		const { left, right, top, bottom } = cell.getBoundingClientRect()
+		if (point.y < top || point.y >= bottom) continue
+		const offset = parseFloat(getComputedStyle(cell).translate) || 0
+		if (point.x < left - offset || point.x >= right - offset) continue
+		target = cell
+		targetLeft = left - offset
+		if (cell.hasAttribute('data-pinned')) break
+	}
+	const targetId = target?.dataset.columnId
+	if (!target || targetId === undefined || targetId === drag.sourceId) return null
+	const drop = { axis: DragAxis.Column, surface: DragSurface.Table, sourceId: drag.sourceId, targetId }
+	return canDrop(drop) ? { cell: target, left: targetLeft, drop } : null
+}
+
+const COLUMN_DROP_SIDE = 'data-column-drop-side'
+const COLUMN_PREVIEW = 'data-column-drag-preview'
+
+function trackColumnTarget(drag: WindowedColumnDrag, manager: DragDropManager, state: Pick<DragState, 'canDrop'>) {
+	const { root, row, sourceIndex } = drag
+	const style = root.style
+	const direction = getComputedStyle(root).direction === 'rtl' ? -1 : 1
+	root.setAttribute(COLUMN_PREVIEW, '')
+	style.setProperty('--dg-drag-source', String(sourceIndex))
+	let marked: HTMLElement | undefined
+	// A stationary pointer can cross columns when the scrollport moves.
+	const update = () => {
+		const target = windowedColumnTarget(drag, manager.dragOperation.position.current, state.canDrop)
+		const cell = target?.cell
+		if (cell !== marked) {
+			marked?.removeAttribute(COLUMN_DROP_SIDE)
+			const index = Number(cell?.ariaColIndex ?? sourceIndex)
+			const placeholder = row.querySelector('[data-dnd-placeholder]')?.getBoundingClientRect()
+			const forward = index > sourceIndex
+			const sourceWidth = placeholder?.width ?? 0
+			const shift =
+				target && placeholder
+					? target.left -
+						placeholder.left +
+						(forward === (direction === 1) ? target.cell.getBoundingClientRect().width - sourceWidth : 0)
+					: 0
+			cell?.setAttribute(COLUMN_DROP_SIDE, forward ? 'end' : 'start')
+			style.setProperty('--dg-drag-target', String(index))
+			style.setProperty('--dg-drag-width', `${String(sourceWidth * direction)}px`)
+			style.setProperty('--dg-drag-shift', `${String(shift)}px`)
+			marked = cell
+		}
+		frame = requestAnimationFrame(update)
+	}
+	let frame = requestAnimationFrame(update)
+	return () => {
+		cancelAnimationFrame(frame)
+		marked?.removeAttribute(COLUMN_DROP_SIDE)
+		root.removeAttribute(COLUMN_PREVIEW)
+		for (const property of ['--dg-drag-source', '--dg-drag-target', '--dg-drag-width', '--dg-drag-shift']) {
+			style.removeProperty(property)
+		}
+	}
 }
 
 /**
@@ -832,19 +714,6 @@ function toDragInput(operation: { activatorEvent?: Event | null }): DragInput {
  * the same way {@link toDragOverEvent} does, and for the same reasons: a `type` this adapter did not
  * write, or an id it cannot read back, is not a drag it can describe.
  */
-function toDragSourceEvent(event: SortableDragStartEvent): DndDragSourceEvent | null {
-	const { source } = event.operation
-	if (!source) return null
-
-	const kind = fromDragKey(source.type)
-	if (!kind) return null
-
-	const sourceId = fromSortableId(source.id)
-	if (sourceId === null) return null
-
-	return { ...kind, sourceId }
-}
-
 /**
  * The grid's announcements, as the options `Accessibility` takes — the one place this file translates
  * between the library's vocabulary and the port's.
@@ -882,39 +751,41 @@ function toDragSourceEvent(event: SortableDragStartEvent): DndDragSourceEvent | 
  */
 function toAccessibilityOptions(
 	announcements: DndAnnouncements,
-	resolveDrop: (event: SortableDragEndEvent) => DndDropEvent | null,
+	state: DragState,
 ): {
 	announcements: {
 		dragstart: (event: SortableDragStartEvent) => string | undefined
+		dragmove: (event: SortableDragStartEvent) => string | undefined
 		dragover: (event: SortableDragOverEvent) => string | undefined
 		dragend: (event: SortableDragEndEvent) => string | undefined
 	}
 	screenReaderInstructions: { draggable: string }
 } {
+	const announceMove = (event: SortableDragStartEvent, move: DndDragOverEvent | null | undefined) =>
+		move ? announcements.dragOver({ ...move, input: toDragInput(event.operation) }) : undefined
+
 	return {
 		announcements: {
 			dragstart: (event) => {
-				const source = toDragSourceEvent(event)
+				const source = readSource(event.operation.source)
 
 				return source ? announcements.dragStart({ ...source, input: toDragInput(event.operation) }) : undefined
 			},
-			dragover: (event) => {
-				const over = toDragOverEvent(event)
-
-				return over ? announcements.dragOver({ ...over, input: toDragInput(event.operation) }) : undefined
-			},
+			dragmove: (event) => announceMove(event, state.keyboardColumn?.move),
+			dragover: (event) => announceMove(event, state.keyboardColumn ? null : toDragOverEvent(event)),
 			dragend: (event) => {
 				const input = toDragInput(event.operation)
+				const move = state.keyboardColumn?.move
 
-				if (event.canceled) {
-					const source = toDragSourceEvent(event)
+				if (event.canceled || (move && move.sourceId === move.targetId)) {
+					const source = readSource(event.operation.source)
 
 					return source ? announcements.dragCancel({ ...source, input }) : undefined
 				}
 
 				// Resolved, not committed — see this function's docblock. The grid's own gate keeps a
 				// pointer drag silent, so there is no input test to make here.
-				const drop = resolveDrop(event)
+				const drop = resolveDrop(event, state)
 
 				return drop ? announcements.dragEnd({ ...drop, input }) : undefined
 			},
@@ -926,7 +797,21 @@ function toAccessibilityOptions(
 	}
 }
 
-function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: DndProviderProps) {
+type DragState = DropContext & {
+	operation: number
+	windowedColumn: (WindowedColumnDrag & { stop: () => void }) | null
+	keyboardColumn: KeyboardColumnDrag | null
+	canDrop: DndProviderProps['canDrop']
+}
+
+/** Read the final target for both the accessibility listener and the commit. */
+function resolveDrop(event: SortableDragEndEvent, state: DragState): DndDropEvent | null {
+	const move = state.keyboardColumn?.move
+	if (move) return event.canceled || move.sourceId === move.targetId || !state.canDrop(move) ? null : move
+	return toDropEvent(event, state)
+}
+
+function DndProvider({ onDrop, canDrop, onDisplace, stepKeyboardColumn, announcements, children }: DndProviderProps) {
 	/*
 	 * The last target the pointer was over **and the grid allowed**, for the length of one operation.
 	 *
@@ -935,13 +820,11 @@ function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: D
 	 * displacement — `toDropEvent` has the measurement. A ref rather than state: nothing renders from
 	 * it, and a re-render per hover would be a re-render per pointer frame.
 	 */
-	const hoveredTargetId = useRef<string | null>(null)
 	/*
 	 * The source's neighbour at pickup, which is what "did it travel" is answered against. Taken here
 	 * because it has to be read **before** the first displacement; `toDragAnchor` has why it is a
 	 * neighbour's id rather than the index pair this replaced.
 	 */
-	const startAnchor = useRef<DragAnchor | null>(null)
 	/*
 	 * The other end of the pair, **recorded as the drag runs and never recomputed at release** — and
 	 * that timing is the whole point of the ref rather than an optimisation.
@@ -1019,61 +902,40 @@ function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: D
 	 * for delta: those frames are the plugin's own explicit `setDropTarget(source.id)` rather than
 	 * collisions.
 	 */
-	const endAnchor = useRef<DragAnchor | null>(null)
 	/*
 	 * Which operation is current, counted. Read by the one deferred write below — the end anchor taken
 	 * once a grid-driven displacement has rendered — so that a write arriving after its operation ended
 	 * cannot land in the next one.
 	 */
-	const operation = useRef(0)
+	const state = useRef<DragState>({
+		operation: 0,
+		hoveredTargetId: null,
+		startAnchor: null,
+		endAnchor: null,
+		windowedColumn: null,
+		keyboardColumn: null,
+		canDrop,
+	}).current
+	state.canDrop = canDrop
 
-	/**
-	 * This operation's drop as the refs above currently stand — a **read**, and the only call to
-	 * {@link toDropEvent} in this file.
-	 *
-	 * Both `dragend` listeners reach it: the accessibility plugin's, to describe where the item
-	 * landed, and the provider's own handler below, which is the one that then calls `onDrop`.
-	 * Nothing here writes anything, so two callers cost one extra translation and change no
-	 * outcome — which is why the per-operation idempotence an earlier revision needed went out with
-	 * the commit it protected. {@link toAccessibilityOptions} has the ordering that replaced it.
-	 *
-	 * Stable for the life of the provider, closing over refs alone: the plugins array below is
-	 * memoised on this function's identity, and reassigning `manager.plugins` re-instantiates every
-	 * plugin in it.
-	 */
-	const resolveDrop = useCallback(
-		(event: SortableDragEndEvent): DndDropEvent | null =>
-			toDropEvent(event, {
-				hoveredTargetId: hoveredTargetId.current,
-				startAnchor: startAnchor.current,
-				endAnchor: endAnchor.current,
-			}),
-		[],
+	useEffect(
+		() => () => {
+			state.keyboardColumn?.stop()
+			state.windowedColumn?.stop()
+		},
+		[state],
 	)
 
-	/**
-	 * The plugins, configured with this grid's announcements when it has any.
-	 *
-	 * **Memoised on the bag's identity, and that is a correctness requirement rather than an
-	 * optimisation.** The provider reassigns `manager.plugins` whenever the array's identity changes
-	 * (the same `useOnValueChange` that watches `sensors`), which re-instantiates every plugin in it —
-	 * so a fresh array per render would tear down and rebuild the live region, the cursor and the drag
-	 * feedback in the middle of the gesture using them. The grid's half of that contract is to keep
-	 * the bag stable, which `GridDndProvider` does by memoising it.
-	 *
-	 * A grid that passes none gets {@link DRAG_PLUGINS}, a module constant, so the common path has no
-	 * identity to change at all. Still no explicit `id`: the live region and the description node are
-	 * created per manager, so three grids on a page have three regions, each announcing only its own.
-	 */
+	// Keep the configured plugin instances alive across renders and window changes.
 	const plugins = useMemo(
-		() =>
-			announcements
-				? [
-						Accessibility.configure(toAccessibilityOptions(announcements, resolveDrop)),
-						...DRAG_PLUGINS_BESIDE_ACCESSIBILITY,
-					]
-				: DRAG_PLUGINS,
-		[announcements, resolveDrop],
+		() => [
+			announcements ? Accessibility.configure(toAccessibilityOptions(announcements, state)) : Accessibility,
+			AutoScroller,
+			Cursor,
+			Feedback,
+			PreventSelection,
+		],
+		[announcements, state],
 	)
 
 	return (
@@ -1104,12 +966,27 @@ function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: D
 			onDragStart={(event, manager) => {
 				// A fresh operation inherits nothing: all three refs are set from this operation alone,
 				// and `dragend` clears them again for one whose end never reaches that handler.
-				operation.current += 1
-				hoveredTargetId.current = null
-				startAnchor.current = sourceAnchor(event as SortableDragStartEvent, manager)
-				endAnchor.current = null
+				state.operation += 1
+				state.hoveredTargetId = null
+				state.startAnchor = sourceAnchor(event as SortableDragStartEvent, manager)
+				state.endAnchor = null
+				const input = toDragInput(event.operation)
+				const drag = windowedColumnDrag(event as SortableDragStartEvent)
+				state.windowedColumn =
+					drag && input === DragInput.Pointer ? { ...drag, stop: trackColumnTarget(drag, manager, state) } : null
+				const feedback = manager.registry.plugins.get(Feedback)
+				if (feedback) feedback.dropAnimation = state.windowedColumn ? null : undefined
+				state.keyboardColumn =
+					drag && input === DragInput.Keyboard && stepKeyboardColumn
+						? startKeyboardColumnDrag(drag, manager, stepKeyboardColumn)
+						: null
 			}}
 			onDragOver={(event, manager) => {
+				// Explicit column tracks don't move with their DOM nodes.
+				if (state.keyboardColumn || state.windowedColumn) {
+					event.preventDefault()
+					return
+				}
 				/*
 				 * Before the gate, and on every hover rather than only the allowed ones: a `dragover` is
 				 * the only moment at which the registry reflects a displacement, and the frame reflecting
@@ -1117,7 +994,7 @@ function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: D
 				 * library citations. Computed here rather than inside `toDropEvent`, so that function
 				 * stays a pure translation the unit tests can drive without a manager.
 				 */
-				endAnchor.current = sourceAnchor(event as SortableDragStartEvent, manager)
+				state.endAnchor = sourceAnchor(event as SortableDragStartEvent, manager)
 
 				const over = toDragOverEvent(event as SortableDragOverEvent)
 				if (!over) return
@@ -1127,7 +1004,7 @@ function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: D
 				}
 				// Remembered only once allowed: a refused hover must not become the landing place, or
 				// the commit would be refused again and the legal position already displaced to lost.
-				hoveredTargetId.current = over.targetId
+				state.hoveredTargetId = over.targetId
 				/*
 				 * The same allowed hover, told to the grid as the displacement it is about to become, so a
 				 * virtualized body renders the arrangement the library is showing — see
@@ -1157,22 +1034,31 @@ function DndProvider({ onDrop, canDrop, onDisplace, announcements, children }: D
 				 * continuation dispatches, so the outcome there is unchanged. Guarded by the operation
 				 * count, because a promise can outlive the drag it was taken in.
 				 */
-				const displacing = operation.current
+				const displacing = state.operation
 				void manager.renderer.rendering.then(() => {
-					if (operation.current !== displacing) return
-					endAnchor.current = sourceAnchor(event as SortableDragStartEvent, manager)
+					if (state.operation !== displacing) return
+					state.endAnchor = sourceAnchor(event as SortableDragStartEvent, manager)
 				})
 			}}
 			onDragEnd={(event) => {
 				// The one commit, on every path and on this listener alone. An announcement callback may
 				// have read the same refs a moment ago to describe this drop; it did not perform it.
 				// Clearing comes after, which is what the ordering in `toAccessibilityOptions` rests on.
-				const drop = resolveDrop(event as SortableDragEndEvent)
+				const drag = state.windowedColumn
+				const drop =
+					drag && !event.canceled
+						? windowedColumnTarget(drag, event.operation.position.current, canDrop)?.drop
+						: resolveDrop(event as SortableDragEndEvent, state)
+				drag?.stop()
 				if (drop) onDrop(drop)
-				operation.current += 1
-				hoveredTargetId.current = null
-				startAnchor.current = null
-				endAnchor.current = null
+				state.operation += 1
+				state.hoveredTargetId = null
+				state.startAnchor = null
+				state.endAnchor = null
+				state.windowedColumn = null
+				// Stop input immediately. Keep the final destination until the next pickup so the
+				// accessibility listener can describe it even when it runs after this handler.
+				state.keyboardColumn?.stop()
 			}}
 		>
 			{children}
@@ -1202,10 +1088,6 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
  * and every drop rule are untouched. The sensors bind to the same node and so never fire, which is
  * also correct for an item that cannot be picked up.
  */
-function createInertHandle(): HTMLElement {
-	return document.createElement('span')
-}
-
 /** The handle ref a disabled item hands back: a grip given to it must not become an activator. */
 const NOOP_HANDLE_REF: SortableItemHandle['handleRef'] = () => {}
 
@@ -1242,11 +1124,9 @@ function useSortableItem(spec: DragSpec): SortableItemHandle {
 	 * clears it in the cleanup, before the grip's own ref sets it.
 	 */
 	const isDisabled = spec.disabled === true
-	const inertHandleRef = useRef<HTMLElement | null>(null)
 	useIsomorphicLayoutEffect(() => {
 		if (!isDisabled) return undefined
-		inertHandleRef.current ??= createInertHandle()
-		handleRef(inertHandleRef.current)
+		handleRef(document.createElement('span'))
 		/*
 		 * Unlocking hands the handle back: to the grip, whose ref attaches after this cleanup has run,
 		 * or, with no grip, to nothing — which makes the element its own activator again.

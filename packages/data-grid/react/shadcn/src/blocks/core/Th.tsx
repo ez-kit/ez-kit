@@ -21,7 +21,8 @@ import type { ThProps } from '@ez-kit/data-grid-react'
  * component's props. The same reason `Thead` and `Tr` are already `forwardRef`.
  */
 export const Th = forwardRef<HTMLTableCellElement, ThProps>(function Th({ colSpan, style, ...props }, ref) {
-	const spans = typeof colSpan === 'number' && colSpan > 1
+	const placed = 'data-column-track' in props
+	const spans = !placed && typeof colSpan === 'number' && colSpan > 1
 
 	return (
 		<TableHead

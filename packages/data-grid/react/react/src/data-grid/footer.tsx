@@ -1,7 +1,10 @@
+import { Fragment } from 'react'
+
 import { useGridComponents } from '../components-context'
 
 import { DataGridFooterRow } from './footer-row'
 import { useRenderCallbackState, useDataGridTable, useDataGridState } from './table-context'
+import { useRowSectionRef } from './virtual-context'
 
 import type { ErasedRow, DataTable, GridFeatures } from '../types'
 import type { HeaderGroup } from '@tanstack/table-core'
@@ -16,7 +19,7 @@ import type { ReactNode } from 'react'
  */
 export type DataGridFooterRenderArgs<TRow extends object = ErasedRow> = {
 	table: DataTable<GridFeatures, TRow>
-	footerGroups: HeaderGroup<GridFeatures, TRow>[]
+	footerGroup: HeaderGroup<GridFeatures, TRow>
 }
 
 export type DataGridFooterProps<TRow extends object = ErasedRow> = {
@@ -30,26 +33,8 @@ export type DataGridFooterProps<TRow extends object = ErasedRow> = {
 	 * `<DataGrid.Header sticky>` does.
 	 */
 	sticky?: boolean
-	/**
-	 * Custom footer content, rendered inside the kit's `<Tfoot>`.
-	 *
-	 * Omit it to render one row per footer group from each column's `footer`, in the same
-	 * column order (and with the same pinning) as the header.
-	 *
-	 * @example — a totals row of your own
-	 * ```tsx
-	 * <DataGrid.Footer>
-	 *   {({ table }) => (
-	 *     <tr>
-	 *       <td colSpan={table.getVisibleLeafColumns().length}>
-	 *         {table.getRowModel().rows.length} rows
-	 *       </td>
-	 *     </tr>
-	 *   )}
-	 * </DataGrid.Footer>
-	 * ```
-	 */
-	children?: ReactNode | ((args: DataGridFooterRenderArgs<TRow>) => ReactNode)
+	/** Render each footer group. Omit for the built-in footer rows. */
+	children?: (args: DataGridFooterRenderArgs<TRow>) => ReactNode
 }
 
 /**
@@ -75,6 +60,7 @@ export type DataGridFooterProps<TRow extends object = ErasedRow> = {
 export function Footer<TRow extends object = ErasedRow>({ sticky, children }: DataGridFooterProps<TRow> = {}) {
 	const table = useDataGridTable<TRow>()
 	const isSticky = sticky ?? table.grid.layout.stickyFooter
+	const footerRef = useRowSectionRef<HTMLTableSectionElement>('footer', isSticky)
 	const { Tfoot } = useGridComponents().core
 
 	// A render callback may inspect mutable table answers inline. Keep its existing live
@@ -84,27 +70,16 @@ export function Footer<TRow extends object = ErasedRow>({ sticky, children }: Da
 
 	const stickyAttr = isSticky ? { 'data-sticky': 'true' as const } : {}
 
-	if (children !== undefined) {
-		return (
-			<Tfoot
-				data-slot='tfoot'
-				{...stickyAttr}
-			>
-				{typeof children === 'function' ? children({ table, footerGroups }) : children}
-			</Tfoot>
-		)
-	}
-
 	return (
 		<Tfoot
 			data-slot='tfoot'
+			ref={footerRef}
 			{...stickyAttr}
 		>
 			{footerGroups.map((footerGroup) => (
-				<DataGridFooterRow
-					key={footerGroup.id}
-					footerGroup={footerGroup}
-				/>
+				<Fragment key={footerGroup.id}>
+					{children ? children({ table, footerGroup }) : <DataGridFooterRow footerGroup={footerGroup} />}
+				</Fragment>
 			))}
 		</Tfoot>
 	)

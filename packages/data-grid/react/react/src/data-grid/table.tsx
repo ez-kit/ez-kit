@@ -1,31 +1,33 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useGridComponents } from '../components-context'
 import { DATA_GRID_DEFAULTS } from '../defaults'
-import { getColumnSizeVars, getGridTemplateColumns } from '../utils/column-size-vars'
-import { shallow } from '../utils/shallow-equal'
+import { getColumnLayoutCSS } from '../utils/column-size-vars'
+import { getColumnGeometry } from '../utils/column-window'
+import { projectDragOrder } from '../utils/project-drag-order'
 
 import { AriaRowIndexProvider } from './aria-row-index'
 import { hasPartialRowSet, resolveAriaRowCount } from './aria-state'
 import { Body } from './body'
+import { useComposingEditCell } from './cell-edit-session'
+import { useActiveDraggingColumn } from './column-drag-active'
+import { ColumnGeometryProvider, ColumnWindowProvider, useScrollColumnWindow } from './column-window-context'
 import { Footer } from './footer'
+import { useGridScrollPort } from './grid-scroll-port'
 import { Header } from './header'
 import { InfiniteProvider } from './infinite-context'
 import { useGridKeyboardNavigation, useKeyboardNavigationEnabled } from './keyboard-navigation'
 import { PinShadowOverlay } from './pin-shadow-overlay'
 import { VirtualRefetchOverlay } from './refetch-overlay'
+import { useRowDragProjection } from './row-drag-registry'
 import { useDataGridTable, useDataGridState } from './table-context'
-import { VirtualProvider } from './virtual-context'
+import { useVirtualFlowHeights, VirtualProvider } from './virtual-context'
 
-import type { ErasedRow, GridFeatures } from '../types'
-import type { NormalizedVirtualizationConfig } from '../use-data-grid'
-import type { HeaderGroup, Row, Table as TanStackTable } from '@tanstack/table-core'
+import type { DataTable, ErasedRow, GridFeatures } from '../types'
+import type { ColumnGeometry, ColumnWindow } from '../utils/column-window'
+import type { RowVirtualizationConfig } from '@ez-kit/data-grid-core'
 import type { CSSProperties, ReactNode } from 'react'
-
-/** Marks the scrollport; the value lists the axes that element scrolls. */
-const SCROLLPORT_ATTR = 'data-scrollport'
-const SCROLLPORT_AXES = 'x y'
 
 /**
  * The row list a non-virtualized table hands the virtualizer: empty, and the *same* empty array
@@ -34,43 +36,7 @@ const SCROLLPORT_AXES = 'x y'
  */
 const NO_ROWS: readonly never[] = []
 
-function updateScrollShadows(scrollEl: HTMLElement, wrapperEl: HTMLElement): void {
-	// `scrollLeft` is signed under RTL (0 at the inline-start edge, negative towards the end),
-	// so the two booleans are "scrolled away from the inline-start edge" and "not yet at the
-	// inline-end one" in both directions once the sign is taken off.
-	const offset = Math.abs(scrollEl.scrollLeft)
-	const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth
-	const scrolledFromStart = offset > 0
-	const scrolledFromEnd = maxScroll > 1 && offset < maxScroll - 1
-	wrapperEl.style.setProperty('--dg-pin-start-shadow', scrolledFromStart ? '1' : '0')
-	wrapperEl.style.setProperty('--dg-pin-end-shadow', scrolledFromEnd ? '1' : '0')
-}
-
-function useScrollShadows(
-	wrapperRef: { current: HTMLElement | null },
-	scrollRef: { current: HTMLElement | null },
-): void {
-	useEffect(() => {
-		const wrapper = wrapperRef.current
-		const scrollEl = scrollRef.current
-		if (!wrapper || !scrollEl) return
-		const update = () => {
-			updateScrollShadows(scrollEl, wrapper)
-		}
-		scrollEl.addEventListener('scroll', update, { passive: true })
-		update()
-		const ro = new ResizeObserver(update)
-		ro.observe(scrollEl)
-		return () => {
-			scrollEl.removeEventListener('scroll', update)
-			ro.disconnect()
-		}
-	}, [wrapperRef, scrollRef])
-}
-
-function resolveEstimateSize(
-	estimateSize: NormalizedVirtualizationConfig['row']['estimateSize'],
-): (index: number) => number {
+function resolveEstimateSize(estimateSize: RowVirtualizationConfig['estimateSize']): (index: number) => number {
 	if (typeof estimateSize === 'function') return estimateSize
 	const size = estimateSize ?? DATA_GRID_DEFAULTS.virtualization.row.estimateSize
 	return () => size
@@ -84,11 +50,7 @@ function resolveEstimateSize(
  * {@link DataGridBodyRenderArgs} for why it is explicit rather than inferred.
  */
 export type DataGridTableRenderArgs<TRow extends object = ErasedRow> = {
-	table: TanStackTable<GridFeatures, TRow>
-	/** Header groups of the current column model — one entry per header row. */
-	headerGroups: HeaderGroup<GridFeatures, TRow>[]
-	/** The rows of the current row model, already sorted / filtered / paginated. */
-	rows: Row<GridFeatures, TRow>[]
+	table: DataTable<GridFeatures, TRow>
 }
 
 export type DataGridTableProps<TRow extends object = ErasedRow> = {
@@ -136,38 +98,44 @@ export function DataGridTable<TRow extends object = ErasedRow>({ children }: Dat
 	// Function children may read mutable answers beyond the default shell model.
 	useDataGridState((state) => (typeof children === 'function' ? state : null))
 
-	const { sizeVars, gridTemplateColumns, rows, querySignature, partialRowSet, ariaRowCount } = useDataGridState(
-		(state) => ({
-			sizeVars: getColumnSizeVars(table),
-			gridTemplateColumns: getGridTemplateColumns(table),
-			rows: table.grid.virtualization
-				? table.options.enableRowPinning
-					? table.getCenterRows()
-					: table.getRowModel().rows
-				: NO_ROWS,
-			querySignature: JSON.stringify([
-				state.sorting,
-				state.columnFilters,
-				state.globalFilter,
-				state.pagination.pageSize,
-			]),
-			partialRowSet: hasPartialRowSet(table),
-			ariaRowCount: hasPartialRowSet(table) ? resolveAriaRowCount(table) : undefined,
-		}),
-		{
-			compare: (a, b) =>
-				shallow(a.sizeVars, b.sizeVars) &&
-				a.gridTemplateColumns === b.gridTemplateColumns &&
-				a.rows === b.rows &&
-				a.querySignature === b.querySignature &&
-				a.partialRowSet === b.partialRowSet &&
-				a.ariaRowCount === b.ariaRowCount,
-		},
-	)
+	const { sizeVars, gridTemplateColumns, columnGeometry, rows, querySignature, partialRowSet, ariaRowCount } =
+		useDataGridState(
+			(state) => ({
+				...getColumnLayoutCSS(table),
+				columnGeometry: table.grid.virtualization?.column ? getColumnGeometry(table) : null,
+				rows: table.grid.virtualization?.row
+					? table.options.enableRowPinning
+						? table.getCenterRows()
+						: table.getRowModel().rows
+					: NO_ROWS,
+				rowOrder: table.grid.virtualization?.row ? state.rowOrder : undefined,
+				querySignature: JSON.stringify([
+					state.sorting,
+					state.columnFilters,
+					state.globalFilter,
+					state.pagination.pageSize,
+				]),
+				partialRowSet: hasPartialRowSet(table),
+				ariaRowCount: hasPartialRowSet(table) ? resolveAriaRowCount(table) : undefined,
+			}),
+			{
+				compare: (a, b) =>
+					a.sizeVars === b.sizeVars &&
+					a.gridTemplateColumns === b.gridTemplateColumns &&
+					a.columnGeometry === b.columnGeometry &&
+					a.rows === b.rows &&
+					a.rowOrder === b.rowOrder &&
+					a.querySignature === b.querySignature &&
+					a.partialRowSet === b.partialRowSet &&
+					a.ariaRowCount === b.ariaRowCount,
+			},
+		)
 
 	const virtualizationConfig = table.grid.virtualization
 
-	const isVirtualized = Boolean(virtualizationConfig)
+	const isVirtualized = virtualizationConfig?.row !== undefined
+	const isColumnVirtualized = virtualizationConfig?.column !== undefined
+	const rowDynamic = virtualizationConfig?.row?.dynamic ?? DATA_GRID_DEFAULTS.virtualization.row.dynamic
 	const {
 		stickyHeader: isStickyHeader,
 		footer: hasFooter,
@@ -185,10 +153,30 @@ export function DataGridTable<TRow extends object = ErasedRow>({ children }: Dat
 
 	// wrapperRef — outer div; CSS pin-shadow vars are written here so the overlay reads them
 	const wrapperRef = useRef<HTMLDivElement>(null)
-	// containerRef — inner scroll div used by useVirtualizer (virtualized mode only)
-	const containerRef = useRef<HTMLDivElement>(null)
-	// scrollRef — the `data-slot="table-scroll"` div (non-virtualized mode); see getScrollElement
-	const scrollRef = useRef<HTMLDivElement>(null)
+	const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
+	const getScrollElement = useCallback(() => scrollElement, [scrollElement])
+
+	const activeColumn = useActiveDraggingColumn(table, isColumnVirtualized)
+	const composingColumn = useComposingEditCell()?.columnId
+	const heldColumnIds = useMemo(
+		() => [activeColumn, composingColumn].filter((id): id is string => id != null),
+		[activeColumn, composingColumn],
+	)
+	const columnWindow = useScrollColumnWindow(
+		scrollElement,
+		wrapperRef,
+		columnGeometry,
+		table.grid.direction,
+		virtualizationConfig?.column?.overscan ?? DATA_GRID_DEFAULTS.virtualization.column.overscan,
+		heldColumnIds,
+		gridTemplateColumns,
+	)
+
+	const rowProjection = useRowDragProjection()
+	const projectedRows = useMemo(
+		() => (rowDynamic ? projectDragOrder(rows, (row) => row.id, rowProjection) : rows),
+		[rowDynamic, rowProjection, rows],
+	)
 
 	/**
 	 * Keyed by row id, not by window position, so a row keeps its identity across a reorder — the
@@ -208,59 +196,30 @@ export function DataGridTable<TRow extends object = ErasedRow>({ children }: Dat
 	 * memoises that array, so its identity holds across scroll frames and changes exactly when a
 	 * commit rewrites the order — which is when a full recompute is what we want.
 	 */
-	const getItemKey = useMemo(() => (index: number) => rows[index]?.id ?? index, [rows])
+	const rowEstimate = virtualizationConfig?.row?.estimateSize
+	// TanStack invalidates cached offsets on key-function identity. Regenerate it when
+	// the estimate changes as well, so previously unmeasured slots use the new estimate.
+	const rowSizing = useMemo(
+		() => ({
+			getItemKey: (index: number) => projectedRows[index]?.id ?? index,
+			estimateSize: resolveEstimateSize(rowEstimate),
+		}),
+		[projectedRows, rowEstimate],
+	)
+	const { scrollMargin: flowMargin, report } = useVirtualFlowHeights()
+	const rowScrollMargin = isVirtualized ? flowMargin : 0
 
 	// eslint-disable-next-line react-hooks/incompatible-library
 	const rowVirtualizer = useVirtualizer({
 		count: isVirtualized ? rows.length : 0,
-		getScrollElement: () => containerRef.current,
-		estimateSize: resolveEstimateSize(virtualizationConfig?.row.estimateSize),
-		overscan: virtualizationConfig?.row.overscan ?? DATA_GRID_DEFAULTS.virtualization.row.overscan,
+		getScrollElement,
+		...rowSizing,
+		overscan: virtualizationConfig?.row?.overscan ?? DATA_GRID_DEFAULTS.virtualization.row.overscan,
+		scrollMargin: rowScrollMargin,
 		enabled: isVirtualized,
-		getItemKey,
 	})
 
-	// One name for "the element that scrolls", known rather than hunted for: the `TableScroll`
-	// slot's contract is that its `ref` lands on that element, so a kit that nests its own
-	// container (HeroUI) points here at the container, and a kit that registers no slot gets the
-	// plain div this file renders. Virtualized mode uses its own ref, which the virtualizer drives.
-	const scrollElementRef = isVirtualized ? containerRef : scrollRef
-	useScrollShadows(wrapperRef, scrollElementRef)
-
-	// Publish the scrollport so CSS, tests and consumers can name it without knowing which kit
-	// is mounted: `[data-scrollport~='x']` / `[data-scrollport~='y']`. Both axes belong to one
-	// element now — the one the slot's `ref` points at — where this used to resolve them
-	// separately by walking the DOM and probing computed overflow, because the shared div was
-	// the scrollport whatever the kit did with it.
-	useEffect(() => {
-		const scrollEl = scrollElementRef.current
-		if (!scrollEl) return
-		scrollEl.setAttribute(SCROLLPORT_ATTR, SCROLLPORT_AXES)
-		return () => {
-			scrollEl.removeAttribute(SCROLLPORT_ATTR)
-		}
-	}, [scrollElementRef])
-
-	// Re-evaluate shadow state immediately when column layout changes (pin/unpin, resize)
-	// so shadows update without requiring a scroll event.
-	useEffect(() => {
-		const wrapper = wrapperRef.current
-		const scrollEl = scrollElementRef.current
-		if (!wrapper || !scrollEl) return
-		updateScrollShadows(scrollEl, wrapper)
-		// wrapperRef and scrollElementRef are stable refs.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [gridTemplateColumns])
-
-	// ── infinite scroll ───────────────────────────────────────────────────────
-	// Edge detection and reset-to-top act on the same element as everything else: the one the
-	// scroll slot declared. Two resolvers used to live here, one per axis, because the shared
-	// div stayed the scrollport and the real scroller had to be found underneath it.
-	const getScrollElement = useCallback((): HTMLElement | null => {
-		return scrollElementRef.current
-		// isVirtualized never changes after mount; refs are stable.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [])
+	useGridScrollPort({ element: scrollElement, table, rowVirtualizer: isVirtualized ? rowVirtualizer : null })
 
 	const infiniteEnabled = table.grid.pagination.infinite !== undefined
 
@@ -306,37 +265,35 @@ export function DataGridTable<TRow extends object = ErasedRow>({ children }: Dat
 		ownsGridRole && table.options.enableRowSelection === true && table.options.enableMultiRowSelection !== false
 
 	const navigationProps = useGridKeyboardNavigation({
-		enabled: useKeyboardNavigationEnabled(),
+		enabled: ownsGridRole,
+		table,
+		isWindowed: isVirtualized || isColumnVirtualized,
 		rootRef: wrapperRef,
-		scrollRef: scrollElementRef,
+		scrollElement,
 		direction: table.grid.direction,
 	})
 
-	/**
-	 * The shell's sticky state, stamped on the scrollport in **both** modes.
-	 *
-	 * The virtualized branch used to omit these, which left
-	 * `[data-slot='table-scroll'][data-sticky-header='true'] [data-slot='tr'][data-pinned='top']`
-	 * unmatched — so a pinned row in a virtualized grid stuck at the scrollport's own top edge,
-	 * under a `z-10` sticky header, with only the few pixels the header does not cover left
-	 * visible. Measured in both kits: at `scrollTop` 4900 the pinned row sat at the header's own
-	 * `top` and 41px of 49 (shadcn) / 37 of 58 (heroui) were painted over.
-	 *
-	 * It also quietly shortened the window. The band is displaced by the pinned rows' height — they
-	 * are in flow, ahead of it, inside the same tbody — and that displacement is exactly what the
-	 * pinned band overlays once it sticks below the header, which is why the virtualizer's
-	 * `scrollTop`-to-offset arithmetic needs no `scrollMargin` term. Stuck too high, the pinned rows
-	 * overlaid the header instead of the band, and the band's first rows showed through underneath
-	 * the window the virtualizer had sized for the viewport.
-	 *
-	 * `data-sticky-footer` comes along for consistency rather than for a rule of its own: nothing in
-	 * the stylesheet pairs a sticky footer with pinned-bottom rows yet, and the one rule that reads
-	 * the attribute is scoped away from virtualized mode (see `global.css`).
-	 */
+	// Both scroll modes expose the same sticky section flags.
 	const stickyAttrs = {
 		...(isStickyHeader ? { 'data-sticky-header': 'true' } : {}),
 		...(isStickyFooter ? { 'data-sticky-footer': 'true' } : {}),
 	}
+
+	const defaultContent = useMemo(
+		() => (
+			<>
+				<Header />
+				<Body />
+				{hasFooter ? <Footer /> : null}
+			</>
+		),
+		[hasFooter],
+	)
+
+	const columnStyle = useMemo(
+		() => ({ ...sizeVars, '--grid-template-columns': gridTemplateColumns }) as CSSProperties,
+		[sizeVars, gridTemplateColumns],
+	)
 
 	const tableEl = (
 		<AriaRowIndexProvider
@@ -358,74 +315,52 @@ export function DataGridTable<TRow extends object = ErasedRow>({ children }: Dat
 				// reads to a screen reader as a table of exactly the rows it can see.
 				{...(partialRowSet ? { 'aria-rowcount': ariaRowCount } : {})}
 				{...(isVirtualized ? { 'data-virtualized': 'true' } : {})}
-				style={
-					{
-						...sizeVars,
-						'--grid-template-columns': gridTemplateColumns,
-					} as CSSProperties
-				}
+				{...(columnGeometry
+					? { 'aria-colcount': columnGeometry.columns.length || undefined, 'data-column-virtualized': 'true' }
+					: {})}
+				style={columnStyle}
 			>
-				{children === undefined ? (
-					<>
-						<Header />
-						<Body />
-						{hasFooter ? <Footer /> : null}
-					</>
-				) : typeof children === 'function' ? (
-					children({ table, headerGroups: table.getHeaderGroups(), rows: table.getRowModel().rows })
-				) : (
-					children
-				)}
+				{children === undefined ? defaultContent : typeof children === 'function' ? children({ table }) : children}
 			</Table>
 		</AriaRowIndexProvider>
 	)
 
-	if (isVirtualized) {
-		return (
-			<InfiniteProvider getScrollElement={getScrollElement}>
-				<VirtualProvider rowVirtualizer={rowVirtualizer}>
-					<Wrapper
-						ref={wrapperRef}
-						data-slot='table-wrapper'
-						data-virtualized='true'
-						className={classNames?.wrapper}
-						style={heightVars}
-					>
-						<Scroll
-							ref={containerRef}
-							data-slot='table-scroll'
-							data-virtualized='true'
-							className={classNames?.scroll}
-							{...stickyAttrs}
-						>
-							{tableEl}
-						</Scroll>
-						<PinShadowOverlay />
-						<VirtualRefetchOverlay />
-					</Wrapper>
-				</VirtualProvider>
-			</InfiniteProvider>
-		)
-	}
+	const virtualAttrs = isVirtualized ? { 'data-virtualized': 'true' as const } : {}
 
 	return (
 		<InfiniteProvider getScrollElement={getScrollElement}>
-			<Wrapper
-				ref={wrapperRef}
-				data-slot='table-wrapper'
-				className={classNames?.wrapper}
-				style={heightVars}
+			<VirtualProvider
+				rowVirtualizer={isVirtualized ? rowVirtualizer : null}
+				rowDynamic={rowDynamic}
+				rowScrollMargin={rowScrollMargin}
+				reportFlow={isVirtualized ? report : null}
 			>
-				<Scroll
-					ref={scrollRef}
-					data-slot='table-scroll'
-					className={classNames?.scroll}
-					{...stickyAttrs}
-				>
-					{tableEl}
-				</Scroll>
-				<PinShadowOverlay />
-			</Wrapper>
+				<ColumnGeometryProvider value={columnGeometry as unknown as ColumnGeometry<ErasedRow> | null}>
+					<ColumnWindowProvider value={columnWindow as unknown as ColumnWindow<ErasedRow> | null}>
+						<Wrapper
+							ref={wrapperRef}
+							data-slot='table-wrapper'
+							{...virtualAttrs}
+							className={classNames?.wrapper}
+							style={heightVars}
+						>
+							<Scroll
+								ref={setScrollElement}
+								data-slot='table-scroll'
+								data-scrollport='x y'
+								data-row-dynamic={rowDynamic ? 'true' : undefined}
+								{...virtualAttrs}
+								className={classNames?.scroll}
+								{...stickyAttrs}
+							>
+								{tableEl}
+							</Scroll>
+							<PinShadowOverlay />
+							{isVirtualized || isColumnVirtualized ? <VirtualRefetchOverlay /> : null}
+						</Wrapper>
+					</ColumnWindowProvider>
+				</ColumnGeometryProvider>
+			</VirtualProvider>
 		</InfiniteProvider>
 	)
 }

@@ -379,6 +379,41 @@ async function expectLandedOn(
 }
 
 test.describe('virtualized row drag', () => {
+	test('keeps a measured tall row through a drag with the tall column offscreen', async ({ kit, page }) => {
+		await page.goto(`/examples/${kit}/${EXAMPLE}?theme=light&dynamic=1`)
+		const source = rowById(page, '1')
+		await expect.poll(async () => (await source.boundingBox())?.height ?? 0).toBeGreaterThan(90)
+		const initialHeight = (await boxOf(source)).height
+		await scrollport(page).evaluate((element) => {
+			element.scrollLeft = 1100
+		})
+		await expect(page.locator('[data-slot="th"][data-column-id="name"]')).toHaveCount(0)
+		await expect.poll(async () => (await boxOf(source)).height).toBeCloseTo(initialHeight, 0)
+
+		const { x } = await pickUp(page, '1')
+		const port = await boxOf(scrollport(page))
+		const edge = port.y + port.height - AUTOSCROLL_EDGE
+		await page.mouse.move(x, edge, { steps: 6 })
+		let tick = 0
+		await expect
+			.poll(
+				async () => {
+					await page.mouse.move(x, edge - (tick++ % 2))
+					return scrollport(page).evaluate((element) => element.scrollTop)
+				},
+				{ timeout: 12_000 },
+			)
+			.toBeGreaterThan(350)
+		await expect(rowById(page, '2')).toHaveCount(0)
+		await expect(source).toBeAttached()
+		await expect.poll(async () => (await boxOf(source)).height).toBeCloseTo(initialHeight, 0)
+
+		await page.mouse.move(x, port.y + port.height / 2, { steps: 8 })
+		await releaseOnRestingRow(page, '1', { x, y: port.y + port.height / 2 })
+		await scrollTo(page, 0)
+		await expect.poll(async () => (await windowedRowIds(page))[0]).toBe('2')
+	})
+
 	test('a drag inside the window lands where it was dropped', async ({ grid, page }) => {
 		await grid.open(EXAMPLE)
 		expect((await windowedRowIds(page)).slice(0, INITIAL_HEAD.length)).toEqual(INITIAL_HEAD)

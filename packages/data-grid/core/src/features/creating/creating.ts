@@ -444,7 +444,7 @@ function createCreatingApi(table: CreatingTable): CreatingApi<RowData> {
 			abortFormWork(abortBox(table))
 			// Values reset to empty, not to the defaults: the form is closed at this point
 			// and the next start() re-applies them.
-			writeCreating(table, { ...INITIAL_STATE })
+			writeCreating(table, { ...INITIAL_STATE, initialValues: Object.freeze({}) })
 		},
 
 		commit: (options) => {
@@ -479,7 +479,7 @@ function createCreatingApi(table: CreatingTable): CreatingApi<RowData> {
 					close: () => {
 						abortChecks(abortBox(table))
 						// Reset to closed/empty state on success
-						writeCreating(table, { ...INITIAL_STATE })
+						writeCreating(table, { ...INITIAL_STATE, initialValues: Object.freeze({}) })
 					},
 				}),
 			)

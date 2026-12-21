@@ -1,4 +1,5 @@
 import type { DataGridColumnDragHandleProps } from './data-grid/column-drag-handle'
+import type { DataGridScroll } from './data-grid/grid-scroll'
 import type { DataGridRowDragHandleProps } from './data-grid/row-drag-handle'
 import type { GridContextAtom } from './grid-context'
 import type { GridMenuItem, GridMenuProps } from './menu'
@@ -146,6 +147,8 @@ export type DataTable<TFeatures extends TableFeatures, TRow extends object> = Om
 	 * via `useGridOptions()`.
 	 */
 	grid: ResolvedGridOptions
+	/** ID-based scrolling on the mounted grid. */
+	scroll: DataGridScroll
 	/**
 	 * The grid's `GridContext`, behind a subscription. Seeded by `prepareDataGridTable` so it is
 	 * **always** an atom — no reader guards the property — and written by `useDataGrid` whenever
@@ -326,7 +329,7 @@ export type TableProps = HTMLAttributes<HTMLTableElement>
 export type TheadProps = HTMLAttributes<HTMLTableSectionElement> & RefAttributes<HTMLTableSectionElement>
 export type TbodyProps = HTMLAttributes<HTMLTableSectionElement>
 /** Table footer section. Same shape as {@link TbodyProps} — no ref, nothing is measured there. */
-export type TfootProps = HTMLAttributes<HTMLTableSectionElement>
+export type TfootProps = HTMLAttributes<HTMLTableSectionElement> & RefAttributes<HTMLTableSectionElement>
 /** Like {@link TheadProps}, the ref must reach the rendered row: pinned rows are measured there. */
 export type TrProps = HTMLAttributes<HTMLTableRowElement> & RefAttributes<HTMLTableRowElement>
 /**
@@ -924,6 +927,14 @@ export type FormModalProps = {
 
 export type LoadingRowProps = {
 	columnCount: number
+	/** Mounted columns in visual order when column virtualization is enabled. */
+	cells?: readonly {
+		id: string
+		props: Pick<TdProps, 'style' | 'aria-colindex' | 'pinned'> & {
+			'data-column-track': 'true'
+			'data-pinned'?: 'start' | 'end'
+		}
+	}[]
 }
 
 export type EmptyStateProps = {

@@ -119,12 +119,14 @@ export const DATA_GRID_DEFAULTS = {
 		/** The width follows the pointer live. */
 		mode: ColumnResizeMode.OnChange,
 	},
-	/** Row virtualization. */
+	/** Virtualization defaults for each axis. */
 	virtualization: {
 		row: {
 			estimateSize: DEFAULT_ROW_ESTIMATE_SIZE,
 			overscan: DEFAULT_ROW_OVERSCAN,
+			dynamic: false,
 		},
+		column: { overscan: 3 },
 	},
 	/** The per-row actions column. */
 	rowActions: {

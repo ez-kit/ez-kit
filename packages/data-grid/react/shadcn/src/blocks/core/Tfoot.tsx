@@ -1,4 +1,6 @@
-import { TableFooter } from '@grid-shadcn/components/ui/table'
+import { forwardRef } from 'react'
+
+import { cn } from '@grid-shadcn/lib/utils'
 
 import type { TfootProps } from '@ez-kit/data-grid-react'
 
@@ -14,11 +16,17 @@ import type { TfootProps } from '@ez-kit/data-grid-react'
  * The rule belongs here rather than in `components/ui/table.tsx`, which is vendored from shadcn
  * and must stay untouched.
  */
-export function Tfoot({ style, ...props }: TfootProps) {
+export const Tfoot = forwardRef<HTMLTableSectionElement, TfootProps>(function Tfoot(
+	{ className, style, ...props },
+	ref,
+) {
 	return (
-		<TableFooter
+		<tfoot
+			data-slot='table-footer'
+			className={cn('border-t bg-muted/50 font-medium [&>tr]:last:border-b-0', className)}
 			{...props}
 			style={{ display: 'block', ...style }}
+			ref={ref}
 		/>
 	)
-}
+})

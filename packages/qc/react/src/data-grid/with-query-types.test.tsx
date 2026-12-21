@@ -4,6 +4,8 @@ import { expect, expectTypeOf, it } from 'vitest'
 
 import { createDataGridSource, withQuery } from './index'
 
+import type { GridScrollOptions } from '@ez-kit/data-grid-react'
+
 type User = { id: string; name: string }
 const source = createDataGridSource({
 	key: ['users'],
@@ -49,6 +51,9 @@ function Consumer() {
 	})
 
 	expectTypeOf(table.options.data[0]).toEqualTypeOf<User | undefined>()
+	expectTypeOf(table.scroll.toRow).toEqualTypeOf<(id: string, options?: GridScrollOptions) => void>()
+	table.scroll.toColumn('name', { align: 'end' })
+	table.scroll.toCell('r1', 'name', { align: { row: 'start', column: 'center' }, behavior: 'instant' })
 	connected.useDataGrid({
 		dataSource: source,
 		columns: [],
@@ -104,7 +109,28 @@ function Consumer() {
 				queryOptions={{ enabled: false }}
 			/>
 			<connected.DataGrid table={table}>
-				<connected.DataGrid.Table />
+				<connected.DataGrid.Table>
+					{(tableItem) => {
+						// @ts-expect-error The connected table uses the same item composition surface.
+						expectTypeOf(tableItem.rows)
+						return (
+							<connected.DataGrid.Body<User>>
+								{(bodyItem) => {
+									const { row } = bodyItem
+									expectTypeOf(row.original).toEqualTypeOf<User>()
+									expectTypeOf(tableItem.table.scroll.toRow).toEqualTypeOf<typeof table.scroll.toRow>()
+									// @ts-expect-error The body callback receives one mounted row.
+									expectTypeOf(bodyItem.rows)
+									return (
+										<connected.DataGrid.Row row={row}>
+											{({ cell }) => <connected.DataGrid.Cell cell={cell} />}
+										</connected.DataGrid.Row>
+									)
+								}}
+							</connected.DataGrid.Body>
+						)
+					}}
+				</connected.DataGrid.Table>
 			</connected.DataGrid>
 			<connected.DataGrid
 				dataSource={source}

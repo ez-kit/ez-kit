@@ -1,5 +1,6 @@
 import { useGridComponents } from '../components-context'
 
+import { useFullColumnSpan } from './column-window-context'
 import { flexRender } from './flex-render'
 import { useDataGridState, useDataGridTable } from './table-context'
 
@@ -34,6 +35,7 @@ export function EmptyStateRow({ children }: DataGridEmptyStateRowProps = {}) {
 	const { EmptyState } = gridComponents.fallbacks
 
 	const columnCount = useDataGridState(() => table.getVisibleLeafColumns().length)
+	const span = useFullColumnSpan(columnCount)
 	const customContent = table.grid.fallbacks.empty.component
 
 	const content =
@@ -54,7 +56,7 @@ export function EmptyStateRow({ children }: DataGridEmptyStateRowProps = {}) {
 			<Tr data-slot='tr'>
 				<Td
 					data-slot='empty-state-cell'
-					colSpan={columnCount}
+					{...span}
 				>
 					<div data-slot='fallback-content'>{content}</div>
 				</Td>

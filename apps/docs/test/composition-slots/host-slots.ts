@@ -33,23 +33,10 @@ const SLOT_COMPONENT: Readonly<Record<string, string>> = {
 export type HostSlot = {
 	readonly slot: string
 	readonly tag: string
-	/** Repo-relative path. The stable half of the identity, and all a licence is keyed on. */
+	/** Repo-relative path. */
 	readonly file: string
 	/** Repo-relative `file:line`, so a failure is a click away from the element. */
 	readonly at: string
-}
-
-/** What a licence names: one file, one tag, one slot. Never a line — see the test's docblock. */
-export type HostSlotIdentity = Pick<HostSlot, 'file' | 'tag' | 'slot'>
-
-/**
- * The identity a licence is recorded against.
- *
- * `tag` is part of it as well as `slot`: `<td data-slot='tr'>` is a different mistake from
- * `<tr data-slot='tr'>` and must not inherit the other's licence.
- */
-export function hostSlotKey({ file, tag, slot }: HostSlotIdentity): string {
-	return `${file}  <${tag} data-slot='${slot}'>`
 }
 
 /** What to do about a slot written by hand — nothing, when the package offers no component. */
@@ -64,24 +51,6 @@ export function describeHostSlot(host: HostSlot): string {
 	return `${host.at}  <${host.tag} data-slot='${host.slot}'>  — ${remedyFor(host.slot)}`
 }
 
-/**
- * One line of the count assertion's failure.
- *
- * It prints the recorded count, the observed count **and** every `at`, because "expected 1,
- * got 2" names neither the new occurrence nor the old one, and a licence that has gone to zero
- * has no `at` to point at at all.
- */
-export function describeCountMismatch(mismatch: {
-	readonly identity: HostSlotIdentity
-	readonly recorded: number
-	readonly found: readonly HostSlot[]
-}): string {
-	const { identity, recorded, found } = mismatch
-	const where = found.length === 0 ? 'nowhere' : found.map((host) => host.at).join(', ')
-
-	return `${hostSlotKey(identity)}  — recorded ${String(recorded)}, found ${String(found.length)} at ${where}  — ${remedyFor(identity.slot)}`
-}
-
 const isScanned = (file: string): boolean => /\.(tsx?|mdx)$/u.test(file) && !/\.test\.tsx?$/u.test(file)
 
 function walk(dir: string): string[] {
@@ -94,22 +63,23 @@ function walk(dir: string): string[] {
 	return files
 }
 
+export function parseHostSlots(source: string, file: string): readonly HostSlot[] {
+	const found: HostSlot[] = []
+	stripComments(source)
+		.split('\n')
+		.forEach((line, index) => {
+			for (const [, tag, slot] of line.matchAll(HOST_WITH_SLOT)) {
+				if (tag !== undefined && slot !== undefined) {
+					found.push({ tag, slot, file, at: `${file}:${String(index + 1)}` })
+				}
+			}
+		})
+	return found
+}
+
 /** Every host element under `roots` that carries a `data-slot` literal. */
 export function readHostSlots(roots: readonly string[], repoRoot: string): readonly HostSlot[] {
-	const found: HostSlot[] = []
-	for (const root of roots) {
-		for (const path of walk(root)) {
-			const file = relative(repoRoot, path)
-			stripComments(readFileSync(path, 'utf8'))
-				.split('\n')
-				.forEach((line, index) => {
-					for (const [, tag, slot] of line.matchAll(HOST_WITH_SLOT)) {
-						if (tag !== undefined && slot !== undefined) {
-							found.push({ slot, tag, file, at: `${file}:${String(index + 1)}` })
-						}
-					}
-				})
-		}
-	}
-	return found
+	return roots.flatMap((root) =>
+		walk(root).flatMap((path) => parseHostSlots(readFileSync(path, 'utf8'), relative(repoRoot, path))),
+	)
 }

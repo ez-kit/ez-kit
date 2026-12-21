@@ -34,31 +34,21 @@ export function CrudLayout() {
 			/>
 			<DataGrid.Table>
 				<DataGrid.Header>
-					{({ headerGroups }) =>
-						headerGroups.map((headerGroup) => (
-							<DataGrid.HeaderRow
-								key={headerGroup.id}
-								headerGroup={headerGroup}
-							>
-								{({ headers }) =>
-									headers.map((header) => (
-										<DataGrid.HeaderCell
-											key={header.id}
-											header={header}
-										>
-											{({ sortTrigger, filterPopover, menu }) => (
-												<DataGrid.HeaderMain>
-													{sortTrigger}
-													{filterPopover}
-													{menu}
-												</DataGrid.HeaderMain>
-											)}
-										</DataGrid.HeaderCell>
-									))
-								}
-							</DataGrid.HeaderRow>
-						))
-					}
+					{({ headerGroup }) => (
+						<DataGrid.HeaderRow headerGroup={headerGroup}>
+							{({ header }) => (
+								<DataGrid.HeaderCell header={header}>
+									{({ sortTrigger, filterPopover, menu }) => (
+										<DataGrid.HeaderMain>
+											{sortTrigger}
+											{filterPopover}
+											{menu}
+										</DataGrid.HeaderMain>
+									)}
+								</DataGrid.HeaderCell>
+							)}
+						</DataGrid.HeaderRow>
+					)}
 				</DataGrid.Header>
 				<DataGrid.Body />
 			</DataGrid.Table>

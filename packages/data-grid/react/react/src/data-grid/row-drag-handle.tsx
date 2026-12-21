@@ -38,7 +38,13 @@ export type DataGridRowDragHandleProps = {
  * function, which hands back the same element ready-made:
  *
  * ```tsx
- * <DataGrid.Row row={row}>{({ dragHandle, content }) => <>{dragHandle}{content}</>}</DataGrid.Row>
+ * <DataGrid.Row row={row}>
+ *   {({ cell, dragHandle }) => (
+ *     <DataGrid.Cell cell={cell}>
+ *       {({ content }) => <>{cell.column.id === 'name' && dragHandle}{content}</>}
+ *     </DataGrid.Cell>
+ *   )}
+ * </DataGrid.Row>
  * ```
  *
  * Both are the same handle on the same sortable — the row owns it, and this reads it. The shape

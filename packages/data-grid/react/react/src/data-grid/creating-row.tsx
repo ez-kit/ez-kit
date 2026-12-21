@@ -14,10 +14,13 @@ import { getCommonPinStyles } from '../utils/pin-styles'
 import { shallow } from '../utils/shallow-equal'
 import { getVisualLeafColumns } from '../utils/visual-column-order'
 
+import { columnTrackAttrs, useColumnWindow } from './column-window-context'
 import { flexRender } from './flex-render'
+import { inlineInputText } from './inline-input-text'
 import { fieldItemsProps } from './items-view'
 import { useDataGridState, useDataGridTable } from './table-context'
 import { useGridEventListener } from './use-grid-event-listener'
+import { useRowSectionRef } from './virtual-context'
 import { columnNameOf, VisuallyHiddenLabel } from './visually-hidden'
 
 import type { CellTypeRegistry } from '../cell-types-context'
@@ -36,25 +39,33 @@ const CREATING_ROW_ATTR = 'data-creating-row'
  * Edit-mode renderers receive a {@link FieldState} with `error` / `errors` / `onBlur`.
  */
 export function CreatingRow() {
+	const flowRef = useRowSectionRef<HTMLTableRowElement>('creating')
 	const table = useDataGridTable()
 	const state = useDataGridState((s) => s.creating)
 	// A creation row renders both the visual column order and each pinned field's offset.
-	const columnModels = useDataGridState(
+	const window = useColumnWindow()
+	const normalColumns = useDataGridState(
 		() =>
-			getVisualLeafColumns(table).map((column) => ({
-				column,
-				pinned: column.getIsPinned(),
-				pinVars: getCommonPinStyles(column),
-			})),
+			table.grid.virtualization?.column
+				? null
+				: getVisualLeafColumns(table).map((column) => ({
+						column,
+						pinned: column.getIsPinned(),
+						pinVars: getCommonPinStyles(column),
+					})),
 		{
-			compare: (a, b) =>
-				a.length === b.length &&
-				a.every((entry, index) => {
-					const other = b[index]
-					return (
-						entry.column === other?.column && entry.pinned === other.pinned && shallow(entry.pinVars, other.pinVars)
-					)
-				}),
+			compare: (a, b) => {
+				if (!a || !b) return a === b
+				return (
+					a.length === b.length &&
+					a.every((entry, index) => {
+						const other = b[index]
+						return (
+							entry.column === other?.column && entry.pinned === other.pinned && shallow(entry.pinVars, other.pinVars)
+						)
+					})
+				)
+			},
 		},
 	)
 	const gridComponents = useGridComponents()
@@ -67,6 +78,14 @@ export function CreatingRow() {
 	const isPending = state.commitStatus !== CommitStatus.Idle
 	const creatingConfig = table.options.creating
 	const isPinRow = creatingConfig?.mode === 'pin-row'
+	const columnModels =
+		window?.tracks.map(({ column, pin }) => ({
+			column,
+			pinned: pin,
+			pinVars: getCommonPinStyles(column),
+		})) ??
+		normalColumns ??
+		[]
 	const columns = columnModels.map(({ column }) => column)
 	// Every field's list, read in one hook: the row renders its fields in a loop, which cannot call
 	// one per field.
@@ -78,7 +97,7 @@ export function CreatingRow() {
 	// closed state to return to.
 	useGridEventListener('keydown', (event) => {
 		// Already handled by something nearer the user — a select popover closing on Escape.
-		if (event.defaultPrevented) return
+		if (event.defaultPrevented || event.isComposing) return
 		if (!(event.target instanceof Element) || event.target.closest(`[${CREATING_ROW_ATTR}]`) === null) return
 		if (event.key === 'Enter') {
 			event.preventDefault()
@@ -91,6 +110,7 @@ export function CreatingRow() {
 
 	return (
 		<Tr
+			ref={flowRef}
 			data-slot='tr'
 			{...{ [CREATING_ROW_ATTR]: '' }}
 		>
@@ -100,7 +120,15 @@ export function CreatingRow() {
 				// annotation rather than chosen. `FormColumnMeta` is the one name core declares for it, and
 				// this is the same cast core's own `creating.ts` makes at its boundary.
 				const meta = col.columnDef.meta as FormColumnMeta | undefined
-				const pinnedAttrs = pinned ? { 'data-pinned': pinned } : {}
+				const trackIndex = window?.byId.get(col.id)?.index
+				const { style: trackStyle, ...trackAttrs } = trackIndex === undefined ? {} : columnTrackAttrs(trackIndex)
+				const cellAttrs = {
+					'data-column-id': col.id,
+					...(pinned ? { 'data-pinned': pinned } : {}),
+					...trackAttrs,
+					style: { ...pinVars, ...trackStyle },
+					pinned,
+				}
 
 				if (meta?.isSystemColumn) {
 					if (col.id === ACTIONS_COLUMN_ID) {
@@ -108,9 +136,7 @@ export function CreatingRow() {
 							<Td
 								key={col.id}
 								data-slot='td'
-								style={pinVars}
-								pinned={pinned}
-								{...pinnedAttrs}
+								{...cellAttrs}
 							>
 								<ActionsCell
 									state={ActionsCellState.Creating}
@@ -131,9 +157,7 @@ export function CreatingRow() {
 							<Td
 								key={col.id}
 								data-slot='td'
-								style={pinVars}
-								pinned={pinned}
-								{...pinnedAttrs}
+								{...cellAttrs}
 							>
 								<Checkbox
 									value={false}
@@ -147,9 +171,7 @@ export function CreatingRow() {
 						<Td
 							key={col.id}
 							data-slot='td'
-							style={pinVars}
-							pinned={pinned}
-							{...pinnedAttrs}
+							{...cellAttrs}
 						/>
 					)
 				}
@@ -159,14 +181,13 @@ export function CreatingRow() {
 						<Td
 							key={col.id}
 							data-slot='td'
-							style={pinVars}
-							pinned={pinned}
-							{...pinnedAttrs}
+							{...cellAttrs}
 						/>
 					)
 				}
 
-				const value = values[col.id] ?? ''
+				const raw = values[col.id]
+				const value = raw ?? ''
 				const onChange = (v: unknown): void => {
 					table.creating.setValue(col.id, v)
 				}
@@ -179,6 +200,7 @@ export function CreatingRow() {
 				const fieldState: FieldState = {
 					id: `creating-${col.id}`,
 					value,
+					inputText: inlineInputText(table, state.initialValues, col.id, raw),
 					onChange,
 					onBlur,
 					...fieldItemsProps(meta ?? {}, ItemsSourceSlot.Creating, fieldLists?.options, fieldLists?.labels, value),
@@ -191,9 +213,8 @@ export function CreatingRow() {
 					<Td
 						key={col.id}
 						data-slot='td'
-						style={pinVars}
-						pinned={pinned}
-						{...pinnedAttrs}
+						{...cellAttrs}
+						data-grid-editor=''
 						{...(fieldError ? { 'data-error': true } : {})}
 					>
 						{renderCreatingInput({

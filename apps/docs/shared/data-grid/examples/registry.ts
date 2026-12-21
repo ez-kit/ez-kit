@@ -132,4 +132,10 @@ export const exampleModules: Record<string, () => Promise<Record<string, Compone
 	'components/state-persistence.tsx': () => import('./components/state-persistence'),
 	'components/cell-flashing.tsx': () => import('./components/cell-flashing'),
 	'components/virtualized.tsx': () => import('./components/virtualized'),
+	'components/virtualized-columns.tsx': () => import('./components/virtualized-columns'),
+	'components/column-virtualization.tsx': () => import('./components/column-virtualization'),
+	'components/virtualized-column-drag.tsx': () => import('./components/virtualized-column-drag'),
+	'components/virtualized-interactions.tsx': () => import('./components/virtualized-interactions'),
+	'components/virtualized-navigation.tsx': () => import('./components/virtualized-navigation'),
+	'components/virtualized-scenarios.tsx': () => import('./components/virtualized-scenarios'),
 }
