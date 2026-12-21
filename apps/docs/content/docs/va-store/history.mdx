@@ -90,6 +90,8 @@ const editor = pipe(
 
 With `partialize`, a step is the slice (`defaultPasts`, `defaultFutures` and `shouldRecord` take slices too), `undo` / `redo` / `goto` assign it onto the proxy instead of replacing the state — so every field outside it stays as it is — and a batch that leaves the slice shallow-equal records nothing and leaves the redo stack alone. That last rule is not optional: a step that changes nothing in the tracked state would only cost the user an `undo` press. Valtio keeps an untouched subtree at the same snapshot reference, so the shallow check sees exactly which fields moved; return fields as they are (`state.nodes`), not copies of them or wrappers built on the fly (`{ graph: { nodes: state.nodes } }`). Only `partialize` decides the slice: without it, a seed typed over part of the state is a type error, since `undo` would replace the whole state with it. `useTimeline`'s `current` is the slice as well.
 
+For a class-based store, `partialize` can read getters backed by reactive fields. Return a writable property for each value you want to restore. For example, `partialize: (state) => ({ value: state.value })` works when the class provides both `get value()` and `set value(next)`. For a getter-only value, select its writable backing fields so the getter can recompute after undo or redo.
+
 ## `useHistory(store)`
 
 ```tsx
@@ -170,7 +172,7 @@ function Strip() {
 `withHistory` is not free, and the trade-offs are worth stating plainly rather than glossing over:
 
 - **Deep clone on every recorded write.** Recording a step deep-clones the state via `valtio/utils`' `deepClone` so that `pasts`/`futures` hold independent snapshots, not live references into the proxy. For a large or deeply nested state, that clone runs on every batched write while unpaused.
-- **`ref`-wrapped and class-typed values do not time-travel.** Valtio's `ref()` marks a value as opaque to the proxy machinery — it's never cloned, tracked, or restored field-by-field. A `ref`-wrapped value inside recorded state is the **same object** across every past/future entry; undo/redo cannot give you an earlier version of it. Likewise `Map`/`Set` instances and class instances survive `deepClone` structurally, but `applyState`'s restore only ever assigns and deletes **plain keys** on the target — an instance's own methods and prototype are never part of what's diffed, so mutations reachable only through a class's own methods (as opposed to plain field writes) are not what history is tracking.
+- **History tracks proxy writes.** Class methods that write reactive fields through the proxy produce ordinary history steps. Valtio's `ref()` keeps the same object across steps, so changes inside a ref-wrapped object cannot be undone. In-place mutations of a native `Map` or `Set` are also outside Valtio's tracking.
 - **`sync: false` (the default) batches one entry per microtask**, not per assignment — several field writes in the same tick become one undo step. Set `sync: true` for one-entry-per-operation, e.g. to make every individual keystroke separately undoable.
 
 ### Persist + history
