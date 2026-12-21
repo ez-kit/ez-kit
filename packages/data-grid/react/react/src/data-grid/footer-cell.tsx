@@ -159,6 +159,7 @@ export function DataGridFooterCell<TRow extends object = ErasedRow>({
 	return (
 		<Td
 			data-slot='td'
+			data-column-group={header.isPlaceholder || header.subHeaders.length > 0 ? 'true' : undefined}
 			{...trackAttrs}
 			style={cellStyle}
 			{...(pinned ? { pinned, 'data-pinned': pinned } : {})}

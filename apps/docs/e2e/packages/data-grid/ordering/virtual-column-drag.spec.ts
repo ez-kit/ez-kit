@@ -97,36 +97,16 @@ test.describe('dragging a column past the horizontal window', () => {
 				.poll(() => edge.evaluate((header) => getComputedStyle(header, '::before').borderInlineStartWidth))
 				.toBe('3px')
 			const preview = await edge.getAttribute('data-column-id')
+			await expect
+				.poll(() => edge.evaluate((header) => parseFloat(getComputedStyle(header).translate)))
+				.toBe(rtl ? 110 : -110)
 			await expect(page.getByLabel('Committed column order')).toBeEmpty()
-
-			// The horizontal window and drag transforms can move headers after aiming. Read the
-			// header hit by the real release before the document sensor handles the drop.
-			const release = await port.evaluateHandle((element) => ({
-				columnId: new Promise<string | undefined>((resolve) => {
-					const document = element.ownerDocument
-					const view = document.defaultView
-					if (!view) throw new Error('The grid does not have a window')
-					view.addEventListener(
-						'pointerup',
-						(event) => {
-							const header = document
-								.elementFromPoint(event.clientX, event.clientY)
-								?.closest<HTMLElement>('[role="columnheader"]')
-							resolve(header && element.contains(header) ? header.dataset.columnId : undefined)
-						},
-						{ capture: true, once: true },
-					)
-				}),
-			}))
 			await page.mouse.up()
-			const columnId = await release.evaluate((sample) => sample.columnId)
-			await release.dispose()
-			expect(preview).toBe(columnId)
 			await expect(edge).toHaveCount(0)
 
 			const order = page.getByLabel('Committed column order')
 			const expected = Array.from({ length: 31 }, (_, index) => `c${String(index)}`)
-			const destination = expected.findIndex((id) => id === columnId)
+			const destination = expected.findIndex((id) => id === preview)
 			expect(destination).toBeGreaterThan(5)
 			expected.splice(1, 1)
 			expected.splice(destination, 0, 'c1')
@@ -174,6 +154,15 @@ test.describe('dragging a column past the horizontal window', () => {
 		await page.mouse.move(previous.x + previous.width / 2, y, { steps: 6 })
 		await expect(marker).toHaveAttribute('data-column-id', 'c2')
 		await expect(marker).toHaveAttribute('data-column-drop-side', 'start')
+		const cellOffset = (id: string) =>
+			port
+				.locator(`[data-slot="td"][data-column-id="${id}"]`)
+				.first()
+				.evaluate((cell) => parseFloat(getComputedStyle(cell).translate))
+		await expect.poll(() => cellOffset('c2')).toBe(130)
+		await expect.poll(() => cellOffset('c3')).toBe(-90)
+		const footerCell = port.locator('tfoot [aria-colindex="3"]')
+		await expect.poll(() => footerCell.evaluate((cell) => parseFloat(getComputedStyle(cell).translate))).toBe(130)
 		await port.evaluate((element) => {
 			element.scrollLeft = 220
 		})
@@ -184,6 +173,7 @@ test.describe('dragging a column past the horizontal window', () => {
 		await expect(marker).toHaveCount(0)
 		await page.mouse.up()
 		await expect(page.getByLabel('Committed column order')).toBeEmpty()
+		await expect(port.locator('[data-column-drag-preview]')).toHaveCount(0)
 	})
 
 	test('moves several keyboard steps when the virtualized tracks all fit', async ({ grid, page }) => {

@@ -149,7 +149,7 @@
 		},
 		{
 			"path": "dist/dnd-kit/index.js",
-			"limit": "2.2 kB",
+			"limit": "2.6 kB",
 			"ignore": [
 				"@ez-kit/data-grid-core",
 				"@tanstack/react-store",

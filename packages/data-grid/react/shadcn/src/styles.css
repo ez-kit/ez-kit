@@ -246,6 +246,17 @@
 	& [data-column-drop-side]:not([data-pinned]) {
 		position: relative;
 	}
+	&
+		[data-column-drag-preview]
+		> :is(thead, tbody, tfoot)
+		> tr
+		> [data-column-track]:not([data-column-group], [data-dnd-dragging], [data-dnd-placeholder]) {
+		translate: var(--dg-drag-offset) 0;
+
+		@media (prefers-reduced-motion: no-preference) {
+			transition: translate 150ms ease-out;
+		}
+	}
 	& [data-column-drop-side]::before {
 		content: '';
 		pointer-events: none;

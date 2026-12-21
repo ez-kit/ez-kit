@@ -17,6 +17,17 @@
 		grid-column: var(--dg-column-start) / span var(--dg-column-span);
 		grid-row: 1;
 	}
+	& [data-column-drag-preview] > :is(thead, tbody, tfoot) > tr > [data-column-track] {
+		--dg-drag-from-source: calc(var(--dg-column-start) - var(--dg-drag-source));
+		--dg-drag-from-target: calc(var(--dg-column-start) - var(--dg-drag-target, var(--dg-drag-source)));
+		--dg-drag-forward: clamp(0, min(var(--dg-drag-from-source), calc(1 - var(--dg-drag-from-target))), 1);
+		--dg-drag-backward: clamp(0, min(calc(-1 * var(--dg-drag-from-source)), calc(1 + var(--dg-drag-from-target))), 1);
+		--dg-drag-source-track: clamp(0, calc(1 - max(var(--dg-drag-from-source), -1 * var(--dg-drag-from-source))), 1);
+		--dg-drag-offset: calc(
+			(var(--dg-drag-backward) - var(--dg-drag-forward)) * var(--dg-drag-width, 0px) + var(--dg-drag-source-track) *
+				var(--dg-drag-shift, 0px)
+		);
+	}
 	& [data-slot='table-scroll'][data-row-dynamic='true'] {
 		overflow-anchor: none;
 

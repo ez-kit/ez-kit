@@ -637,6 +637,7 @@ export function DataGridHeaderCell<TRow extends object = ErasedRow>({
 			...navigationProps,
 			'data-slot': 'th',
 			'data-column-id': header.column.id,
+			'data-column-group': isLeafHeader ? undefined : 'true',
 			...trackAttrs,
 			style: cellStyle,
 			pinned,

@@ -20,7 +20,8 @@ const columns = createColumns<DemoRow>(
 			id,
 			header: id,
 			accessorFn: (row: DemoRow) => `${row.id}/${id}`,
-			width: 110,
+			footer: `Total ${id}`,
+			width: index === 2 ? 90 : index === 3 ? 130 : 110,
 			...(index === 0 ? { pinning: 'start' as const } : index === 31 ? { pinning: 'end' as const } : {}),
 		}
 	}),
@@ -73,6 +74,7 @@ export function VirtualizedColumnDragExample() {
 						)}
 					</DataGrid.Header>
 					<DataGrid.Body />
+					<DataGrid.Footer />
 				</DataGrid.Table>
 			</DataGridDnd>
 		</div>

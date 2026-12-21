@@ -555,18 +555,21 @@ function toDragInput(operation: { activatorEvent?: Event | null }): DragInput {
 	return typeof event?.key === 'string' ? DragInput.Keyboard : DragInput.Pointer
 }
 
-type WindowedColumnDrag = { root: Element; sourceId: string; sourceIndex: number }
+type WindowedColumnDrag = { root: HTMLElement; row: Element; sourceId: string; sourceIndex: number }
 
 function windowedColumnDrag(event: SortableDragStartEvent): WindowedColumnDrag | null {
 	const source = event.operation.source
 	const address = readSource(source)
 	if (address?.axis !== DragAxis.Column || address.surface !== DragSurface.Table) return null
-	const root = source?.element?.closest('[data-column-virtualized="true"]')
-	return root
+	const element = source?.element
+	const root = element?.closest<HTMLElement>('[data-column-virtualized="true"]')
+	const row = element?.parentElement
+	return root && row
 		? {
 				root,
+				row,
 				sourceId: address.sourceId,
-				sourceIndex: Number(source?.element?.ariaColIndex),
+				sourceIndex: Number(element.ariaColIndex),
 			}
 		: null
 }
@@ -632,35 +635,62 @@ function startKeyboardColumnDrag(
 
 /**
  * When a horizontal window turns over, registered sortable neighbours can disappear even
- * though the source stays registered. Resolve the visible header at the pointer's release
- * position instead of inferring movement from a window-local neighbour.
+ * though the source stays registered. Use the committed track rectangles for hit testing
+ * so a header moving aside cannot immediately change the target under a stationary pointer.
  */
 function windowedColumnTarget(
 	drag: WindowedColumnDrag,
 	point: { x: number; y: number },
 	canDrop: DndProviderProps['canDrop'],
 ) {
-	for (const hit of drag.root.ownerDocument.elementsFromPoint(point.x, point.y)) {
-		const cell = hit.closest<HTMLElement>('[data-slot="th"][data-column-id]')
-		if (cell?.closest('[data-slot="table"]') !== drag.root) continue
-		const targetId = cell.dataset.columnId
-		if (targetId === undefined || targetId === drag.sourceId) continue
-		const drop = { axis: DragAxis.Column, surface: DragSurface.Table, sourceId: drag.sourceId, targetId }
-		return canDrop(drop) ? { cell, drop } : null
+	if (!drag.root.contains(drag.root.ownerDocument.elementFromPoint(point.x, point.y))) return null
+	let target: HTMLElement | undefined
+	let targetLeft = 0
+	for (const cell of drag.row.querySelectorAll<HTMLElement>(':scope > [data-column-id]:not([data-dnd-dragging])')) {
+		const { left, right, top, bottom } = cell.getBoundingClientRect()
+		if (point.y < top || point.y >= bottom) continue
+		const offset = parseFloat(getComputedStyle(cell).translate) || 0
+		if (point.x < left - offset || point.x >= right - offset) continue
+		target = cell
+		targetLeft = left - offset
+		if (cell.hasAttribute('data-pinned')) break
 	}
-	return null
+	const targetId = target?.dataset.columnId
+	if (!target || targetId === undefined || targetId === drag.sourceId) return null
+	const drop = { axis: DragAxis.Column, surface: DragSurface.Table, sourceId: drag.sourceId, targetId }
+	return canDrop(drop) ? { cell: target, left: targetLeft, drop } : null
 }
 
 const COLUMN_DROP_SIDE = 'data-column-drop-side'
+const COLUMN_PREVIEW = 'data-column-drag-preview'
 
 function trackColumnTarget(drag: WindowedColumnDrag, manager: DragDropManager, state: Pick<DragState, 'canDrop'>) {
+	const { root, row, sourceIndex } = drag
+	const style = root.style
+	const direction = getComputedStyle(root).direction === 'rtl' ? -1 : 1
+	root.setAttribute(COLUMN_PREVIEW, '')
+	style.setProperty('--dg-drag-source', String(sourceIndex))
 	let marked: HTMLElement | undefined
 	// A stationary pointer can cross columns when the scrollport moves.
 	const update = () => {
-		const cell = windowedColumnTarget(drag, manager.dragOperation.position.current, state.canDrop)?.cell
+		const target = windowedColumnTarget(drag, manager.dragOperation.position.current, state.canDrop)
+		const cell = target?.cell
 		if (cell !== marked) {
 			marked?.removeAttribute(COLUMN_DROP_SIDE)
-			cell?.setAttribute(COLUMN_DROP_SIDE, Number(cell.ariaColIndex) > drag.sourceIndex ? 'end' : 'start')
+			const index = Number(cell?.ariaColIndex ?? sourceIndex)
+			const placeholder = row.querySelector('[data-dnd-placeholder]')?.getBoundingClientRect()
+			const forward = index > sourceIndex
+			const sourceWidth = placeholder?.width ?? 0
+			const shift =
+				target && placeholder
+					? target.left -
+						placeholder.left +
+						(forward === (direction === 1) ? target.cell.getBoundingClientRect().width - sourceWidth : 0)
+					: 0
+			cell?.setAttribute(COLUMN_DROP_SIDE, forward ? 'end' : 'start')
+			style.setProperty('--dg-drag-target', String(index))
+			style.setProperty('--dg-drag-width', `${String(sourceWidth * direction)}px`)
+			style.setProperty('--dg-drag-shift', `${String(shift)}px`)
 			marked = cell
 		}
 		frame = requestAnimationFrame(update)
@@ -669,6 +699,10 @@ function trackColumnTarget(drag: WindowedColumnDrag, manager: DragDropManager, s
 	return () => {
 		cancelAnimationFrame(frame)
 		marked?.removeAttribute(COLUMN_DROP_SIDE)
+		root.removeAttribute(COLUMN_PREVIEW)
+		for (const property of ['--dg-drag-source', '--dg-drag-target', '--dg-drag-width', '--dg-drag-shift']) {
+			style.removeProperty(property)
+		}
 	}
 }
 
