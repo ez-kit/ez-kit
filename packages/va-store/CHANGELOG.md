@@ -1,5 +1,11 @@
 # @ez-kit/va-store
 
+## 1.4.1
+
+### Patch Changes
+
+- 9962ff7: Require Valtio 2.3.0 or later so the package can import Valtio's history operations. Preserve class accessors in history projections so undo, redo, and the timeline use the same values.
+
 ## 1.4.0
 
 ### Minor Changes

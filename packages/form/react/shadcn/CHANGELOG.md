@@ -1,5 +1,11 @@
 # @ez-kit/form-shadcn
 
+## 0.6.1
+
+### Patch Changes
+
+- e7d7c1e: Preserve years `0000` through `0099` when displaying calendar values in `DateField` and `DateRangeField`.
+
 ## 0.6.0
 
 ### Minor Changes
