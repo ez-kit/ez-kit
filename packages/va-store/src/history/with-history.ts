@@ -3,7 +3,7 @@ import { createHistoryStack, isSameSlice } from '@ez-kit/store-core/history'
 import { proxy, ref, snapshot, subscribe, unstable_enableOp } from 'valtio'
 import { deepClone } from 'valtio/utils'
 
-import { registerSliceReader } from './slice-reader'
+import { HISTORY_KEY, projectHistoryState, registerSliceReader } from './slice-reader'
 
 import type { StoreEnhancer } from '@ez-kit/store-core'
 import type {
@@ -55,20 +55,10 @@ export type StoreHistory<T extends object> = Omit<HistoryApi<T, readonly History
 	toJSON: () => undefined
 }
 
-const HISTORY_KEY = 'history'
 /** The one `HistoryApi` member that stays internal to the wrapper — see {@link StoreHistory}. */
 const RECORD_KEY = 'record'
 const HISTORY_CAPABILITY_NAME = 'history'
 const IS_SERVER = typeof window === 'undefined'
-
-/** The key `withHistory` hangs its own API off; never part of a recorded past/future state. */
-function omitHistoryKey<T extends object>(state: T): T {
-	const record = state as Record<string, unknown>
-	if (!(HISTORY_KEY in record)) return state
-
-	const { [HISTORY_KEY]: _history, ...rest } = record
-	return rest as T
-}
 
 /** Assigns `state`'s keys onto `target` and deletes target keys absent from `state`. Never touches `history`. */
 function applyState<T extends object>(target: T, state: T): void {
@@ -112,7 +102,7 @@ export function withHistory<T extends object, TSlice extends object = T>(
 
 		const { sync = false, partialize, ...historyOptions } = options
 		/** The step a state maps to — the state itself (as `TSlice`, which then is `T`) without `partialize`. */
-		const toSlice = (state: T): TSlice => (partialize ? partialize(state) : (state as unknown as TSlice))
+		const toSlice = (state: T): TSlice => projectHistoryState(state, partialize) as TSlice
 		// Seed values are inert: `createHistoryStack`'s constructor calls `publish()` before returning,
 		// which `Object.assign`s the real `pasts`/`futures`/`limit`/`isPaused` in below, so nothing ever
 		// reads these placeholders.
@@ -120,7 +110,7 @@ export function withHistory<T extends object, TSlice extends object = T>(
 
 		const api = createHistoryStack<TSlice, readonly HistoryOp[]>(
 			{
-				read: () => toSlice(omitHistoryKey(snapshot(target) as T)),
+				read: () => toSlice(snapshot(target) as T),
 				// A whole-state step replaces the state, dropping keys it does not have; a slice is only
 				// part of it, so it is assigned over the rest — replacing would delete every field outside it.
 				write: (step) => {
@@ -134,7 +124,7 @@ export function withHistory<T extends object, TSlice extends object = T>(
 
 		// Tracked as the *raw* snapshot (history key included) rather than the stripped one: Valtio caches
 		// and reuses that reference until the next real mutation, which is what makes the `===` checks below
-		// a cheap "did anything actually change since we last looked" test. `omitHistoryKey` always allocates
+		// a cheap "did anything actually change since we last looked" test. Stripping the key allocates
 		// a fresh object (the key is always present), so comparing its output would never be reference-equal.
 		let lastSnapshot = snapshot(target) as T
 		let renderBaseline = false
@@ -150,8 +140,8 @@ export function withHistory<T extends object, TSlice extends object = T>(
 			const nextSnapshot = snapshot(target) as T
 			if (nextSnapshot === lastSnapshot) return
 
-			const prev = toSlice(omitHistoryKey(lastSnapshot))
-			const next = toSlice(omitHistoryKey(nextSnapshot))
+			const prev = toSlice(lastSnapshot)
+			const next = toSlice(nextSnapshot)
 			lastSnapshot = nextSnapshot
 			// A write outside the slice would push a step identical to the one before it. Valtio keeps an
 			// untouched subtree at the same snapshot reference, so the shallow check sees exactly what moved.

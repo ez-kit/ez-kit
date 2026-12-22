@@ -109,7 +109,7 @@
 	"peerDependencies": {
 		"react": ">=18.0.0",
 		"react-router": ">=6.0.0",
-		"valtio": ">=2.0.0"
+		"valtio": ">=2.3.0"
 	},
 	"peerDependenciesMeta": {
 		"react-router": {

@@ -8,9 +8,6 @@ import { useHistory } from './use-history'
 
 import type { StoreHistory } from './with-history'
 
-/** The key `withHistory` hangs its own API off — never part of a recorded state, so never part of a step. */
-const HISTORY_KEY = 'history'
-
 export type Timeline<T> = {
 	/** `[...pasts, current, ...futures]` — the linear timeline `goto(index)` addresses. */
 	steps: readonly T[]
@@ -41,10 +38,7 @@ export function useTimeline<T extends object, TSlice extends object = T>(
 	const snap = useSnapshot(store) as unknown as T & { history: StoreHistory<TSlice> }
 	// `partialize` and the key strip both build a fresh object; memoised on the snapshot, which Valtio
 	// keeps at one reference until the next write, so `current` holds its identity between writes.
-	const current = useMemo(() => {
-		const { [HISTORY_KEY]: _history, ...rest } = snap
-		return readSlice(store.history, rest) as TSlice
-	}, [store.history, snap])
+	const current = useMemo(() => readSlice(store.history, snap) as TSlice, [store.history, snap])
 
 	return { steps: [...pasts, current, ...futures], index: pasts.length, current, goto }
 }

@@ -161,6 +161,75 @@ describe('withHistory — partialize: types', () => {
 })
 
 describe('useTimeline — with partialize', () => {
+	it.each([true, false])('tracks and restores class accessors (enumerable: %s)', async (enumerable) => {
+		class Counter {
+			private count = 0
+
+			constructor() {
+				Object.defineProperty(this, 'count', { enumerable })
+			}
+
+			get value(): number {
+				return this.count
+			}
+
+			set value(next: number) {
+				this.count = next
+			}
+
+			increment(): void {
+				this.count++
+			}
+		}
+
+		type Step = { value: number }
+		const state = pipe(
+			proxy(new Counter()),
+			withHistory({ partialize: (counter: Counter): Step => ({ value: counter.value }) }),
+		)
+		let timeline!: ReturnType<typeof useTimeline<Counter, Step>>
+
+		function Probe(): null {
+			timeline = useTimeline(state)
+			return null
+		}
+
+		render(<Probe />)
+		expect(timeline.current).toEqual({ value: 0 })
+
+		await act(async () => {
+			state.increment()
+			await Promise.resolve()
+		})
+		await act(async () => {
+			state.increment()
+			await Promise.resolve()
+		})
+		expect(timeline.steps).toEqual([{ value: 0 }, { value: 1 }, { value: 2 }])
+
+		await act(async () => {
+			state.history.undo()
+			await Promise.resolve()
+		})
+		expect(state.value).toBe(1)
+		expect(timeline.current).toEqual({ value: 1 })
+
+		await act(async () => {
+			state.history.redo()
+			await Promise.resolve()
+		})
+		expect(state.value).toBe(2)
+		expect(timeline.current).toEqual({ value: 2 })
+
+		await act(async () => {
+			state.history.skip(() => {
+				state.increment()
+			})
+			await Promise.resolve()
+		})
+		expect(timeline.steps).toEqual([{ value: 0 }, { value: 1 }, { value: 3 }])
+	})
+
 	it('shapes `current` like a step: the slice, not the whole state', async () => {
 		const state = makeEditor()
 		let timeline!: ReturnType<typeof useTimeline<EditorState, Graph>>

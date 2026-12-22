@@ -47,6 +47,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Test va-store with its minimum Valtio peer
+        run: bash scripts/check-va-store-peer.sh
+
       # The packages promise `react: ">=18"`, and the React-19-only spellings that break that
       # promise — the `<Context value>` JSX shorthand, `ref` as a plain prop — fail silently rather
       # than loudly, and are invisible to a typecheck against React 19's types. Only a second run
