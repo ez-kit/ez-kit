@@ -161,9 +161,13 @@ describe('withHistory — partialize: types', () => {
 })
 
 describe('useTimeline — with partialize', () => {
-	it('reads class accessors in every step and restores their values through the setter', async () => {
+	it.each([true, false])('tracks and restores class accessors (enumerable: %s)', async (enumerable) => {
 		class Counter {
 			private count = 0
+
+			constructor() {
+				Object.defineProperty(this, 'count', { enumerable })
+			}
 
 			get value(): number {
 				return this.count
@@ -216,6 +220,14 @@ describe('useTimeline — with partialize', () => {
 		})
 		expect(state.value).toBe(2)
 		expect(timeline.current).toEqual({ value: 2 })
+
+		await act(async () => {
+			state.history.skip(() => {
+				state.increment()
+			})
+			await Promise.resolve()
+		})
+		expect(timeline.steps).toEqual([{ value: 0 }, { value: 1 }, { value: 3 }])
 	})
 
 	it('shapes `current` like a step: the slice, not the whole state', async () => {

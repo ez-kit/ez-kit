@@ -8,8 +8,19 @@ export function projectHistoryState<TState extends object, TSlice>(
 	let projection = state
 	if (HISTORY_KEY in state) {
 		const { [HISTORY_KEY]: _history, ...rest } = state
-		// Copy through the tracked snapshot so React observes the reads. Class selectors also need inherited accessors.
-		if (partialize) Reflect.setPrototypeOf(rest, Reflect.getPrototypeOf(state))
+		if (partialize) {
+			Reflect.setPrototypeOf(rest, Reflect.getPrototypeOf(state))
+			// Class getters can read non-enumerable backing fields. Read their values through
+			// the tracked snapshot so the timeline also updates when history recording is paused.
+			for (const key of Reflect.ownKeys(state)) {
+				if (key === HISTORY_KEY || Object.hasOwn(rest, key)) continue
+				Object.defineProperty(rest, key, {
+					value: Reflect.get(state, key),
+					configurable: true,
+					writable: true,
+				})
+			}
+		}
 		projection = rest as TState
 	}
 	return partialize ? partialize(projection) : projection
