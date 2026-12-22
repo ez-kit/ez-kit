@@ -1,5 +1,25 @@
 # @ez-kit/docs
 
+## 0.3.7
+
+### Patch Changes
+
+- 27215f3: Connect the Query Source Data Grid example to a demo HTTP API. Cover refresh failures and retries, bulk deletion across pages, and reporting partial success in both UI kits.
+- Updated dependencies [da031f6]
+- Updated dependencies [e7d7c1e]
+- Updated dependencies [e7d7c1e]
+- Updated dependencies [9962ff7]
+- Updated dependencies [050a7b8]
+  - @ez-kit/overlay-react@0.2.0
+  - @ez-kit/form-heroui@0.7.1
+  - @ez-kit/form-shadcn@0.6.1
+  - @ez-kit/va-store@1.4.1
+  - @ez-kit/data-grid-core@0.19.0
+  - @ez-kit/data-grid-react@0.22.0
+  - @ez-kit/data-grid-heroui@0.17.0
+  - @ez-kit/qc-react@0.2.0
+  - @ez-kit/data-grid-shadcn@0.2.0
+
 ## 0.3.6
 
 ### Patch Changes
