@@ -99,7 +99,7 @@ test('HeroUI refreshes inline props while the modal stays open', async ({ page }
 
 	const source = iframe.locator('xpath=../../..')
 	await source.getByRole('button', { name: 'Show all' }).click()
-	await expect(source.locator('pre').first()).toContainText('session.update')
+	await expect(source.locator('pre').first()).toContainText('overlay.update')
 })
 
 test('opens a modal through imported commands from the overview', async ({ page }) => {
