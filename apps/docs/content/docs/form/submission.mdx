@@ -3,7 +3,7 @@ title: Submission
 description: What onSubmit receives, what the submit button already does for you, and where an error from the server has to go to reach a field.
 ---
 
-`<Form>` renders the `<form>` element and wires its `onSubmit` to `form.handleSubmit()`, preventing the browser's navigation and stopping the event from bubbling out of a form nested inside another. Nothing else is claimed: what happens to the values is yours.
+`<Form>` renders a `<form>` by default. Its submit handler prevents browser navigation, stops propagation, and calls `form.handleSubmit()`. Use [`renderForm={false}`](#form-without-an-html-element) for a draft that submits programmatically inside another HTML form.
 
 ## `onSubmit`
 
@@ -59,13 +59,14 @@ Reaching for `form.Subscribe` here rather than reading `form.state.isSubmitting`
 </form.Submit>
 ```
 
-| Key            | Type                  | Notes                                                                                                                                                     |
-| -------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `canSubmit`    | `boolean`             | The form's own answer to "would submitting be meaningful right now" — see above.                                                                          |
-| `isSubmitting` | `boolean`             | True from the moment validation passes until the handler settles.                                                                                         |
-| `isDirty`      | `boolean`             | Whether the user has changed any field. It stays `true` after the value is changed back; to compare with the defaults, read `form.state.isDefaultValue`.  |
-| `formErrors`   | `string[]`            | The form-level errors as display strings: the form validators', then a server's [`form` messages](#server-errors). Field-level issues are not among them. |
-| `submit`       | `() => Promise<void>` | `form.handleSubmit`. A control built on it works outside a `<form>` element too, where a submit button cannot.                                            |
+| Key            | Type                         | Notes                                                                                                                                                     |
+| -------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `canSubmit`    | `boolean`                    | The form's own answer to "would submitting be meaningful right now" — see above.                                                                          |
+| `isSubmitting` | `boolean`                    | True from the moment validation passes until the handler settles.                                                                                         |
+| `isDirty`      | `boolean`                    | Whether the user has changed any field. It stays `true` after the value is changed back; to compare with the defaults, read `form.state.isDefaultValue`.  |
+| `formErrors`   | `string[]`                   | The form-level errors as display strings: the form validators', then a server's [`form` messages](#server-errors). Field-level issues are not among them. |
+| `submitMode`   | `'native' \| 'programmatic'` | Use a programmatic button under `<Form renderForm={false}>`. Other placements use `native`.                                                               |
+| `submit`       | `() => Promise<void>`        | `form.handleSubmit`. A control built on it works outside a `<form>` element too, where a submit button cannot.                                            |
 
 ### Outside the `<form>` element
 
@@ -81,7 +82,33 @@ Reaching for `form.Subscribe` here rather than reading `form.state.isSubmitting`
 </FormProvider>
 ```
 
-The kit's `SubmitButton` is written on `form.Submit`. Inside a `<form>` it is an ordinary submit button and the element's own handler runs; with no `<form>` above it, a click calls `submit` instead, and only one of the two paths ever fires.
+In native mode the kit's `SubmitButton` submits its HTML form owner. If it has no owner, it calls `submit()`. An independent `FormProvider` uses this behavior.
+
+### Form without an HTML element
+
+Set `renderForm={false}` on `Form` for filters, editors, or drafts. Both controlled and uncontrolled forms keep their typed API, context, subscriptions, and validation. The kit's `FormElement` is skipped, including its layout and any contexts it provides. Props such as `id` and `className` have no element to apply to.
+
+```tsx
+<Form
+	renderForm={false}
+	defaultValues={{ title: '' }}
+	onSubmit={saveDraft}
+>
+	{(form) => (
+		<>
+			<form.TextField
+				name='title'
+				label='Title'
+			/>
+			<form.SubmitButton>Save draft</form.SubmitButton>
+		</>
+	)}
+</Form>
+```
+
+The kit's button renders as `type="button"` and calls `submit()` for the nearest form, even inside another HTML form. Custom kits can use `submitMode` from `form.Submit` to do the same, preserving the HTML owner check in native mode. You can also call `form.handleSubmit()` directly.
+
+Native controls in the draft can still belong to an enclosing HTML form. Pressing Enter can submit that form, and its browser validation, reset, and `FormData` can include draft controls. Use explicit `type="button"` controls for programmatic submission. Switching `renderForm` while mounted can remount descendants and reset their local state or focus.
 
 ## Focus on the first error
 

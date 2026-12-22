@@ -19,7 +19,10 @@ import type { ReactNode } from 'react'
  * `onSubmit` is gone because the component routes submission to `handleSubmit` — that is
  * the whole point of it — and `children` because each mode declares its own shape.
  */
-type FormElementRest = Omit<FormElementProps, 'onSubmit' | 'children'>
+type FormElementRest = Omit<FormElementProps, 'onSubmit' | 'children'> & {
+	/** Render the kit's form element. Defaults to true. */
+	renderForm?: boolean
+}
 
 /**
  * Controlled mode: the caller owns the instance and passes it in.
@@ -29,11 +32,14 @@ type FormElementRest = Omit<FormElementProps, 'onSubmit' | 'children'>
  * `handleSubmit`. `TValues` is inferred from the instance and checks nothing else: the typed field
  * components travel on the caller's own instance, so `name` stays checked there.
  */
-export type FormControlledProps<TValues = unknown> = FormElementRest & {
+export type FormControlledProps<
+	TValues = unknown,
+	TForm = FormInstance<TValues, NoRegistry, NoRegistry>,
+> = FormElementRest & {
 	/** Instance returned by `useForm`. */
-	form: FormInstance<TValues, NoRegistry, NoRegistry>
-	children: ReactNode
-}
+	form: TForm
+	children: ReactNode | ((form: NoInfer<TForm>) => ReactNode)
+} & (NoInfer<TForm> extends FormInstance<TValues, NoRegistry, NoRegistry> ? unknown : { form: never })
 
 /**
  * Uncontrolled mode: pass the options `useForm` takes and the component runs the hook.

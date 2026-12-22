@@ -177,6 +177,10 @@ opens. `selection.keepRows` retains original records for selected IDs in `state.
 The bulk handler receives available originals as `originalRows` when retention is enabled.
 Rationale: [ADR 0032](openspec/decisions/0032-bulk-delete-targets-selected-ids.md).
 
+### Form element rendering and submission
+
+`Form` accepts `renderForm?: boolean`, defaulting to true. With false, it provides the form instance and skips `FormElement`. Controlled children may receive the exact instance through a render function. `form.Submit` exposes the placement's `submitMode`. Kit buttons submit programmatically in this mode and preserve HTML ownership behavior in native mode. A standalone `FormProvider` uses native mode. Rationale: [ADR 0045](openspec/decisions/0045-form-element-rendering.md).
+
 ## Branching & Release Flow
 
 - `develop` is the default integration branch — all feature branches fork from and merge into `develop`.

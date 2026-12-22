@@ -37,25 +37,21 @@ export function ArrayButton({ children, onClick, disabled }: ArrayButtonProps): 
  * The kit's submit button, built on `form.Submit` and reading the form from context, so the same
  * component works as `form.SubmitButton` and as a plain `<SubmitButton />`.
  *
- * Inside a `<form>` it is an ordinary submit button and the `<form>`'s own submit handler runs.
- * Under a `FormProvider` with no `<form>` the browser has nothing to submit, so the click submits
- * the form itself; checking the button's form owner is what keeps the two paths from both firing.
- *
- * The owner wins over the context. A button whose owner is a different `<form>` than the context
- * form — `<Form A>` around `<FormProvider B>` around this button — submits its owner, A; the
- * context form, B, is submitted only when the button has no form owner at all.
+ * In programmatic mode the button submits the context form directly. In native mode the
+ * browser submits the button's HTML form owner. A button without an owner submits the
+ * context form directly.
  */
 export function SubmitButton({ children, disabled }: SubmitButtonProps): ReactNode {
 	const form = useFormContext()
 	return (
 		<form.Submit>
-			{({ canSubmit, isSubmitting, submit }) => (
+			{({ canSubmit, isSubmitting, submit, submitMode }) => (
 				<ButtonPrimitive
 					data-slot='form-submit'
-					type='submit'
+					type={submitMode === 'programmatic' ? 'button' : 'submit'}
 					disabled={disabled === true || !canSubmit || isSubmitting}
 					onClick={(event) => {
-						if (event.currentTarget.form === null) void submit()
+						if (submitMode === 'programmatic' || event.currentTarget.form === null) void submit()
 					}}
 				>
 					{children}

@@ -1535,7 +1535,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	{
 		page: DocPage.FormSubmission,
 		optionTables: [
-			{ heading: '`form.Submit`', roots: [FORM_TYPE.SubmitRenderProps], expectedCount: 5 },
+			{ heading: '`form.Submit`', roots: [FORM_TYPE.SubmitRenderProps], expectedCount: 6 },
 			{ heading: 'The two options', roots: [FORM_TYPE.FormBehaviourOptions], expectedCount: 2 },
 		],
 		nonOptionTables: [],

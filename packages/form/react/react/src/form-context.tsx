@@ -1,8 +1,9 @@
 'use client'
 
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 
 import type { AllFormFieldSlots, NoRegistry } from './contract'
+import type { SubmitRenderProps } from './field-props'
 import type { FormInstance } from './form-instance'
 import type { ReactNode } from 'react'
 
@@ -36,7 +37,10 @@ export type FormContextApi<TValues = unknown> = unknown extends TValues
  * `SchemaForm` and `FormProvider` of a kit are built by separate factory calls and must still see
  * each other's form.
  */
-const FormContext = createContext<AnyFormInstance | null>(null)
+const FormContext = createContext<{
+	form: AnyFormInstance
+	submitMode: SubmitRenderProps['submitMode']
+} | null>(null)
 
 /**
  * Provides `form` to `useFormContext()` without rendering a `<form>`.
@@ -53,7 +57,32 @@ export function FormProvider<TValues>({
 	form: FormInstance<TValues, NoRegistry, NoRegistry>
 	children: ReactNode
 }): ReactNode {
-	return <FormContext.Provider value={form}>{children}</FormContext.Provider>
+	return (
+		<FormScope
+			form={form}
+			submitMode='native'
+		>
+			{children}
+		</FormScope>
+	)
+}
+
+export function FormScope<TValues>({
+	form,
+	submitMode,
+	children,
+}: {
+	form: FormInstance<TValues, NoRegistry, NoRegistry>
+	submitMode: SubmitRenderProps['submitMode']
+	children: ReactNode
+}): ReactNode {
+	const value = useMemo(() => ({ form, submitMode }), [form, submitMode])
+	return <FormContext.Provider value={value}>{children}</FormContext.Provider>
+}
+
+export function useFormSubmitMode(form: object): SubmitRenderProps['submitMode'] {
+	const scope = useContext(FormContext)
+	return scope?.form === form ? scope.submitMode : 'native'
 }
 
 /** The nearest form above this component, as its base API with `unknown` values. */
@@ -68,7 +97,7 @@ export function useFormContext(): FormContextApi
  */
 export function useFormContext<TValues>(): FormContextApi<TValues>
 export function useFormContext(): AnyFormInstance {
-	const form = useContext(FormContext)
+	const form = useOptionalFormContext()
 	if (form === null) {
 		throw new Error('useFormContext() must be called inside <Form>, <SchemaForm> or <FormProvider>.')
 	}
@@ -77,7 +106,7 @@ export function useFormContext(): AnyFormInstance {
 
 /** The nearest form, or `null` — for the helpers that also take one as a prop. Not exported from the package. */
 export function useOptionalFormContext(): AnyFormInstance | null {
-	return useContext(FormContext)
+	return useContext(FormContext)?.form ?? null
 }
 
 /** The error a composition helper throws when it has no form to work on (R68). */

@@ -432,3 +432,76 @@ describe('the step flow and the form-schema helpers', () => {
 		expect(typeof kit.useSteps).toBe('function')
 	})
 })
+
+it('submits only the nearest form at each depth', async () => {
+	const save = vi.fn()
+	const user = userEvent.setup()
+
+	function NestedDraft(): ReactNode {
+		const draft = kit.useForm({
+			defaultValues: { tags: ['draft'] },
+			onSubmit: ({ value }) => {
+				save(value.tags[0])
+			},
+		})
+
+		return (
+			<Form
+				form={draft}
+				renderForm={false}
+			>
+				{(form) => <form.SubmitButton>Save draft</form.SubmitButton>}
+			</Form>
+		)
+	}
+
+	const { container } = render(
+		<Form
+			defaultValues={{ name: 'outer' }}
+			onSubmit={({ value }) => {
+				save(value.name)
+			}}
+		>
+			{(outer) => (
+				<>
+					<outer.SubmitButton>Save outer</outer.SubmitButton>
+					<Form
+						renderForm={false}
+						defaultValues={{ name: 'inner' }}
+						onSubmit={({ value }) => {
+							save(value.name)
+						}}
+					>
+						{(inner) => (
+							<>
+								<inner.SubmitButton>Save inner</inner.SubmitButton>
+								<NestedDraft />
+							</>
+						)}
+					</Form>
+				</>
+			)}
+		</Form>,
+	)
+
+	expect(container.querySelectorAll('form')).toHaveLength(1)
+	const outer = screen.getByRole('button', { name: 'Save outer' })
+	const inner = screen.getByRole('button', { name: 'Save inner' })
+	const draft = screen.getByRole('button', { name: 'Save draft' })
+	expect(outer).toHaveAttribute('type', 'submit')
+	expect(inner).toHaveAttribute('type', 'button')
+	expect(draft).toHaveAttribute('type', 'button')
+
+	await user.click(draft)
+	await waitFor(() => {
+		expect(save.mock.calls).toEqual([['draft']])
+	})
+	await user.click(inner)
+	await waitFor(() => {
+		expect(save.mock.calls).toEqual([['draft'], ['inner']])
+	})
+	await user.click(outer)
+	await waitFor(() => {
+		expect(save.mock.calls).toEqual([['draft'], ['inner'], ['outer']])
+	})
+})
