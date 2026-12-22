@@ -12,7 +12,7 @@ function Example() {
 
 	async function open() {
 		setMessage('')
-		const session = overlay.open<Record<string, never>, boolean>(({ close, resolve }) => (
+		const session = overlay.open<Record<string, never>, boolean>(({ overlay }) => (
 			<Drawer root={{ direction: 'bottom' }}>
 				<Drawer.Header>
 					<Drawer.Title className='text-lg font-semibold'>Draft details</Drawer.Title>
@@ -22,14 +22,14 @@ function Example() {
 					<Button
 						variant='outline'
 						onClick={() => {
-							close('cancel')
+							overlay.close('cancel')
 						}}
 					>
 						Cancel
 					</Button>
 					<Button
 						onClick={() => {
-							resolve(true)
+							overlay.resolve(true)
 						}}
 					>
 						Approve

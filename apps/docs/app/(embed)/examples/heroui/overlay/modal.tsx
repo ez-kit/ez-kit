@@ -1,6 +1,6 @@
 'use client'
 
-import { useOverlayControls } from '@ez-kit/overlay-react'
+import { useCurrentOverlay } from '@ez-kit/overlay-react'
 import { AlertDialog, Drawer, Modal } from '@ez-kit/overlay-react/adapters/heroui'
 import { Button } from '@heroui/react'
 import { useId } from 'react'
@@ -10,13 +10,13 @@ import type { ReactNode } from 'react'
 type ExampleProps = { title: ReactNode; description?: ReactNode; children: ReactNode }
 
 function CloseAction() {
-	const { close } = useOverlayControls()
+	const overlay = useCurrentOverlay()
 	return (
 		<Button
 			type='button'
 			variant='secondary'
 			onPress={() => {
-				close('cancel')
+				overlay.close('cancel')
 			}}
 		>
 			Close

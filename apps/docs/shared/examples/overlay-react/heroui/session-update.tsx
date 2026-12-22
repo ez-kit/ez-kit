@@ -4,7 +4,7 @@ import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
 import { Modal } from '@ez-kit/overlay-react/adapters/heroui'
 import { Button } from '@heroui/react'
 
-import type { OverlayViewProps } from '@ez-kit/overlay-react'
+import type { OverlayProps } from '@ez-kit/overlay-react'
 
 type DraftProps = {
 	revision: number
@@ -12,11 +12,11 @@ type DraftProps = {
 }
 
 function Example() {
-	const overlay = useOverlay()
+	const manager = useOverlay()
 
 	function openDraft() {
-		const session = overlay.open(
-			({ props: { revision, status } }: OverlayViewProps<DraftProps>) => (
+		manager.open(
+			({ revision, status, overlay }: OverlayProps<DraftProps>) => (
 				<Modal>
 					<Modal.Backdrop>
 						<Modal.Container size='sm'>
@@ -33,7 +33,7 @@ function Example() {
 								<Modal.Footer>
 									<Button
 										onPress={() => {
-											session.update((current) => ({
+											overlay.update((current) => ({
 												revision: current.revision + 1,
 												status: 'Latest details loaded',
 											}))

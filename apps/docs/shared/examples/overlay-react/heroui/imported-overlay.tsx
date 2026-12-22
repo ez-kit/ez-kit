@@ -6,9 +6,9 @@ import { Button } from '@heroui/react'
 
 import { overlay } from './overlay-instance'
 
-import type { OverlayViewProps } from '@ez-kit/overlay-react'
+import type { OverlayProps } from '@ez-kit/overlay-react'
 
-function UploadDialog({ props, close }: OverlayViewProps<{ fileName: string }>) {
+function UploadDialog({ fileName, overlay }: OverlayProps<{ fileName: string }>) {
 	return (
 		<Modal>
 			<Modal.Backdrop>
@@ -17,11 +17,11 @@ function UploadDialog({ props, close }: OverlayViewProps<{ fileName: string }>) 
 						<Modal.Header>
 							<Modal.Heading>Upload complete</Modal.Heading>
 						</Modal.Header>
-						<Modal.Body>{props.fileName} is ready to share.</Modal.Body>
+						<Modal.Body>{fileName} is ready to share.</Modal.Body>
 						<Modal.Footer>
 							<Button
 								onPress={() => {
-									close()
+									overlay.close()
 								}}
 							>
 								Done

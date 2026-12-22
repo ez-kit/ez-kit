@@ -5,9 +5,10 @@ import type {
 	CloseReason,
 	OpenOptions,
 	OverlayApi,
+	OverlayControls,
 	OverlayHandle,
+	OverlayProps,
 	OverlayResult,
-	OverlayViewProps,
 	Patch,
 	ReturnFocus,
 } from './types'
@@ -15,13 +16,9 @@ import type { ComponentType } from 'react'
 
 type Outcome = OverlayResult<unknown>
 
-type OverlayRecord = {
-	isOpen: boolean
+type OverlayRecord = OverlayControls<object, unknown> & {
 	props: object
-	View: ComponentType<OverlayViewProps<object, unknown>>
-	close: (reason?: CloseReason) => void
-	resolve: (value: unknown) => void
-	onExited: () => void
+	Component: ComponentType<OverlayProps<object, unknown>>
 }
 
 export type FocusTargets = {
@@ -225,7 +222,7 @@ function createOverlayStore() {
 	}
 
 	function open<Props extends object, Result>(
-		View: ComponentType<OverlayViewProps<Props, Result>>,
+		Component: ComponentType<OverlayProps<Props, Result>>,
 		props?: Props,
 		options?: OpenOptions,
 	): OverlayHandle<Props, Result> {
@@ -261,10 +258,11 @@ function createOverlayStore() {
 		const record: OverlayRecord = {
 			isOpen: true,
 			props: props ?? {},
-			View: View as unknown as OverlayRecord['View'],
+			Component: Component as unknown as OverlayRecord['Component'],
 			close,
 			resolve,
 			onExited,
+			update: update as OverlayRecord['update'],
 		}
 		store.setState({ ids: [...ids, id], entries: new Map(entries).set(id, record) })
 

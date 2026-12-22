@@ -1,6 +1,6 @@
 export { createOverlay } from './controller'
 export type { OverlayInstance } from './controller'
-export { OverlayProvider, useOverlay, useOverlayControls } from './provider'
+export { OverlayProvider, useOverlay, useCurrentOverlay } from './provider'
 export type {
 	CloseReason,
 	OpenOptions,
@@ -11,7 +11,7 @@ export type {
 	OverlayProviderProps,
 	OverlayResult,
 	OverlaySession,
-	OverlayViewProps,
+	OverlayProps,
 	Patch,
 	ReturnFocus,
 } from './types'

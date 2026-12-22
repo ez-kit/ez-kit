@@ -63,19 +63,19 @@ function Inventory() {
 	const overlay = useOverlay()
 
 	function ask() {
-		const session = overlay.open<Record<string, never>, boolean>(({ close, resolve }) => (
+		const session = overlay.open<Record<string, never>, boolean>(({ overlay }) => (
 			<CustomModal>
 				<Dialog.Title>Delete draft?</Dialog.Title>
 				<Dialog.Description>This action cannot be undone.</Dialog.Description>
 				<button
 					type='button'
-					onClick={() => close('cancel')}
+					onClick={() => overlay.close('cancel')}
 				>
 					Cancel
 				</button>
 				<button
 					type='button'
-					onClick={() => resolve(true)}
+					onClick={() => overlay.resolve(true)}
 				>
 					Delete
 				</button>

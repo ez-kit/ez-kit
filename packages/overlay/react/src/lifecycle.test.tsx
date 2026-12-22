@@ -3,9 +3,9 @@ import { Component, StrictMode, createContext, memo, useContext, useEffect, useR
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-import { OverlayProvider, createOverlay, useOverlay, useOverlayControls } from './index'
+import { OverlayProvider, createOverlay, useOverlay, useCurrentOverlay } from './index'
 
-import type { OverlayApi, OverlayControls, OverlaySession, OverlayViewProps } from './index'
+import type { OverlayApi, OverlayControls, OverlaySession, OverlayProps } from './index'
 import type { ReactNode } from 'react'
 
 function required<T>(value: T | undefined): T {
@@ -37,8 +37,8 @@ describe('overlay lifecycle', () => {
 				<Opener />
 			</OverlayProvider>,
 		)
-		function View({ props }: OverlayViewProps<{ title: string }>) {
-			return <div>{props.title}</div>
+		function View({ title }: OverlayProps<{ title: string }>) {
+			return <div>{title}</div>
 		}
 		const [first, second] = command(() => [
 			required<OverlayApi>(inner).open(View, { title: 'First window' }),
@@ -156,9 +156,7 @@ describe('overlay lifecycle', () => {
 			commandRender()
 			return null
 		}
-		function Form({
-			props: { label, nested },
-		}: OverlayViewProps<{ label: string; nested: { value: number; old?: boolean } }>) {
+		function Form({ label, nested }: OverlayProps<{ label: string; nested: { value: number; old?: boolean } }>) {
 			const [count, setCount] = useState(0)
 			return (
 				<button
@@ -193,12 +191,13 @@ describe('overlay lifecycle', () => {
 
 	it('settles the result before committed removal and ignores early and stale callbacks', async () => {
 		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
-		let controls: OverlayControls<boolean> | undefined
+		let controls: OverlayControls<Record<string, never>, boolean> | undefined
 		const session = command(() =>
 			result.current.open<Record<string, never>, boolean>(
-				function Window({ resolve }) {
-					const lifecycle = useOverlayControls()
-					controls = { ...lifecycle, resolve }
+				function Window({ overlay }) {
+					const lifecycle = useCurrentOverlay<Record<string, never>, boolean>()
+					expect(lifecycle).toBe(overlay)
+					controls = lifecycle
 					return <div>Window {lifecycle.isOpen ? 'open' : 'closing'}</div>
 				},
 				undefined,
@@ -208,28 +207,28 @@ describe('overlay lifecycle', () => {
 		const exited = vi.fn()
 		void session.closed.then(exited)
 		act(() => {
-			required<OverlayControls<boolean>>(controls).onExited()
+			required(controls).onExited()
 		})
 		expect(screen.getByText('Window open')).toBeInTheDocument()
 		act(() => {
-			required<OverlayControls<boolean>>(controls).resolve(true)
-			required<OverlayControls<boolean>>(controls).close('escape')
+			required(controls).resolve(true)
+			required(controls).close('escape')
 			session.close('outside')
-			required<OverlayControls<boolean>>(controls).resolve(false)
+			required(controls).resolve(false)
 		})
 		expect(await session.result).toEqual({ status: 'resolved', value: true })
 		expect(exited).not.toHaveBeenCalled()
 		expect(screen.getByText('Window closing')).toBeInTheDocument()
 		await act(() => {
-			required<OverlayControls<boolean>>(controls).onExited()
-			required<OverlayControls<boolean>>(controls).onExited()
+			required(controls).onExited()
+			required(controls).onExited()
 			return Promise.resolve()
 		})
 		expect(exited).toHaveBeenCalledTimes(1)
 		expect(screen.queryByText('Window closing')).not.toBeInTheDocument()
 		command(() => result.current.open(() => <div>New window</div>))
 		act(() => {
-			required<OverlayControls<boolean>>(controls).onExited()
+			required(controls).onExited()
 		})
 		expect(screen.getByText('New window')).toBeInTheDocument()
 	})
@@ -248,7 +247,7 @@ describe('overlay lifecycle', () => {
 
 		const session = command(() =>
 			result.current.open(
-				({ props }: OverlayViewProps<{ label: string }>) => <div>{props.label}</div>,
+				({ label }: OverlayProps<{ label: string }>) => <div>{label}</div>,
 				{ label: 'Existing label' },
 				{ exitTimeoutMs: 2000 },
 			),
@@ -318,7 +317,7 @@ describe('overlay lifecycle', () => {
 				sessions.push(overlay.open(() => <div>Opened in an effect</div>))
 				sessions.push(
 					overlay.open(
-						({ resolve }) => (
+						({ overlay: { resolve } }) => (
 							<button
 								onClick={() => {
 									resolve()
@@ -392,8 +391,55 @@ describe('overlay lifecycle', () => {
 		}
 	})
 
+	it('shares updates between the handle, component and descendants of just one instance', () => {
+		type CounterProps = { name: string; count: number }
+		function Increment({ name }: { name: string }) {
+			const current = useCurrentOverlay<CounterProps>()
+			return (
+				<button
+					onClick={() => {
+						current.update(({ count }) => ({ count: count + 1 }))
+					}}
+				>
+					Increment {name}
+				</button>
+			)
+		}
+		function Counter({ name, count, overlay }: OverlayProps<CounterProps>) {
+			return (
+				<>
+					<button
+						onClick={() => {
+							overlay.update({ count: 10 })
+						}}
+					>
+						Reset {name}
+					</button>
+					<Increment name={name} />
+					<span>
+						{name} {count}
+					</span>
+				</>
+			)
+		}
+
+		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
+		const first = command(() => result.current.open(Counter, { name: 'A', count: 0 }))
+		command(() => result.current.open(Counter, { name: 'B', count: 2 }))
+		fireEvent.click(screen.getByText('Reset A'))
+		fireEvent.click(screen.getByText('Increment A'))
+		act(() => {
+			first.update(({ count }) => ({ count: count + 1 }))
+		})
+		expect(screen.getByText('A 12')).toBeVisible()
+		expect(screen.getByText('B 2')).toBeVisible()
+	})
+
 	it('resolves and closes the current instance from the view arguments', async () => {
-		function Editor({ props: { name }, close, resolve }: OverlayViewProps<{ name: string }, true>) {
+		function Editor({ name, overlay }: OverlayProps<{ name: string }, true>) {
+			const current = useCurrentOverlay<{ name: string }, true>()
+			expect(current).toBe(overlay)
+			const { close, resolve } = overlay
 			return (
 				<>
 					<button
@@ -427,7 +473,7 @@ describe('overlay lifecycle', () => {
 	})
 
 	it('opens a named or memoized view and preserves its mounted state', async () => {
-		function ConfirmDialogView({ props: { name }, close, resolve }: OverlayViewProps<{ name: string }, string>) {
+		function ConfirmDialogView({ name, overlay: { close, resolve } }: OverlayProps<{ name: string }, string>) {
 			const [count, setCount] = useState(0)
 			return (
 				<>
@@ -477,7 +523,7 @@ describe('overlay lifecycle', () => {
 		const { result } = renderHook(useOverlay, { wrapper: OverlayProvider })
 		const cleanup = vi.fn()
 		const session = command(() =>
-			result.current.open(function EmptyPropsView({ props, close }) {
+			result.current.open(function EmptyPropsView({ overlay: { close }, ...props }) {
 				useEffect(() => cleanup, [])
 				return (
 					<button
@@ -501,7 +547,7 @@ describe('overlay lifecycle', () => {
 		const Scope = createContext('default')
 		function View() {
 			const scope = useContext(Scope)
-			const controls = useOverlayControls()
+			const controls = useCurrentOverlay()
 			expect(controls.resolve).toBeTypeOf('function')
 			return <div>{scope}</div>
 		}

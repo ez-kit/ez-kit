@@ -20,24 +20,24 @@ function Example() {
 		setMessage('')
 		setClosed(false)
 		const session = overlay.open<{ name: OverlayName }, true>(
-			({ props, close, resolve }) => (
+			({ name, overlay }) => (
 				<View>
 					<View.Header>
-						<View.Title className='text-lg font-semibold'>{props.name} demo</View.Title>
+						<View.Title className='text-lg font-semibold'>{name} demo</View.Title>
 						<View.Description>Confirm this action or close the overlay to try another one.</View.Description>
 					</View.Header>
 					<View.Footer className='mt-4'>
 						<Button
 							variant='outline'
 							onPress={() => {
-								close('cancel')
+								overlay.close('cancel')
 							}}
 						>
 							Cancel
 						</Button>
 						<Button
 							onPress={() => {
-								resolve(true)
+								overlay.resolve(true)
 							}}
 						>
 							Confirm

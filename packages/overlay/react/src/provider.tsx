@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 type CurrentOverlay = {
 	id: string
 	store: OverlayStore
-	controls: OverlayControls<unknown>
+	controls: OverlayControls<object, unknown>
 }
 
 const CurrentOverlayContext = /* @__PURE__ */ createContext<CurrentOverlay | null>(null)
@@ -53,14 +53,14 @@ export function useOverlay(): OverlayApi {
 	return overlayStore.useStore().getState().api
 }
 
-export function useCurrentOverlay(): CurrentOverlay {
+export function useOverlayContext(): CurrentOverlay {
 	const current = useContext(CurrentOverlayContext)
 	if (!current) throw new Error('[@ez-kit/overlay-react] Overlay controls require a rendered overlay instance.')
 	return current
 }
 
-export function useOverlayControls(): OverlayControls<unknown> {
-	return useCurrentOverlay().controls
+export function useCurrentOverlay<Props extends object = object, Result = void>(): OverlayControls<Props, Result> {
+	return useOverlayContext().controls as OverlayControls<Props, Result>
 }
 
 function OverlayHost() {
@@ -88,17 +88,17 @@ const OverlayEntry = /* @__PURE__ */ memo(function OverlayEntry({ id }: { id: st
 	}, [id, store])
 
 	if (!record) return null
-	const { close, onExited, isOpen, props, View, resolve } = record
+	const { close, onExited, isOpen, props, Component, resolve, update } = record
+	const controls = { close, onExited, isOpen, resolve, update }
 	return (
 		<OverlayErrorBoundary
 			store={store}
 			id={id}
 		>
-			<CurrentOverlayContext.Provider value={{ id, store, controls: { close, onExited, isOpen, resolve } }}>
-				<View
-					props={props}
-					close={close}
-					resolve={resolve}
+			<CurrentOverlayContext.Provider value={{ id, store, controls }}>
+				<Component
+					{...props}
+					overlay={controls}
 				/>
 			</CurrentOverlayContext.Provider>
 		</OverlayErrorBoundary>

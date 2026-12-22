@@ -20,8 +20,8 @@ export function createOverlay(): OverlayInstance {
 	}
 
 	return {
-		open(View, ...args) {
-			return getApi().open(View, ...args)
+		open(Component, ...args) {
+			return getApi().open(Component, ...args)
 		},
 		closeAll(reason) {
 			getApi().closeAll(reason)

@@ -19,19 +19,19 @@ The root import works without any UI kit. Use the HeroUI package adapter or inst
 
 ## Open a React component
 
-Call `open(View, initialProps)` with a named or inline React component. The view always receives `{ props, close, resolve }`. If the view takes no application props, call `open(View)` and it receives an empty `props` object.
+Call `open(Component, initialProps)` with a named or inline React component. The view receives its application props at the top level, alongside the `overlay` controls object. `overlay` is reserved for lifecycle commands. If the view takes no application props, call `open(Component)`.
 
 ```tsx
-import type { OverlayViewProps } from '@ez-kit/overlay-react'
+import type { OverlayProps } from '@ez-kit/overlay-react'
 
 type ConfirmProps = { name: string }
 
-function ConfirmDialog({ props, close, resolve }: OverlayViewProps<ConfirmProps, true>) {
+function ConfirmDialog({ name, overlay }: OverlayProps<ConfirmProps, true>) {
 	return (
 		<Dialog content={{ 'aria-describedby': undefined }}>
-			<Dialog.Title>Confirm {props.name}?</Dialog.Title>
-			<button onClick={() => close('cancel')}>Cancel</button>
-			<button onClick={() => resolve(true)}>Confirm</button>
+			<Dialog.Title>Confirm {name}?</Dialog.Title>
+			<button onClick={() => overlay.close('cancel')}>Cancel</button>
+			<button onClick={() => overlay.resolve(true)}>Confirm</button>
 		</Dialog>
 	)
 }
@@ -41,7 +41,7 @@ session.update({ name: 'Updated draft' })
 const answer = await session.result
 ```
 
-`OverlayViewProps<ConfirmProps, true>` checks the props and the value passed to `resolve`. The caller gets the same result type. Try opening the same HeroUI dialog with different props. [Open a reusable component](/docs/overlay-react/heroui#open-a-reusable-component)
+`OverlayProps<ConfirmProps, true>` checks the props and the value passed to `resolve`. The caller gets the same result type. Try opening the same HeroUI dialog with different props. [Open a reusable component](/docs/overlay-react/heroui#open-a-reusable-component)
 
 ## Update props in an inline component
 
@@ -52,18 +52,31 @@ Pass an inline React component and its initial props to keep the JSX at the call
 	example='session-update'
 />
 
-`session.update()` accepts a shallow props patch or a function that receives the current props. It preserves local component state and ignores updates once the session starts closing. Each call to `open` creates a separate session.
+Both `session.update()` and `overlay.update()` accept a shallow props patch or a function that receives the current props. They preserve local component state and ignore updates once the session starts closing. Each call to `open` creates a separate session.
+
+### Update from a child component
+
+Inside a window, `useCurrentOverlay` returns the same object as the component’s `overlay` prop. Pass the parent’s props and result types to the hook. This button updates only its own dialog, even when several copies are open.
+
+```tsx
+import { useCurrentOverlay } from '@ez-kit/overlay-react'
+
+function RenameDraft() {
+	const overlay = useCurrentOverlay<ConfirmProps, true>()
+	return <button onClick={() => overlay.update({ name: 'Revised draft' })}>Rename draft</button>
+}
+```
 
 ## Inline confirmation
 
-This shadcn example has a boolean result and uses no application props. Both named and inline views accept lifecycle options as the third argument, `open(View, initialProps, options)`. Use `undefined` for the second argument when the view has no initial props.
+This shadcn example has a boolean result and uses no application props. Both named and inline views accept lifecycle options as the third argument, `open(Component, initialProps, options)`. Use `undefined` for the second argument when the view has no initial props.
 
 ```tsx
-const confirmation = overlay.open<Record<string, never>, boolean>(({ resolve, close }) => (
+const confirmation = overlay.open<Record<string, never>, boolean>(({ overlay }) => (
 	<Dialog content={{ 'aria-describedby': undefined }}>
 		<Dialog.Title>Delete draft?</Dialog.Title>
-		<button onClick={() => close('cancel')}>Cancel</button>
-		<button onClick={() => resolve(true)}>Delete</button>
+		<button onClick={() => overlay.close('cancel')}>Cancel</button>
+		<button onClick={() => overlay.resolve(true)}>Delete</button>
 	</Dialog>
 ))
 const answer = await confirmation.result
@@ -74,7 +87,7 @@ await confirmation.closed
 
 ## Open without a hook
 
-Create an instance in a client module and pass it to one mounted `OverlayProvider`. Other client modules can import the same instance and call `overlay.open(View, props)` or `overlay.closeAll()` from ordinary functions. The provider renders the windows using its React context. Calls before mounting or after unmounting throw.
+Create an instance in a client module and pass it to one mounted `OverlayProvider`. Other client modules can import the same instance and call `overlay.open(Component, props)` or `overlay.closeAll()` from ordinary functions. The provider renders the windows using its React context. Calls before mounting or after unmounting throw.
 
 <OverlayAdapterExample
 	kit='heroui'

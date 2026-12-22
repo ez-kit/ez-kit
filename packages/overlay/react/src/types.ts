@@ -26,11 +26,15 @@ export type OverlayAdapterControls = {
 	onExited: () => void
 }
 
-export type OverlayControls<Result> = OverlayAdapterControls & {
+export type OverlayControls<Props extends object = object, Result = void> = OverlayAdapterControls & {
+	update: (patch: Patch<Props>) => void
 	resolve: (value: Result) => void
 }
 
-export type Patch<Data> = Partial<Data> | ((previous: Readonly<Data>) => Partial<Data>)
+type ApplicationProps<Data> = Data & { overlay?: never }
+
+export type Patch<Data> =
+	Partial<ApplicationProps<Data>> | ((previous: Readonly<Data>) => Partial<ApplicationProps<Data>>)
 
 export type OverlaySession<Result> = {
 	readonly id: string
@@ -43,18 +47,16 @@ export type OverlayHandle<Data, Result> = OverlaySession<Result> & {
 	update(patch: Patch<Data>): void
 }
 
-export type OverlayViewProps<Props extends object = Record<string, never>, Result = void> = {
-	props: Readonly<Props>
-	close: OverlayControls<Result>['close']
-	resolve: OverlayControls<Result>['resolve']
+export type OverlayProps<Props extends object = object, Result = void> = Readonly<Props> & {
+	overlay: OverlayControls<Props, Result>
 }
 
 export type OverlayApi = {
-	open<Props extends object = Record<string, never>, Result = void>(
-		View: ComponentType<OverlayViewProps<Props, Result>>,
+	open<Props extends object = object, Result = void>(
+		Component: ComponentType<OverlayProps<Props, Result>>,
 		...args: Record<string, never> extends Props
-			? [props?: NoInfer<Props>, options?: OpenOptions]
-			: [props: NoInfer<Props>, options?: OpenOptions]
+			? [props?: ApplicationProps<NoInfer<Props>>, options?: OpenOptions]
+			: [props: ApplicationProps<NoInfer<Props>>, options?: OpenOptions]
 	): OverlayHandle<Props, Result>
 	closeAll(reason?: CloseReason): void
 }
