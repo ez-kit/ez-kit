@@ -6,10 +6,10 @@ Place `OverlayProvider` under the application contexts its windows need. Call `u
 
 ```tsx
 // ConfirmDialog is an application component composed from your UI kit.
-const confirmation = overlay.open<Record<string, never>, boolean>(({ resolve, close }) => (
+const confirmation = overlay.open<Record<string, never>, boolean>(({ overlay }) => (
 	<ConfirmDialog title='Delete item?'>
-		<button onClick={() => close('cancel')}>Cancel</button>
-		<button onClick={() => resolve(true)}>Delete</button>
+		<button onClick={() => overlay.close('cancel')}>Cancel</button>
+		<button onClick={() => overlay.resolve(true)}>Delete</button>
 	</ConfirmDialog>
 ))
 
@@ -19,19 +19,19 @@ await confirmation.closed
 
 `result` settles when an outcome is chosen. `closed` settles after React commits removal. Use `session.update()` to shallow-merge the props of an open window while preserving its local state.
 
-`open(View, initialProps?, options?)` always renders the view as a React component. Named and inline views both receive `{ props, close, resolve }` and can use hooks. Omit the second argument to start with empty props. Pass `undefined` as the second argument to supply options without initial props.
+`open(Component, initialProps?, options?)` always renders the view as a React component. Named and inline views both receive their application props at the top level alongside the reserved `overlay` controls object, and can use hooks. Omit the second argument to start with empty props. Pass `undefined` as the second argument to supply options without initial props.
 
 ```tsx
-import type { OverlayViewProps } from '@ez-kit/overlay-react'
+import type { OverlayProps } from '@ez-kit/overlay-react'
 
 type ConfirmProps = { message: string }
 
-function ConfirmDialog({ props, close, resolve }: OverlayViewProps<ConfirmProps, true>) {
+function ConfirmDialog({ message, overlay }: OverlayProps<ConfirmProps, true>) {
 	return (
 		<Confirmation
-			message={props.message}
-			onCancel={() => close('cancel')}
-			onConfirm={() => resolve(true)}
+			message={message}
+			onCancel={() => overlay.close('cancel')}
+			onConfirm={() => overlay.resolve(true)}
 		/>
 	)
 }
@@ -40,7 +40,7 @@ const session = overlay.open(ConfirmDialog, { message: 'Save draft?' })
 session.update({ message: 'Save updated draft?' })
 ```
 
-`OverlayViewProps<Props, Result>` gives a named view typed props and a typed resolver. The result type follows the view into `session.result`. Inline views can also use `open<Props, Result>(View, props)`. Children can read the current instance through `useOverlayControls()`.
+`OverlayProps<Props, Result>` exposes readonly application props at the top level and the reserved `overlay` controls. The result type follows the view into `session.result`. Inline views can also use `open<Props, Result>(Component, props)`. Descendants can read the same object through `useCurrentOverlay<Props, Result>()`. Its controls include `update`, `close`, `resolve`, `isOpen`, and `onExited`.
 
 ## Open from an ordinary client function
 
@@ -60,7 +60,7 @@ export function App() {
 }
 ```
 
-Other client modules can import the instance and call `overlay.open(View, props)` or `overlay.closeAll()`. Those commands require the provider to be mounted. The provider supplies the React context, state and lifecycle. Use different instances for independent providers.
+Other client modules can import the instance and call `overlay.open(Component, props)` or `overlay.closeAll()`. Those commands require the provider to be mounted. The provider supplies the React context, state and lifecycle. Use different instances for independent providers.
 
 ## UI kit adapters
 

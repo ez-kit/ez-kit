@@ -33,7 +33,7 @@ The package SHALL use createContextStore from @ez-kit/zu-store as its state and 
 
 ### Requirement: Typed reusable and inline opening
 
-The API SHALL expose `open(View, props?, options?)`. React SHALL render the view with `{ props, close, resolve }` under the current-instance context. The API SHALL require initial props for views with required fields and default to an empty props object when the argument is omitted. Every handle SHALL expose typed props updates.
+The API SHALL expose `open(Component, props?, options?)`. React SHALL render the view with flat application props and a reserved `overlay` prop under the current-instance context. The API SHALL require initial props for views with required fields and default to an empty props object when the argument is omitted. The injected prop and `useCurrentOverlay<Props, Result>()` SHALL expose the same instance controls, including typed updates with the same semantics as `handle.update`.
 
 #### Scenario: Named React view
 
@@ -49,7 +49,7 @@ The API SHALL expose `open(View, props?, options?)`. React SHALL render the view
 #### Scenario: View without application props
 
 - **WHEN** a caller omits initial props
-- **THEN** the view receives an empty props object and its session still exposes update.
+- **THEN** the component receives only its injected `overlay` prop and its session still exposes update.
 
 #### Scenario: Repeated opening
 

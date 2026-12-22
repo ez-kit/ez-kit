@@ -1,6 +1,6 @@
 # 0035. Overlay views link props and results
 
-- Status: Accepted
+- Status: Superseded by [0044](./0044-current-overlay-props.md)
 - Recorded: 2026-12-08
 
 ## Decision

@@ -1,6 +1,6 @@
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
-import { useCurrentOverlay, useOverlayControls } from './provider'
+import { useOverlayContext } from './provider'
 
 import type { FocusTargets } from './store'
 import type { CloseReason } from './types'
@@ -114,8 +114,8 @@ function restoreFocus(doc: Document, { preferred, opener, fallback }: FocusTarge
 
 /** Internal integration for the ez-kit kits. */
 export function useOverlayPresence(timeout: number) {
-	const { id, store } = useCurrentOverlay()
-	const { isOpen, close, onExited } = useOverlayControls()
+	const { id, store, controls } = useOverlayContext()
+	const { isOpen, close, onExited } = controls
 	const state = useRef({
 		mounted: false,
 		closing: false,

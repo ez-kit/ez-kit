@@ -38,7 +38,7 @@ Set the side on `Drawer.Content`. This example opens a drawer from the right wit
 
 ## Open a reusable component
 
-Both buttons open the same `DraftDialog` with different `title` and `description` values. The view reads them from `props` in its `{ props, close, resolve }` argument.
+Both buttons open the same `DraftDialog` with different `title` and `description` values. The view reads them as top-level props, alongside the reserved `overlay` controls object.
 
 <OverlayAdapterExample
 	kit='heroui'

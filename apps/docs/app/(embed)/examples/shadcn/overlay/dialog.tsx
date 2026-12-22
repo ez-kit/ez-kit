@@ -1,6 +1,6 @@
 'use client'
 
-import { useOverlayControls } from '@ez-kit/overlay-react'
+import { useCurrentOverlay } from '@ez-kit/overlay-react'
 
 import { AlertDialog, Dialog, Drawer, Sheet } from '@/shadcn/overlay-react/radix/overlay'
 
@@ -52,7 +52,7 @@ function ExampleDialog({
 }: ExampleProps & {
 	Surface: typeof Dialog | typeof Sheet | typeof AlertDialog | typeof Drawer
 }) {
-	const { close } = useOverlayControls()
+	const overlay = useCurrentOverlay()
 	const content = {
 		showCloseButton: false,
 		'data-overlay-content': '',
@@ -62,7 +62,7 @@ function ExampleDialog({
 		<button
 			type='button'
 			onClick={() => {
-				close('cancel')
+				overlay.close('cancel')
 			}}
 		>
 			Close

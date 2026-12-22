@@ -35,7 +35,7 @@ One open call creates one new ID and instance, including repeated calls with the
 
 ## D2 — Typed React views (Durable)
 
-Consumer exports include OverlayProvider, createOverlay, useOverlay, useOverlayControls and the OverlayViewProps type. An importable overlay instance delegates to the provider that currently owns it. Both named and inline views receive the same typed application props and result controls. Descendants can use useOverlayControls to access current-instance controls through context.
+Consumer exports include OverlayProvider, createOverlay, useOverlay, useCurrentOverlay and the OverlayProps type. An importable overlay instance delegates to the provider that currently owns it. Named and inline components receive flat application props and a reserved `overlay` prop. Descendants access the same object through `useCurrentOverlay<Props, Result>()`. Its update method shares the handle’s patch semantics.
 
 Declaration contract (opaque branding is illustrative, not implementation):
 
@@ -63,24 +63,24 @@ type OverlayProviderProps = {
 	returnFocus?: ReturnFocus
 }
 
-type OverlayControls<Result> = {
-	isOpen: boolean
-	close(reason?: CloseReason): void
-	resolve(value: Result): void
-	onExited(): void
-}
-
 type OverlayAdapterControls = {
 	isOpen: boolean
-	close(reason?: CloseReason): void
-	onExited(): void
+	close: (reason?: CloseReason) => void
+	onExited: () => void
 }
 
-type Patch<Data> = Partial<Data> | ((previous: Readonly<Data>) => Partial<Data>)
+type OverlayControls<Props extends object = object, Result = void> = OverlayAdapterControls & {
+	update: (patch: Patch<Props>) => void
+	resolve: (value: Result) => void
+}
+
+type ApplicationProps<Data> = Data & { overlay?: never }
+
+type Patch<Data> = Partial<ApplicationProps<Data>> | ((previous: Readonly<Data>) => Partial<ApplicationProps<Data>>)
 
 type OverlaySession<Result> = {
 	readonly id: string
-	close(reason?: CloseReason): void
+	close: (reason?: CloseReason) => void
 	readonly result: Promise<OverlayResult<Result>>
 	readonly closed: Promise<void>
 }
@@ -89,18 +89,16 @@ type OverlayHandle<Data, Result> = OverlaySession<Result> & {
 	update(patch: Patch<Data>): void
 }
 
-type OverlayViewProps<Props extends object = Record<string, never>, Result = void> = {
-	props: Readonly<Props>
-	close: OverlayControls<Result>['close']
-	resolve: OverlayControls<Result>['resolve']
+type OverlayProps<Props extends object = object, Result = void> = Readonly<Props> & {
+	overlay: OverlayControls<Props, Result>
 }
 
 type OverlayApi = {
-	open<Props extends object = Record<string, never>, Result = void>(
-		View: ComponentType<OverlayViewProps<Props, Result>>,
+	open<Props extends object = object, Result = void>(
+		Component: ComponentType<OverlayProps<Props, Result>>,
 		...args: Record<string, never> extends Props
-			? [props?: NoInfer<Props>, options?: OpenOptions]
-			: [props: NoInfer<Props>, options?: OpenOptions]
+			? [props?: ApplicationProps<NoInfer<Props>>, options?: OpenOptions]
+			: [props: ApplicationProps<NoInfer<Props>>, options?: OpenOptions]
 	): OverlayHandle<Props, Result>
 	closeAll(reason?: CloseReason): void
 }
@@ -185,13 +183,13 @@ These examples refer to application shells/forms; they are not new framework pro
 ```tsx
 type EditProps = { itemId: string; title: string }
 
-function EditItemModal({ props: { itemId, title }, resolve, close }: OverlayViewProps<EditProps, Item>) {
+function EditItemModal({ itemId, title, overlay }: OverlayProps<EditProps, Item>) {
 	return (
 		<OverlayModal title={title}>
 			<EditItemForm
 				itemId={itemId}
-				onSaved={resolve}
-				onCancel={() => close('cancel')}
+				onSaved={overlay.resolve}
+				onCancel={() => overlay.close('cancel')}
 			/>
 		</OverlayModal>
 	)
@@ -230,11 +228,11 @@ Replacing OverlayModal with OverlaySheet uses the same view contract. Form valid
 ### Inline confirmation
 
 ```tsx
-const confirmation = overlay.open<Record<string, never>, boolean>(({ resolve, close }) => (
+const confirmation = overlay.open<Record<string, never>, boolean>(({ overlay }) => (
 	<OverlayModal title='Delete item?'>
 		<p>Delete {item.name}?</p>
-		<button onClick={() => close('cancel')}>Cancel</button>
-		<button onClick={() => resolve(true)}>Delete</button>
+		<button onClick={() => overlay.close('cancel')}>Cancel</button>
+		<button onClick={() => overlay.resolve(true)}>Delete</button>
 	</OverlayModal>
 ))
 
@@ -251,7 +249,7 @@ If deletion removes the focused row, the application must choose the next focus 
 
 ```tsx
 const details = overlay.open<{ title: string; message: string }>(
-	({ props: { title, message } }) => (
+	({ title, message }) => (
 		<OverlayModal title={title}>
 			<p>{message}</p>
 		</OverlayModal>

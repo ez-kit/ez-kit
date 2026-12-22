@@ -3,7 +3,7 @@
 import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
 import { createContext, useContext, useRef, useState } from 'react'
 
-import type { OverlaySession, OverlayViewProps } from '@ez-kit/overlay-react'
+import type { OverlaySession, OverlayProps } from '@ez-kit/overlay-react'
 import type { ComponentType, ReactNode } from 'react'
 
 type ShellProps = { title: ReactNode; description?: ReactNode; children: ReactNode }
@@ -27,14 +27,14 @@ function useShells() {
 	return shells
 }
 
-function Editor({ props: { name, sheet, removeOpener, dispose }, resolve }: OverlayViewProps<EditProps, string>) {
+function Editor({ name, sheet, removeOpener, dispose, overlay }: OverlayProps<EditProps, string>) {
 	const { Modal, Sheet } = useShells()
 	const Shell = sheet ? Sheet : Modal
-	const overlay = useOverlay()
+	const manager = useOverlay()
 	const [draft, setDraft] = useState(name)
 
 	function showConfirmation() {
-		const confirmation = overlay.open<Record<string, never>, boolean>((controls) => (
+		const confirmation = manager.open<Record<string, never>, boolean>(({ overlay: controls }) => (
 			<Modal
 				title='Reset name?'
 				description='Replace the draft with the original name.'
@@ -58,7 +58,7 @@ function Editor({ props: { name, sheet, removeOpener, dispose }, resolve }: Over
 				<button
 					type='button'
 					onClick={() => {
-						overlay.closeAll('cancel')
+						manager.closeAll('cancel')
 					}}
 				>
 					Close all
@@ -79,7 +79,7 @@ function Editor({ props: { name, sheet, removeOpener, dispose }, resolve }: Over
 				className='grid gap-3'
 				onSubmit={(event) => {
 					event.preventDefault()
-					resolve(draft)
+					overlay.resolve(draft)
 				}}
 			>
 				<label className='grid gap-1'>
@@ -131,12 +131,12 @@ function Actions({
 	track: <Result>(session: OverlaySession<Result>) => void
 	returnFocus: () => HTMLElement | null
 }) {
-	const overlay = useOverlay()
+	const manager = useOverlay()
 	const { Modal, Alert, Drawer } = useShells()
 
 	function show(Surface: ComponentType<ShellProps>, title: string) {
 		track(
-			overlay.open<Record<string, never>, boolean>(({ resolve }) => (
+			manager.open<Record<string, never>, boolean>(({ overlay }) => (
 				<Surface
 					title={title}
 					description='Confirm your choice.'
@@ -144,7 +144,7 @@ function Actions({
 					<button
 						type='button'
 						onClick={() => {
-							resolve(true)
+							overlay.resolve(true)
 						}}
 					>
 						Confirm
@@ -161,7 +161,7 @@ function Actions({
 					type='button'
 					onClick={() => {
 						track(
-							overlay.open(
+							manager.open(
 								Editor,
 								{
 									name: 'Warehouse item',
@@ -181,7 +181,7 @@ function Actions({
 				type='button'
 				onClick={() => {
 					track(
-						overlay.open(Editor, {
+						manager.open(Editor, {
 							name: 'Warehouse item',
 							sheet: true,
 							removeOpener,
@@ -195,14 +195,14 @@ function Actions({
 			<button
 				type='button'
 				onClick={() => {
-					const details = overlay.open<{ message: string }>(
-						({ props: { message } }) => (
+					const details = manager.open<{ message: string }>(
+						({ message, overlay }) => (
 							<Modal title='Details'>
 								<p>{message}</p>
 								<button
 									type='button'
 									onClick={() => {
-										details.update({ message: 'Inventory loaded' })
+										overlay.update({ message: 'Inventory loaded' })
 									}}
 								>
 									Update details

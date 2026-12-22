@@ -4,14 +4,14 @@ import { OverlayProvider, useOverlay } from '@ez-kit/overlay-react'
 import { Modal } from '@ez-kit/overlay-react/adapters/heroui'
 import { Button } from '@heroui/react'
 
-import type { OverlayViewProps } from '@ez-kit/overlay-react'
+import type { OverlayProps } from '@ez-kit/overlay-react'
 
 type DraftProps = {
 	title: string
 	description: string
 }
 
-function DraftDialog({ props: { title, description } }: OverlayViewProps<DraftProps>) {
+function DraftDialog({ title, description }: OverlayProps<DraftProps>) {
 	return (
 		<Modal>
 			<Modal.Backdrop>
