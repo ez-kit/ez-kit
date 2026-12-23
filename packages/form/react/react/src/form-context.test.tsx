@@ -68,6 +68,32 @@ describe('useFormContext', () => {
 		})
 	})
 
+	it('passes the exact controlled instance to render children without mounting the form element', () => {
+		const FormElement = vi.fn(testFormElement)
+		const bundle = createForm({ FormElement, fields: testFields })
+		function Host(): ReactNode {
+			const form = bundle.useForm({ defaultValues: { tags: ['draft'] }, onSubmitMeta: { source: 'editor' } })
+			return (
+				<bundle.Form
+					form={form}
+					renderForm={false}
+					id='unused'
+				>
+					{(instance) => {
+						expectTypeOf(instance).toEqualTypeOf<typeof form>()
+						expect(instance).toBe(form)
+						return <ValueProbe testId='draft' />
+					}}
+				</bundle.Form>
+			)
+		}
+
+		const { container } = render(<Host />)
+		expect(FormElement).not.toHaveBeenCalled()
+		expect(container.querySelector('form')).toBeNull()
+		expect(screen.getByTestId('draft')).toHaveTextContent('{"tags":["draft"]}')
+	})
+
 	it('takes a whole form instance in controlled <Form form>, not just a handleSubmit', () => {
 		expectTypeOf<FormControlledProps<{ n: number }>['form']>().toEqualTypeOf<
 			FormInstance<{ n: number }, NoRegistry, NoRegistry>

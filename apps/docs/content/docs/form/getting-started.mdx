@@ -29,7 +29,7 @@ Full per-kit details — Tailwind setup, theming, peer dependencies — live in 
 
 ## 2. Render a form
 
-`<Form>` takes everything TanStack Form's `useForm` takes — `defaultValues` is what types the whole form — and hands the instance to its children. It **is** the `<form>` element: it calls `preventDefault` for you, so `onSubmit` here is TanStack's, called with the validated values.
+`<Form>` takes everything TanStack Form's `useForm` takes — `defaultValues` is what types the whole form — and hands the instance to its children. By default it renders a `<form>` and calls `preventDefault` for you. TanStack calls `onSubmit` with the validated values.
 
 ```tsx
 import { Form } from '@ez-kit/form-shadcn'
@@ -119,7 +119,7 @@ The submit button sits in the footer and is still a native `type='submit'` insid
 
 ## Controlled: when the instance is needed outside
 
-Sometimes something outside the markup has to read the form — a parent guarding the close button with `form.state.isDirty`, a wizard step, a toolbar button. Then call `useForm` yourself and hand the instance to `<Form>`; `children` is plain JSX in this mode.
+Sometimes something outside the markup has to read the form — a parent guarding the close button with `form.state.isDirty`, a wizard step, a toolbar button. Then call `useForm` yourself and hand the instance to `<Form>`; `children` can be plain JSX or a function that receives the same typed instance.
 
 ```tsx
 import { Form, useForm } from '@ez-kit/form-shadcn'

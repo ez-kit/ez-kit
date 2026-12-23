@@ -312,6 +312,8 @@ export type SubmitButtonProps = {
 
 /** What `form.Submit` hands its render function. */
 export type SubmitRenderProps = {
+	/** Use a button that calls submit directly in a Form with renderForm={false}. */
+	submitMode: 'native' | 'programmatic'
 	canSubmit: boolean
 	isSubmitting: boolean
 	/**

@@ -438,7 +438,7 @@ export function createFormInternals<TFields extends FormFieldRegistry, TComponen
 			TComponents
 		>,
 	): ReactNode {
-		const { children, form: _ignored, ...rest } = props
+		const { children, form: _ignored, renderForm, ...rest } = props
 		const { options, elementProps } = splitFormProps(rest)
 		const instance = useForm(
 			options as FormOptions<
@@ -463,6 +463,7 @@ export function createFormInternals<TFields extends FormFieldRegistry, TComponen
 				form={instance}
 				FormElement={FormElement}
 				elementProps={elementProps}
+				renderForm={renderForm}
 			>
 				{children(instance)}
 			</FormShell>
@@ -472,10 +473,13 @@ export function createFormInternals<TFields extends FormFieldRegistry, TComponen
 	/**
 	 * The `<form>` element, in either mode. See {@link FormProps} for the two shapes.
 	 *
-	 * Two overloads rather than one union parameter: TypeScript does not infer generics
+	 * Separate overloads preserve inference: TypeScript does not infer generics
 	 * through a union target, so a single `FormProps` parameter would silently fall back to
 	 * the defaults and strip the types off `validators` and `onSubmit`.
 	 */
+	function Form<TForm extends { state: { values: unknown } }>(
+		props: FormControlledProps<TForm['state']['values'], TForm>,
+	): ReactNode
 	function Form<TValues>(props: FormControlledProps<TValues>): ReactNode
 	function Form<
 		TFormData,
@@ -510,14 +514,15 @@ export function createFormInternals<TFields extends FormFieldRegistry, TComponen
 	): ReactNode
 	function Form(props: AnyFormProps): ReactNode {
 		if (isControlled(props)) {
-			const { form, children, ...elementProps } = props
+			const { form, children, renderForm, ...elementProps } = props
 			return (
 				<FormShell
 					form={form}
 					FormElement={FormElement}
 					elementProps={elementProps}
+					renderForm={renderForm}
 				>
-					{children}
+					{typeof children === 'function' ? children(form as never) : children}
 				</FormShell>
 			)
 		}
@@ -682,7 +687,7 @@ const DEFAULT_FORM_ELEMENT = 'form'
  * only legal value there is `undefined`. Narrowing it to a whole instance rests on the controlled
  * overload, which already required one; `AnyFormProps` only asks for `handleSubmit`.
  */
-function isControlled(props: AnyFormProps): props is AnyFormProps & { form: AnyFormInstance; children: ReactNode } {
+function isControlled(props: AnyFormProps): props is AnyFormProps & { form: AnyFormInstance } {
 	return props.form !== undefined
 }
 

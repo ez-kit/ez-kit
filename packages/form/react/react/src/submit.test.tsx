@@ -31,6 +31,7 @@ describe('form.Submit', () => {
 			isDirty: false,
 			formErrors: [],
 			submit: 'function',
+			submitMode: 'native',
 		})
 	})
 
@@ -169,6 +170,7 @@ describe('form.Submit', () => {
 			isDirty: boolean
 			formErrors: string[]
 			submit: () => Promise<void>
+			submitMode: 'native' | 'programmatic'
 		}>()
 	})
 })

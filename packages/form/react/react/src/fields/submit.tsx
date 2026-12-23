@@ -1,6 +1,7 @@
 import { useSelector } from '@tanstack/react-form'
 import { createStore } from '@tanstack/react-store'
 
+import { useFormSubmitMode } from '../form-context'
 import { formatOwnErrors } from '../own-errors'
 import { serverErrorsOf } from '../server-errors'
 import { isScopeErrorKey } from '../validated-scope'
@@ -61,6 +62,7 @@ export function createSubmit(form: BindableForm): (props: SubmitProps) => ReactN
 
 	return function Submit({ children }: SubmitProps): ReactNode {
 		const serverFormErrors = useServerFormErrors(form)
+		const submitMode = useFormSubmitMode(form)
 		return (
 			<form.Subscribe selector={selectSubmitState}>
 				{({ canSubmit, isSubmitting, isDirty, errorMap }) =>
@@ -70,6 +72,7 @@ export function createSubmit(form: BindableForm): (props: SubmitProps) => ReactN
 						isDirty,
 						formErrors: formatOwnErrors([...formLevelErrors(errorMap), ...serverFormErrors]),
 						submit,
+						submitMode,
 					})
 				}
 			</form.Subscribe>
