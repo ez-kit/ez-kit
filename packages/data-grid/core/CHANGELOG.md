@@ -1,5 +1,11 @@
 # @ez-kit/data-grid-core
 
+## 0.20.0
+
+### Minor Changes
+
+- 5bf737f: Stage creates, edits and deletes independently with `batch: true`. Review changes across pages and submit them together through `batch.onApply`. New records use local previews and stay outside selection until the application supplies saved rows.
+
 ## 0.19.0
 
 ### Minor Changes
