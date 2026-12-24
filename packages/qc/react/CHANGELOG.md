@@ -1,5 +1,13 @@
 # @ez-kit/qc-react
 
+## 0.2.1
+
+### Patch Changes
+
+- 5bf737f: Stage creates, edits and deletes independently with `batch: true`. Review changes across pages and submit them together through `batch.onApply`. New records use local previews and stay outside selection until the application supplies saved rows.
+- Updated dependencies [5bf737f]
+  - @ez-kit/data-grid-react@0.23.0
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,20 @@
 # @ez-kit/docs
 
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies [5bf737f]
+- Updated dependencies [d61d9b1]
+  - @ez-kit/qc-react@0.2.1
+  - @ez-kit/data-grid-core@0.20.0
+  - @ez-kit/data-grid-react@0.23.0
+  - @ez-kit/data-grid-heroui@0.18.0
+  - @ez-kit/form-react@0.7.0
+  - @ez-kit/form-heroui@0.8.0
+  - @ez-kit/form-shadcn@0.7.0
+  - @ez-kit/data-grid-shadcn@0.2.0
+
 ## 0.3.7
 
 ### Patch Changes
