@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unnecessary-type-arguments */
 import type { ColumnDef, SortingFn, SystemColumnDef } from './column/types'
 import type { GridOptions } from './create-table/create-table-options'
+import type { BatchConfig } from './features/batch'
 import type { CreatingConfig } from './features/creating'
 import type { AppliedState, DraftConfig } from './features/deferred-apply'
 import type { DeletingConfig } from './features/deleting'
@@ -921,7 +922,7 @@ export type ResizingConfig = FeatureToggle & {
 /**
  * Seedable subset of {@link TableState} for {@link TableConfig.initialState}.
  *
- * Excludes the three write features' slices — `editing`, `creating` and `deleting` — these are
+ * Excludes the transient write slices — `editing`, `creating`, `deleting` and `batch` — these are
  * transient per-open-form/dialog state that each feature re-initialises whenever it opens
  * (`creating.start()`, an edit start, a delete request), hard-resetting to its own defaults and
  * ignoring whatever was seeded. Seeding "start already editing/creating/deleting" is not a
@@ -931,7 +932,7 @@ export type ResizingConfig = FeatureToggle & {
  */
 export type InitialTableState<TFeatures extends TableFeatures> = Omit<
 	Partial<TableState<TFeatures>>,
-	'editing' | 'creating' | 'deleting' | 'pagination' | 'loading'
+	'editing' | 'creating' | 'deleting' | 'batch' | 'pagination' | 'loading'
 > & {
 	/**
 	 * Seeded per key, unlike every other slice but `loading`. `Partial<TableState>` only makes the slice
@@ -1207,6 +1208,8 @@ export type TableConfig<TFeatures extends TableFeatures, TRow extends object> = 
 	 * trigger whose commit would call `undefined`.
 	 */
 	creating?: boolean | CreatingConfig<TRow>
+	/** Submit staged creates, updates and deletions together. */
+	batch?: BatchConfig<TRow>
 	/** Row editing. Same three-way shape as {@link TableConfig.creating}. */
 	editing?: boolean | EditingConfig<TRow>
 	/** Row deletion. Same three-way shape as {@link TableConfig.creating}, keyed on `onDelete`. */
@@ -1255,7 +1258,7 @@ export type TableConfig<TFeatures extends TableFeatures, TRow extends object> = 
 	 * state, e.g. `initialState: { loading: { isPending: true } }`
 	 * or a default sort.
 	 *
-	 * Cannot seed `editing`, `creating` or `deleting` — see
+	 * Cannot seed `editing`, `creating`, `deleting` or `batch` — see
 	 * {@link InitialTableState} for why. To seed create-form values use
 	 * {@link TableConfig.creating}'s `defaultValues`, or a column's `creating.defaultValue`.
 	 */

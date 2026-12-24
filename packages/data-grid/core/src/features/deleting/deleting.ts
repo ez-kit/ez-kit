@@ -7,6 +7,7 @@ import {
 } from '../../feature-state'
 import { featureConfig, isFeatureEnabled } from '../../utils/feature-flag'
 import { gridActionRows, gridWriteContext } from '../../write-context'
+import { batchInternalsOf } from '../batch/internal'
 import { keepsSelectedRows, originalRowsForIds, selectedIds } from '../selection/row-selection-data'
 
 import type { AnyTable } from '../../feature-state'
@@ -101,9 +102,7 @@ export type BulkDeletingContext<TData> = {
  * that had configured `deleting` got no bulk affordance until it repeated the handler and the
  * confirmation copy under a presentational option.
  */
-export type BulkDeletingConfig<TData> = FeatureToggle & {
-	/** One call for the resolved selection. Success clears its IDs; rejection preserves them. */
-	onDelete: (ctx: BulkDeletingContext<TData>) => void | Promise<void>
+type BulkDeletingPresentation<TData> = FeatureToggle & {
 	/**
 	 * Prompt before deleting. `true` uses count-aware default copy;
 	 * {@link BulkConfirmationConfig} overrides it. Independent of
@@ -113,27 +112,41 @@ export type BulkDeletingConfig<TData> = FeatureToggle & {
 	confirmation?: boolean | BulkConfirmationConfig<TData>
 }
 
-export type DeletingConfig<TData> = FeatureToggle & {
-	/** Delete one row. Required — it is what makes the feature exist at all. */
-	onDelete: (ctx: DeletingContext<TData>) => void | Promise<void>
+/** Immediate bulk mode requires exactly one bulk handler; single-row fallback is not supported. */
+export type BulkDeletingConfig<TData> = BulkDeletingPresentation<TData> & {
+	onDelete: (ctx: BulkDeletingContext<TData>) => void | Promise<void>
+}
+
+/** Batch mode may configure confirmation without providing an immediate write handler. */
+export type StagedBulkDeletingConfig<TData> = BulkDeletingPresentation<TData> & { onDelete?: never }
+
+type DeletingPresentation<TData> = FeatureToggle & {
 	/** Prompt before deleting one row. `true` uses default copy. */
 	confirmation?: boolean | ConfirmationConfig<TData>
-	/**
-	 * Delete the current selection in one gesture. `false` / omitted — no bulk affordance;
-	 * {@link BulkDeletingConfig} requires a handler for the whole set, with optional confirmation.
-	 * There is no fallback to the single-row handler.
-	 *
-	 * The selection bar renders the Delete button iff this resolves to on and row selection is
-	 * enabled — there is nothing to bulk-delete without a selection.
-	 */
-	bulk?: false | BulkDeletingConfig<TData>
 }
+
+/** Delete strategies are mutually exclusive so an immediate handler cannot silently be ignored. */
+export type DeletingConfig<TData> = DeletingPresentation<TData> &
+	(
+		| {
+				/** Stage successful deletes into the batch write set. Requires `batch.onApply`. */
+				batch: true
+				onDelete?: never
+				bulk?: boolean | StagedBulkDeletingConfig<TData>
+		  }
+		| {
+				batch?: false
+				onDelete?: (ctx: DeletingContext<TData>) => void | Promise<void>
+				bulk?: false | BulkDeletingConfig<TData>
+		  }
+	)
 
 /** Read enabled bulk settings, rejecting a missing executor without changing the config. */
 export function getBulkDeletingConfig<TData>(
 	config: DeletingConfig<TData> | undefined,
-): BulkDeletingConfig<TData> | undefined {
+): BulkDeletingConfig<TData> | StagedBulkDeletingConfig<TData> | undefined {
 	if (!config || !isFeatureEnabled(config.bulk)) return undefined
+	if (config.batch) return typeof config.bulk === 'object' ? config.bulk : {}
 	const bulk = featureConfig(config.bulk)
 	if (typeof bulk?.onDelete !== 'function') {
 		throw new Error(
@@ -259,6 +272,8 @@ declare module '@tanstack/table-core' {
 			deleting: DeletingApi
 			/** Internal. The in-flight delete controller. See {@link DeletingAbortBox}. */
 			_deletingAbort: DeletingAbortBox
+			_disposeDeleting: () => void
+			_bulkTargets: (ids: readonly string[]) => string[]
 		}
 	}
 }
@@ -310,6 +325,7 @@ const INITIAL_STATE: DeletingState = Object.freeze({
  * more than `id`, narrow the type here rather than reaching for it.
  */
 type DeletingTable = AnyTable & {
+	_reactivity: { batch: (fn: () => void) => void }
 	getRowModel: () => { rows: Row<TableFeatures, RowData>[] }
 }
 
@@ -419,6 +435,7 @@ function runDelete(
 		reject = no
 	})
 	const controller = new AbortController()
+	const finish = batchInternalsOf(table)?.lockDeletes([...ids])
 	const work = { kind, scope, ids, controller, completion }
 	active.add(work)
 	const { signal } = controller
@@ -427,12 +444,16 @@ function runDelete(
 	async function run() {
 		try {
 			if (!signal.aborted) await execute(signal)
-			if (!signal.aborted && gridWriteContext(table)?.scope === scope) onSuccess?.()
+			if (!signal.aborted && gridWriteContext(table)?.scope === scope) {
+				finish?.(true)
+				onSuccess?.()
+			}
 			resolve()
 		} catch (error) {
 			if (!signal.aborted && gridWriteContext(table)?.scope === scope) writeDeleting(table, { failure: { error } })
 			reject(error)
 		} finally {
+			finish?.(false)
 			if (active.delete(work)) publishPending(table)
 		}
 	}
@@ -440,12 +461,57 @@ function runDelete(
 	return completion
 }
 
+function available(table: AnyTable, id: string) {
+	const edit = readForeignSlice(table, 'editing')
+	return edit?.rowId !== id && !batchInternalsOf(table)?.isLocked(id)
+}
+// Immediate handlers accept off-page IDs. Staging also needs the original record.
+function bulkTargets(table: DeletingTable, ids: readonly string[]) {
+	const unique = [...new Set(ids)]
+	const options = gridWriteContext(table)?.options ?? table.options
+	if (!('batch' in options && options.batch)) return unique
+	const rows = new Map(gridActionRows(table).map((row) => [row.id, row]))
+	const retained = keepsSelectedRows(options) ? readForeignSlice(table, 'rowSelectionData') : undefined
+	const staged = deletingOption(table)?.batch
+	return unique.filter((id) => {
+		if (id.startsWith('__ez_batch_created_') || !available(table, id)) return false
+		const row = rows.get(id)
+		if (row) return !(typeof row.getIsGrouped === 'function' && row.getIsGrouped())
+		return !staged || Boolean(retained && Object.hasOwn(retained, id))
+	})
+}
+function stage(table: DeletingTable, rows: { rowId: string; row: RowData }[]) {
+	const batch = batchInternalsOf(table)
+	if (!batch) throw new Error('Staged deletion requires batchFeature')
+	table._reactivity.batch(() => {
+		batch.stageDeletes(rows)
+		deselect(
+			table,
+			rows.map((r) => r.rowId),
+		)
+	})
+}
 async function deleteRow(table: DeletingTable, rowId: string): Promise<void> {
 	const config = deletingOption(table)
 	if (!config) return
 	const row = gridActionRows(table).find((r) => r.id === rowId)
 	if (!row) return
-	await runDelete(table, 'single', [rowId], (signal) => config.onDelete({ rowId, row, signal }))
+	if (!available(table, rowId) || (typeof row.getIsGrouped === 'function' && row.getIsGrouped())) return
+	if (config.batch) {
+		stage(table, [{ rowId, row: row.original }])
+		return
+	}
+	const remove = config.onDelete
+	if (!remove) throw new Error('Missing deleting.onDelete')
+	await runDelete(
+		table,
+		'single',
+		[rowId],
+		(signal) => remove({ rowId, row, signal }),
+		() => {
+			deselect(table, [rowId])
+		},
+	)
 }
 
 async function deleteRows(table: DeletingTable, rowIds: readonly string[]): Promise<void> {
@@ -454,7 +520,8 @@ async function deleteRows(table: DeletingTable, rowIds: readonly string[]): Prom
 	if (!config) return
 	const bulk = getBulkDeletingConfig(config)
 	if (!bulk) return
-	const ids = [...new Set(rowIds)]
+	const ids = bulkTargets(table, rowIds)
+	if (!ids.length) return
 	const byId = new Map(gridActionRows(table).map((row) => [row.id, row]))
 	const rows = ids.flatMap((id) => {
 		const row = byId.get(id)
@@ -464,12 +531,26 @@ async function deleteRows(table: DeletingTable, rowIds: readonly string[]): Prom
 	const originals = retain ? readForeignSlice(table, 'rowSelectionData') : undefined
 	const originalRows =
 		originals === undefined ? undefined : (originalRowsForIds(originals, ids) as OriginalRows<RowData>)
+	if (config.batch) {
+		stage(
+			table,
+			ids.flatMap((rowId) => {
+				const row =
+					byId.get(rowId)?.original ??
+					(originalRows && Object.hasOwn(originalRows, rowId) ? originalRows[rowId] : undefined)
+				return row ? [{ rowId, row }] : []
+			}),
+		)
+		return
+	}
+	const remove = bulk.onDelete
+	if (!remove) throw new Error('Missing deleting.bulk.onDelete')
 	await runDelete(
 		table,
 		'bulk',
 		ids,
 		(signal) =>
-			bulk.onDelete({
+			remove({
 				rowIds: [...ids],
 				rows,
 				signal,
@@ -522,7 +603,7 @@ function createDeletingApi(table: DeletingTable): DeletingApi {
 				const config = deletingOption(table)
 				const bulk = getBulkDeletingConfig(config)
 				if (!bulk) return
-				const ids = selectedRowIds(table)
+				const ids = bulkTargets(table, selectedRowIds(table))
 				if (
 					ids.length === 0 ||
 					readDeleting(table).pendingBulk ||
@@ -607,6 +688,10 @@ export const deletingFeature: TableFeature = {
 			// and the public context types, and because the widening is confined to this one line.
 			deleting: createDeletingApi(table as unknown as DeletingTable),
 			_deletingAbort: { active: new Set() },
+			_disposeDeleting: () => {
+				cancelDeletes(table)
+			},
+			_bulkTargets: (ids) => bulkTargets(table as unknown as DeletingTable, ids),
 		})
 	},
 

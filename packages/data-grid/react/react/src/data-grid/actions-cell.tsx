@@ -229,8 +229,15 @@ export function ActionsCell({ row }: ActionsCellProps) {
 	// Cell mode owns no affordance in this column: its edit is opened by double-clicking the
 	// cell, committed on blur / Enter and cancelled with Escape. The pencil here would call
 	// `editing.start(rowId)` — the row flow — and open no input at all.
-	const hasEditing = Boolean(table.options.editing) && editingMode !== EditingMode.Cell
-	const hasDeleting = Boolean(table.options.deleting)
+	const blocked = useDataGridState(() =>
+		// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- batchFeature is optional at runtime
+		Boolean(table.options.batch && table._batch?.isLocked(row.id)),
+	)
+	const hasEditing = !blocked && Boolean(table.options.editing) && editingMode !== EditingMode.Cell
+	const hasDeleting =
+		!isEditing &&
+		!blocked &&
+		(table.options.deleting?.batch === true || typeof table.options.deleting?.onDelete === 'function')
 	// `table.grid`, not `table.options`: row pinning config, `rowActions` and `virtualization`
 	// left the TanStack options bag for the grid bag when v9 removed `TableOptionsResolved`
 	// (core's `GridOptions`). Reading them off `options` now yields `undefined` — which is how

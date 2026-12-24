@@ -39,6 +39,7 @@ import {
 	tableFeatures,
 } from '@tanstack/table-core'
 
+import { batchFeature } from './batch'
 import { creatingFeature } from './creating'
 import { draftFeature } from './deferred-apply'
 import { deletingFeature } from './deleting'
@@ -95,6 +96,7 @@ export const allDataGridFeatures = tableFeatures({
 	facetedMinMaxValues: createFacetedMinMaxValues(),
 	cellFlashingFeature,
 	creatingFeature,
+	batchFeature,
 	deletingFeature,
 	draftFeature,
 	editingFeature,

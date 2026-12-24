@@ -576,7 +576,10 @@ export type RowPropsResolver<TRow extends object> = (
  * gated member rather than a mapped type with a per-key conditional: the conditional stays
  * deferred while `TFeatures` is a parameter, and a deferred member accepts nothing.
  */
-export type ControlledTableState<TFeatures extends TableFeatures> = Omit<Partial<TableState<TFeatures>>, 'loading'> &
+export type ControlledTableState<TFeatures extends TableFeatures> = Omit<
+	Partial<TableState<TFeatures>>,
+	'loading' | 'batch'
+> &
 	('loading' extends keyof TableState<TFeatures> ? { loading?: Partial<LoadingState> } : unknown)
 
 /**
@@ -800,7 +803,7 @@ function enabledByHandler<TConfig extends FeatureToggle>(
 		}
 		return undefined
 	}
-	return typeof config[handler] === 'function' ? config : undefined
+	return typeof config[handler] === 'function' || ('batch' in config && config.batch === true) ? config : undefined
 }
 
 /**
@@ -937,7 +940,14 @@ export function useDataGrid<TFeatures extends TableFeatures, TRow extends object
 	const config = transformConfig?.(mergedConfig) ?? mergedConfig
 	const creating = enabledByHandler(config.creating, 'creating', 'onSave')
 	const editing = enabledByHandler(config.editing, 'editing', 'onSave')
-	const deleting = enabledByHandler(config.deleting, 'deleting', 'onDelete')
+	const deletingConfig = featureConfig(config.deleting)
+	const deleting =
+		deletingConfig &&
+		(typeof deletingConfig.onDelete === 'function' ||
+			deletingConfig.batch === true ||
+			typeof featureConfig(deletingConfig.bulk)?.onDelete === 'function')
+			? deletingConfig
+			: enabledByHandler(config.deleting, 'deleting', 'onDelete')
 	const {
 		cellTypes,
 		selection: rawSelection,
@@ -1188,7 +1198,7 @@ export function useDataGrid<TFeatures extends TableFeatures, TRow extends object
 	} = createTableOptions(
 		{
 			...restConfig,
-			// The three write features are enabled by their **handler**, not by their presence in
+			// The three write features are enabled by a handler or explicit staging in
 			// the merged config (see `enabledByHandler`), and `restConfig` still carries whatever
 			// the option layers merged. So each key is restated here — as `undefined` when no
 			// handler resolved — rather than added only when one did. Under `useTable` this is the
@@ -1266,6 +1276,16 @@ export function useDataGrid<TFeatures extends TableFeatures, TRow extends object
 	// replaces this object.
 	const [view] = useState<DataTable<TFeatures, TRow>>(
 		() => ({ scroll: createGridScroll() }) as DataTable<TFeatures, TRow>,
+	)
+	const disposeDeleting = (table as { _disposeDeleting?: () => void })._disposeDeleting
+	const disposeBatch = (table as { _disposeBatch?: () => void })._disposeBatch
+
+	useEffect(
+		() => () => {
+			disposeBatch?.()
+			disposeDeleting?.()
+		},
+		[disposeBatch, disposeDeleting],
 	)
 
 	// Install the slice delegates and whole-state subscription once per table. Each delegate

@@ -3,9 +3,9 @@ title: Deleting
 description: Deleting one row or the whole selection — one feature, one place, with a prompt for each.
 ---
 
-`deleting.onDelete` removes one row. `deleting.bulk` extends the same feature to the current
-selection. Both live here, next to each other, because they are the same operation over a
-different number of rows.
+`deleting.onDelete` removes one row immediately. `deleting.bulk.onDelete` removes the current
+selection in one request. For staged writes, configure `batch.onApply` and the operation strategy;
+see [Batch changes](/docs/data-grid/editing/batch) for the full lifecycle.
 
 ## Usage
 
@@ -38,18 +38,28 @@ Select some rows to see the bulk prompt, or use a row's Delete action for the pe
 
 ## Bulk delete
 
-Bulk deletion requires its own `onDelete` handler. Omit `bulk` or pass `false` to disable it.
-The base grid rejects `bulk: true` and configurations without a bulk executor; it never
-falls back to the single-row handler.
+Bulk deletion follows the strategy of `deleting`. In immediate mode, supply a separate handler
+for the entire selection. The grid never calls the single-row handler in a loop. With
+`deleting.batch: true`, use `bulk: true` or configure just the confirmation. Each page's
+deletions accumulate until **Apply changes**.
 
 ```tsx
-// One call for the whole set — the shape a "delete these ids" endpoint wants.
-deleting: { onDelete, bulk: { onDelete: ({ rowIds }) => api.removeMany(rowIds) } }
+// Immediate bulk deletion always makes one explicit bulk call.
+deleting: { onDelete, bulk: { onDelete: ({ rowIds }) => removeMany(rowIds) } }
 ```
 
-The Delete button appears in the [action bar](/docs/data-grid/selection/action-bar) as soon as
-`bulk` resolves to on and row selection is enabled. The deleted ids leave the selection once the
-handler resolves, so the bar never counts rows that no longer exist.
+```tsx
+// Stage single and bulk deletes into the batch write set.
+deleting: { batch: true, bulk: { confirmation: true } }
+```
+
+The [action bar](/docs/data-grid/selection/action-bar) offers bulk Delete when the selection
+includes eligible rows on the current page. An open editor protects its row through validation
+until Save or Cancel. Other selected rows can still be deleted. Only the affected IDs leave
+the selection after staging or a successful immediate delete.
+
+The prompt follows the current targets and closes if none remain. Cancel dismisses that
+prompt without interrupting earlier deletes that are still running.
 
 ## Migrating an intentional per-row loop
 
@@ -111,7 +121,8 @@ bulk: {
 }
 ```
 
-`signal` on both contexts aborts when the user cancels a staged delete or a new delete starts.
+`signal` on both contexts aborts when the table resets or its `useDataGrid` owner unmounts. Closing a confirmation dialog
+only discards that pending confirmation and leaves other delete requests running.
 
 ## When the handler fails
 
@@ -123,6 +134,8 @@ Here are three important patterns to know when the delete handler fails:
 sequentially and awaits each call. The grid invokes that handler once; it does not create a loop.
 If a later call fails, earlier deletions may already have succeeded. The application owns
 reconciliation of those partial results and the remaining selection.
+**Bulk deletion is one operation.** Immediate bulk delete requires its own `bulk.onDelete` handler
+and calls it once with the actionable IDs. A rejection retains selection for retry.
 
 **Resolving is what clears the selection.** The deleted ids leave `state.rowSelection` after the
 handler resolves, and only then. Reject and the whole selection stays, which is what lets the user
@@ -143,18 +156,19 @@ If you need to show pending or error feedback, render it separately beside the g
 
 ### `deleting`
 
-| `deleting` key | Type                                                | Description                                                       |
-| -------------- | --------------------------------------------------- | ----------------------------------------------------------------- |
-| `onDelete`     | `({ rowId, row, signal }) => void \| Promise<void>` | Required. Delete one row.                                         |
-| `confirmation` | `boolean \| { title?, description? }`               | Prompt before deleting one row. `description` receives that row.  |
-| `bulk`         | `false \| BulkDeletingConfig`                       | Delete the selection with a required bulk executor.               |
-| `enabled`      | `boolean`                                           | Explicit off-switch for a config that came from a defaults layer. |
+| `deleting` key | Type                                                        | Description                                                                |
+| -------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `batch`        | `boolean`                                                   | Stage deletions for `batch.onApply`. Omit immediate handlers when enabled. |
+| `onDelete`     | `({ rowId, row, signal }) => void \| Promise<void>`         | Delete one row in immediate mode.                                          |
+| `confirmation` | `boolean \| { title?, description? }`                       | Prompt before deleting one row. `description` receives that row.           |
+| `bulk`         | `boolean \| BulkDeletingConfig \| StagedBulkDeletingConfig` | Use true only for staged deletion.                                         |
+| `enabled`      | `boolean`                                                   | Explicit off-switch for a config that came from a defaults layer.          |
 
 ### `deleting.bulk`
 
 | `deleting.bulk` key | Type                                                                | Description                                                                      |
 | ------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `onDelete`          | `({ rowIds, rows, originalRows, signal }) => void \| Promise<void>` | Required. One call for the whole set; no single-delete fallback.                 |
+| `onDelete`          | `({ rowIds, rows, originalRows, signal }) => void \| Promise<void>` | Required in immediate mode. Omit in batch mode.                                  |
 | `confirmation`      | `boolean \| { title?, description? }`                               | Prompt before deleting. `description` receives matching rows and all staged IDs. |
 | `enabled`           | `boolean`                                                           | Explicit off-switch.                                                             |
 

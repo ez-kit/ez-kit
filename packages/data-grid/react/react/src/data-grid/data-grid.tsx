@@ -205,7 +205,8 @@ function ConfirmDialogRenderer() {
 			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional deleting feature
 			const pendingId = state.deleting?.pendingRowId ?? null
 			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional deleting feature
-			const pendingBulkIds = state.deleting?.pendingBulkIds
+			const requested = state.deleting?.pendingBulkIds
+			const pendingBulkIds = requested && table.options.batch ? table._bulkTargets(requested) : requested
 			const byId =
 				pendingBulkIds === undefined ? undefined : new Map(table.getRowModel().rows.map((row) => [row.id, row]))
 			const selectedRows =
@@ -223,15 +224,14 @@ function ConfirmDialogRenderer() {
 		{
 			compare: (a, b) =>
 				a.pendingId === b.pendingId &&
-				a.pendingBulkIds === b.pendingBulkIds &&
+				shallow(a.pendingBulkIds, b.pendingBulkIds) &&
 				a.pendingRow === b.pendingRow &&
 				shallow(a.selectedRows, b.selectedRows),
 		},
 	)
-	// Confirming clears the pending target, which closes the dialog, which fires the kit's
-	// close handler — the same `onCancel` a dismissal uses. Without this flag that close would
-	// abort the delete request the confirm just started.
-	const hasConfirmed = useRef(false)
+	useEffect(() => {
+		if (pendingBulkIds?.length === 0) table.deleting.bulk.dismiss()
+	}, [pendingBulkIds, table])
 
 	// The gate lives here rather than at the call site: both halves then read the *same*
 	// row-erased table from context, instead of the caller's table deciding whether a
@@ -241,7 +241,7 @@ function ConfirmDialogRenderer() {
 	// A staged bulk delete takes precedence: it is the gesture the user just made. Core owns
 	// both the staging and the run, so this only renders the prompt and reports the answer.
 	const bulkOptions = bulkConfirmationOptions(table)
-	if (pendingBulkIds && bulkOptions) {
+	if (pendingBulkIds?.length && bulkOptions) {
 		const { title, description } = resolveBulkConfirmationText(
 			bulkOptions,
 			selectedRows,
@@ -254,14 +254,9 @@ function ConfirmDialogRenderer() {
 				title={title}
 				description={description}
 				onConfirm={() => {
-					hasConfirmed.current = true
 					void table.deleting.bulk.confirm().catch(() => undefined)
 				}}
 				onCancel={() => {
-					if (hasConfirmed.current) {
-						hasConfirmed.current = false
-						return
-					}
 					table.deleting.bulk.dismiss()
 				}}
 			/>
@@ -282,14 +277,9 @@ function ConfirmDialogRenderer() {
 			title={title}
 			description={description}
 			onConfirm={() => {
-				hasConfirmed.current = true
 				void table.deleting.confirm().catch(() => undefined)
 			}}
 			onCancel={() => {
-				if (hasConfirmed.current) {
-					hasConfirmed.current = false
-					return
-				}
 				table.deleting.dismiss()
 			}}
 		/>

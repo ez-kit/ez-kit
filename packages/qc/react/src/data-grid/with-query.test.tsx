@@ -456,3 +456,45 @@ it('reuses prefetched public options when the grid mounts', async () => {
 	unmount()
 	client.clear()
 })
+
+it('leaves staged writes to onApply for a read-only query source', async () => {
+	const { client, wrapper } = harness()
+	const source = makeSource({
+		key: ['batch'],
+		getAll: () => Promise.resolve({ items: [{ id: 'a', name: 'Ada' }], total: 1 }),
+	})
+	const onApply = vi.fn()
+	const { result, unmount } = renderHook(
+		() =>
+			connected.useDataGrid({
+				dataSource: fixtureSource(source),
+				columns,
+				getRowId: (row) => row.id,
+				creating: { batch: true },
+				editing: { batch: true },
+				deleting: { batch: true, bulk: true },
+				batch: { onApply },
+			}),
+		{ wrapper },
+	)
+	await waitFor(() => {
+		expect(result.current.getRowModel().rows).toHaveLength(1)
+	})
+	await act(async () => {
+		const table = result.current
+		table.creating.start()
+		table.creating.setValue('name', 'New')
+		await table.creating.commit()
+		await table.deleting.bulk.delete(['a'])
+		expect(onApply).not.toHaveBeenCalled()
+		await table.batch.apply()
+	})
+	expect(onApply).toHaveBeenCalledExactlyOnceWith(
+		expect.objectContaining({
+			created: [expect.objectContaining({ values: { name: 'New' } })],
+			deleted: [expect.objectContaining({ rowId: 'a' })],
+		}),
+	)
+	unmount()
+	client.clear()
+})

@@ -1,15 +1,18 @@
 import { isFeatureEnabled, selectedIds } from '@ez-kit/data-grid-core'
+import { useState } from 'react'
 
 import { useGridComponents } from '../components-context'
 import { type SelectionBarCallbackArgs } from '../use-data-grid'
 import { shallow } from '../utils/shallow-equal'
 
 import { resolveActionBarVariant } from './action-bar-variant'
+import { BatchReview } from './batch-review'
 import { buildActionItems } from './build-action-items'
 import { useDataGridState, useDataGridTable } from './table-context'
 
 import type {
 	ActionBarDraftSection,
+	ActionBarBatchSection,
 	ActionBarSelectionSection,
 	ActionBarVariant,
 	DataTable,
@@ -52,7 +55,8 @@ export type DataGridActionBarRenderArgs<TRow extends object = ErasedRow> = {
 	variant: ActionBarVariant
 	/** Absent when selection is off, `bar: false`, or no selection feature is registered. */
 	selection?: ActionBarSelectionSection & SelectionBarCallbackArgs<TRow>
-	/** Absent when `draft` is off or the draft is clean. */
+	/** Pending record changes and their controls. */
+	batch?: ActionBarBatchSection
 	draft?: ActionBarDraftSection
 }
 
@@ -123,6 +127,8 @@ export type DataGridActionBarProps = {
 export function ActionBar({ children, start, end }: DataGridActionBarProps = {}) {
 	const table = useDataGridTable()
 	const hasCustomActions = table.grid.selection.bar?.actions !== undefined || typeof children === 'function'
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- batchFeature is optional at runtime; see feature-optionality.test.tsx
+	const hasBatch = table.batch !== undefined && table.options.batch !== undefined
 	const model = useDataGridState(
 		(state) => {
 			const selectedRows =
@@ -135,11 +141,17 @@ export function ActionBar({ children, start, end }: DataGridActionBarProps = {})
 				table.grid.selection.bar !== undefined && table.options.enableRowSelection
 					? selectedIds(state.rowSelection)
 					: []
+			const targets = hasBatch && rowIds.length && table.options.deleting?.bulk ? table._bulkTargets(rowIds) : rowIds
 			return {
+				deleteCount: targets.length,
 				count: rowIds.length,
+				batchCount: hasBatch ? table.batch.getPendingCount() : 0,
+				applying: hasBatch && table.batch.isApplying(),
+				canApply: hasBatch && table.batch.canApply(),
+				incompatible: hasBatch && table._batch.hasIncompatibleFields(),
 				callbackState: hasCustomActions ? state : null,
 				selectedRows,
-				deleteDisabled: rowIds.some((id) => pendingDeleteIds?.includes(id)),
+				deleteDisabled: !targets.length || targets.some((id) => pendingDeleteIds?.includes(id)),
 				dirty: table.options.draft === true && table.draft.isDirty(),
 				pendingCount: table.options.draft === true ? table.draft.getPendingCount() : undefined,
 			}
@@ -149,6 +161,11 @@ export function ActionBar({ children, start, end }: DataGridActionBarProps = {})
 				a.callbackState === b.callbackState &&
 				a.deleteDisabled === b.deleteDisabled &&
 				a.count === b.count &&
+				a.deleteCount === b.deleteCount &&
+				a.batchCount === b.batchCount &&
+				a.applying === b.applying &&
+				a.canApply === b.canApply &&
+				a.incompatible === b.incompatible &&
 				a.dirty === b.dirty &&
 				shallow(a.pendingCount, b.pendingCount) &&
 				shallow(a.selectedRows, b.selectedRows),
@@ -156,16 +173,26 @@ export function ActionBar({ children, start, end }: DataGridActionBarProps = {})
 	)
 	const { ActionBar: ActionBarComponent } = useGridComponents().core
 
-	const selection = buildSelectionSection(table, start, end, model.selectedRows, model.count, model.deleteDisabled)
+	const selection = buildSelectionSection(
+		table,
+		start,
+		end,
+		model.selectedRows,
+		model.count,
+		model.deleteCount,
+		model.deleteDisabled,
+	)
 	const draft = buildDraftSection(table, model.dirty, model.pendingCount)
+	const batch = useBatchActionBarSection(table, model)
 	const variant = resolveActionBarVariant(table)
 	// A `selection` section with `count: 0` is normal while a floating bar animates out, so
 	// `open` asks what there is to act on rather than which sections exist.
-	const open = (selection?.count ?? 0) > 0 || draft !== undefined
+	const open = (selection?.count ?? 0) > 0 || draft !== undefined || batch !== undefined
 
-	if (selection === undefined && draft === undefined) return null
+	if (selection === undefined && draft === undefined && batch === undefined) return null
 
 	const sections = {
+		...(batch ? { batch } : {}),
 		...(selection !== undefined ? { selection } : {}),
 		...(draft !== undefined ? { draft } : {}),
 	}
@@ -195,6 +222,7 @@ function buildSelectionSection(
 	end: ReactNode,
 	selectedRows: SelectionBarCallbackArgs['selectedRows'],
 	count: number,
+	deleteCount: number,
 	deleteDisabled: boolean,
 ): (ActionBarSelectionSection & SelectionBarCallbackArgs) | undefined {
 	const config = table.grid.selection.bar
@@ -228,7 +256,7 @@ function buildSelectionSection(
 		count,
 		selectedRows,
 		onClear,
-		...(onDelete !== undefined ? { onDelete, deleteDisabled } : {}),
+		...(onDelete !== undefined ? { onDelete, deleteDisabled, ...(count !== deleteCount ? { deleteCount } : {}) } : {}),
 		...(actions !== undefined ? { actions } : {}),
 		...(start !== undefined ? { start } : {}),
 		...(end !== undefined ? { end } : {}),
@@ -250,6 +278,60 @@ function buildDraftSection(
 		},
 		onReset: () => {
 			table.draft.reset()
+		},
+	}
+}
+function useBatchActionBarSection(
+	table: DataTable<GridFeatures, ErasedRow>,
+	{
+		batchCount: pending,
+		applying: isApplying,
+		canApply,
+		incompatible,
+	}: {
+		batchCount: number
+		applying: boolean
+		canApply: boolean
+		incompatible: boolean
+	},
+): ActionBarBatchSection | undefined {
+	const [reviewOpen, setReviewOpen] = useState(false)
+	const [failed, setFailed] = useState(false)
+	if (!pending && !isApplying) {
+		// Reset this section alone, preserving selection, filter controls and their focus.
+		if (reviewOpen) setReviewOpen(false)
+		if (failed) setFailed(false)
+		return undefined
+	}
+	const messages = table.grid.messages.batch
+	const error = incompatible ? messages.incompatible : failed ? messages.failed : undefined
+	return {
+		pending,
+		isApplying,
+		canApply,
+		reviewOpen,
+		review: reviewOpen ? <BatchReview /> : null,
+		...(error ? { error } : {}),
+		onReview: () => {
+			setReviewOpen(true)
+		},
+		onCloseReview: () => {
+			setReviewOpen(false)
+		},
+		onApply: () => {
+			setFailed(false)
+			const generation = table._batch.generation
+			void table.batch.apply().then(
+				() => {
+					if (generation === table._batch.generation) setReviewOpen(false)
+				},
+				() => {
+					if (generation === table._batch.generation) setFailed(true)
+				},
+			)
+		},
+		onReset: () => {
+			table.batch.reset()
 		},
 	}
 }

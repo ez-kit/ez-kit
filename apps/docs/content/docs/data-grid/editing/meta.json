@@ -1,5 +1,5 @@
 {
 	"title": "Editing",
 	"description": "Inline editing and CRUD workflows",
-	"pages": ["index", "creating", "deleting", "crud-server", "crud-client", "validation"]
+	"pages": ["index", "creating", "deleting", "batch", "crud-server", "crud-client", "validation"]
 }

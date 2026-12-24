@@ -14,6 +14,7 @@ import { getCommonPinStyles } from '../utils/pin-styles'
 import { shallow } from '../utils/shallow-equal'
 import { getVisualLeafColumns } from '../utils/visual-column-order'
 
+import { formatBatchValue } from './batch-preview'
 import { columnTrackAttrs, useColumnWindow } from './column-window-context'
 import { flexRender } from './flex-render'
 import { inlineInputText } from './inline-input-text'
@@ -44,30 +45,7 @@ export function CreatingRow() {
 	const state = useDataGridState((s) => s.creating)
 	// A creation row renders both the visual column order and each pinned field's offset.
 	const window = useColumnWindow()
-	const normalColumns = useDataGridState(
-		() =>
-			table.grid.virtualization?.column
-				? null
-				: getVisualLeafColumns(table).map((column) => ({
-						column,
-						pinned: column.getIsPinned(),
-						pinVars: getCommonPinStyles(column),
-					})),
-		{
-			compare: (a, b) => {
-				if (!a || !b) return a === b
-				return (
-					a.length === b.length &&
-					a.every((entry, index) => {
-						const other = b[index]
-						return (
-							entry.column === other?.column && entry.pinned === other.pinned && shallow(entry.pinVars, other.pinVars)
-						)
-					})
-				)
-			},
-		},
-	)
+	const columnModels = useCreatingColumns()
 	const gridComponents = useGridComponents()
 	const { Tr, Td, Input, Checkbox } = gridComponents.core
 	const { ActionsCell } = gridComponents.rowActions
@@ -78,14 +56,7 @@ export function CreatingRow() {
 	const isPending = state.commitStatus !== CommitStatus.Idle
 	const creatingConfig = table.options.creating
 	const isPinRow = creatingConfig?.mode === 'pin-row'
-	const columnModels =
-		window?.tracks.map(({ column, pin }) => ({
-			column,
-			pinned: pin,
-			pinVars: getCommonPinStyles(column),
-		})) ??
-		normalColumns ??
-		[]
+	const canCancel = !isPinRow || state.tempId !== undefined
 	const columns = columnModels.map(({ column }) => column)
 	// Every field's list, read in one hook: the row renders its fields in a loop, which cannot call
 	// one per field.
@@ -102,7 +73,7 @@ export function CreatingRow() {
 		if (event.key === 'Enter') {
 			event.preventDefault()
 			void table.creating.commit()
-		} else if (event.key === 'Escape' && !isPinRow) {
+		} else if (event.key === 'Escape' && canCancel) {
 			event.preventDefault()
 			table.creating.cancel()
 		}
@@ -146,7 +117,7 @@ export function CreatingRow() {
 									onCancel={() => {
 										table.creating.cancel()
 									}}
-									canCancel={!isPinRow}
+									canCancel={canCancel}
 									isPending={isPending}
 								/>
 							</Td>
@@ -302,5 +273,124 @@ function renderCreatingInput({ meta, field, cellTypes, Input, name }: CreatingIn
 			}}
 			onBlur={field.onBlur}
 		/>
+	)
+}
+
+function useCreatingColumns() {
+	const table = useDataGridTable()
+	const window = useColumnWindow()
+	const normalColumns = useDataGridState(
+		() =>
+			table.grid.virtualization?.column
+				? null
+				: getVisualLeafColumns(table).map((column) => ({
+						column,
+						pinned: column.getIsPinned(),
+						pinVars: getCommonPinStyles(column),
+					})),
+		{
+			compare: (a, b) => {
+				if (!a || !b) return a === b
+				return (
+					a.length === b.length &&
+					a.every((entry, index) => {
+						const other = b[index]
+						return (
+							entry.column === other?.column && entry.pinned === other.pinned && shallow(entry.pinVars, other.pinVars)
+						)
+					})
+				)
+			},
+		},
+	)
+	return (
+		window?.tracks.map(({ column, pin }) => ({
+			column,
+			pinned: pin,
+			pinVars: getCommonPinStyles(column),
+		})) ??
+		normalColumns ??
+		[]
+	)
+}
+/** Previews have no TanStack Row. Only read direct fields on the partial draft. */
+export function BatchCreatedRows() {
+	const created = useDataGridState((s) => s.batch.created)
+	return Object.values(created).map(({ tempId, values }) => (
+		<BatchCreatedRow
+			key={tempId}
+			tempId={tempId}
+			values={values}
+		/>
+	))
+}
+function BatchCreatedRow({ tempId, values }: { tempId: string; values: object }) {
+	const ref = useRowSectionRef<HTMLTableRowElement>(`draft-${tempId}`)
+	const window = useColumnWindow()
+	const table = useDataGridTable<object>()
+	const models = useCreatingColumns()
+	const { Tr, Td, Button } = useGridComponents().core
+
+	const messages = table.grid.messages.batch
+	useDataGridState((s) => s.creating)
+	const actions = models.find(({ column }) => column.id === ACTIONS_COLUMN_ID) ?? models.at(-1)
+	useDataGridState((s) => s.batch.isApplying)
+
+	const { canEditCreated, canRemoveCreated } = table._batch
+	return (
+		<Tr
+			key={tempId}
+			ref={ref}
+			data-slot='tr'
+			data-batch='created'
+		>
+			{models.map((model) => {
+				const { column, pinned, pinVars } = model
+				const trackIndex = window?.byId.get(column.id)?.index
+				const { style, ...attrs } = trackIndex === undefined ? {} : columnTrackAttrs(trackIndex)
+				const def = column.columnDef
+				const key = 'accessorKey' in def ? def.accessorKey : undefined
+				const value =
+					typeof key === 'string' && Object.hasOwn(values, key) ? (values as Record<string, unknown>)[key] : undefined
+				const cellStyle = { ...pinVars, ...style }
+				return (
+					<Td
+						key={column.id}
+						data-slot='td'
+						{...attrs}
+						style={cellStyle}
+						pinned={pinned}
+						{...(pinned ? { 'data-pinned': pinned } : {})}
+					>
+						{!def.meta?.isSystemColumn &&
+							formatBatchValue(value, column, ItemsSourceSlot.Creating, table.grid.messages)}
+						{model === actions && (
+							<>
+								<Button
+									type='button'
+									data-slot='batch-edit-created'
+									disabled={!canEditCreated(tempId)}
+									onClick={() => {
+										table.batch.editCreated(tempId)
+									}}
+								>
+									{messages.editCreated}
+								</Button>
+								<Button
+									type='button'
+									data-slot='batch-remove-created'
+									disabled={!canRemoveCreated(tempId)}
+									onClick={() => {
+										table.batch.resetRow(tempId)
+									}}
+								>
+									{messages.removeCreated}
+								</Button>
+							</>
+						)}
+					</Td>
+				)
+			})}
+		</Tr>
 	)
 }

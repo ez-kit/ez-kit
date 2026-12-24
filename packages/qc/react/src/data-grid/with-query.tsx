@@ -477,13 +477,13 @@ export function withQuery<
 			const editing: Partial<EditingConfig<object>> = typeof merged.editing === 'object' ? merged.editing : {}
 			const deleting: Partial<DeletingConfig<object>> = typeof merged.deleting === 'object' ? merged.deleting : {}
 			const bulk: Partial<BulkDeletingConfig<object>> = typeof deleting.bulk === 'object' ? deleting.bulk : {}
-			if (enabled(merged.creating) && !creating.onSave && !source.create)
+			if (enabled(merged.creating) && !creating.batch && !creating.onSave && !source.create)
 				throw new Error('creating requires dataSource.create or creating.onSave')
-			if (enabled(merged.editing) && !editing.onSave && !source.update)
+			if (enabled(merged.editing) && !editing.batch && !editing.onSave && !source.update)
 				throw new Error('editing requires dataSource.update or editing.onSave')
-			if (enabled(merged.deleting) && !deleting.onDelete && !source.delete)
+			if (enabled(merged.deleting) && !deleting.batch && !deleting.onDelete && !source.delete)
 				throw new Error('deleting requires dataSource.delete or deleting.onDelete')
-			if (enabled(merged.deleting) && enabled(deleting.bulk) && !bulk.onDelete && !source.deleteMany)
+			if (enabled(merged.deleting) && !deleting.batch && enabled(deleting.bulk) && !bulk.onDelete && !source.deleteMany)
 				throw new Error('Bulk deletion requires dataSource.deleteMany or deleting.bulk.onDelete')
 
 			return {
@@ -493,30 +493,34 @@ export function withQuery<
 					: {}),
 				...((enabled(merged.editing) || enabled(merged.deleting)) && !merged.getRowId ? { getRowId: stableRowId } : {}),
 
-				...(enabled(merged.creating)
+				...(enabled(merged.creating) && !creating.batch
 					? {
 							creating: {
 								...creating,
+								batch: false as const,
 								onSave:
 									guardCustom('create', creating.onSave) ??
 									(({ values, signal }) => execute('create', { values }, signal)),
 							},
 						}
 					: {}),
-				...(enabled(merged.editing)
+				...(enabled(merged.editing) && !editing.batch
 					? {
 							editing: {
 								...editing,
+								batch: false as const,
 								onSave:
 									guardCustom('update', editing.onSave) ??
 									(({ rowId, row, values, signal }) => execute('update', { rowId, row, values }, signal)),
 							},
 						}
 					: {}),
-				...(enabled(merged.deleting)
+				...(enabled(merged.deleting) && !deleting.batch
 					? {
 							deleting: {
 								...deleting,
+								batch: false as const,
+								bulk: false as const,
 								onDelete:
 									guardCustom('delete', deleting.onDelete) ??
 									(({ rowId, row, signal }) => execute('delete', { rowId, row: row.original }, signal)),
