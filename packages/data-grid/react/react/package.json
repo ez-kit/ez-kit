@@ -94,7 +94,7 @@
 	"size-limit": [
 		{
 			"path": "dist/index.js",
-			"limit": "43.5 KB",
+			"limit": "52.3 KB",
 			"ignore": [
 				"@ez-kit/data-grid-core",
 				"@tanstack/react-store",

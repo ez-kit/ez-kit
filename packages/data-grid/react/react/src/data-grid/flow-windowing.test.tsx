@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, render, fireEvent } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { createDataGrid } from '../create-data-grid'
@@ -7,6 +7,7 @@ import { TEST_COLUMNS, TEST_FEATURES, testComponents } from '../test-utils'
 
 import { DataGrid } from './data-grid'
 import { DragAxis, DragSurface } from './dnd'
+import { useDataGridTable } from './table-context'
 import { VirtualProvider } from './virtual-context'
 
 import type { TestRow } from '../test-utils'
@@ -637,4 +638,53 @@ describe('flow windowing while a drag displaces the held row', () => {
 
 		expect(bandIds(container)).toEqual(['1', '2', '3', '4', '5'])
 	})
+})
+
+it('keeps staged creates outside the dragged window and infinite loader', async () => {
+	const { DataGrid: DragGrid } = createDataGrid({ components: testComponents, dnd: makeDraggingAdapter(HELD_ROW_ID) })
+	function Stage() {
+		const table = useDataGridTable<TestRow>()
+		return (
+			<button
+				type='button'
+				onClick={() => {
+					table.creating.start()
+					table.creating.setValue('name', 'Local preview')
+					void table.creating.commit()
+				}}
+			>
+				Stage draft
+			</button>
+		)
+	}
+	const tree = (first: number) => (
+		<DragGrid
+			features={TEST_FEATURES}
+			data={DATA}
+			columns={TEST_COLUMNS}
+			getRowId={(row) => String(row.id)}
+			ordering={{ row: true }}
+			creating={{ batch: true }}
+			batch={{ onApply: () => {} }}
+			pagination={{ mode: PaginationMode.Infinite, hasNextPage: true, onLoadMore: () => {} }}
+		>
+			<Stage />
+			<DataGrid.Table>
+				<VirtualProvider rowVirtualizer={stubVirtualizer(windowItems(first, WINDOW_COUNT))}>
+					<DataGrid.Body />
+				</VirtualProvider>
+			</DataGrid.Table>
+		</DragGrid>
+	)
+	const { container, getByText, findByText, rerender } = render(tree(0))
+	fireEvent.click(getByText('Stage draft'))
+	await findByText('Local preview')
+	rerender(tree(SCROLLED_WINDOW_FIRST))
+	const preview = container.querySelector('[data-batch="created"]')
+	expect(preview).toHaveTextContent('Local preview')
+	expect(preview).not.toHaveAttribute('data-row-id')
+	expect(preview?.closest('[data-virtualized="true"]')).toBeNull()
+	expect(container.querySelector('[data-virtual="row-held"]')).toHaveAttribute('data-row-id', HELD_ROW_ID)
+	expect(container.querySelectorAll('[data-virtual="load-more"]')).toHaveLength(1)
+	expect(container.querySelectorAll('[data-virtualized="true"] [data-row-id]')).toHaveLength(WINDOW_COUNT + 1)
 })

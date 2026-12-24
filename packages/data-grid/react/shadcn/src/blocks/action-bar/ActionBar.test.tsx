@@ -9,6 +9,7 @@ import { ActionBar } from './ActionBar'
 
 import type {
 	ActionBarDraftSection,
+	ActionBarBatchSection,
 	ActionBarProps,
 	ActionBarSelectionSection,
 	TooltipProps,
@@ -32,6 +33,20 @@ function makeSelection(overrides: Partial<ActionBarSelectionSection> = {}): Acti
 	}
 }
 
+function makeBatch(overrides: Partial<ActionBarBatchSection> = {}): ActionBarBatchSection {
+	return {
+		pending: 2,
+		isApplying: false,
+		canApply: true,
+		reviewOpen: false,
+		onReview: vi.fn(),
+		onCloseReview: vi.fn(),
+		onApply: vi.fn(),
+		onReset: vi.fn(),
+		...overrides,
+	}
+}
+
 /**
  * `| undefined` per key rather than `Partial<…>`: under `exactOptionalPropertyTypes` a case that
  * drops a section has to pass `draft: undefined` explicitly, which `Partial` rejects.
@@ -39,6 +54,7 @@ function makeSelection(overrides: Partial<ActionBarSelectionSection> = {}): Acti
 type ActionBarPropsOverrides = Partial<Pick<ActionBarProps, 'open' | 'variant'>> & {
 	selection?: ActionBarSelectionSection | undefined
 	draft?: ActionBarDraftSection | undefined
+	batch?: ActionBarBatchSection | undefined
 }
 
 /**
@@ -58,15 +74,32 @@ function makeProps(overrides: ActionBarPropsOverrides = {}): ActionBarProps {
 	const selection = 'selection' in overrides ? overrides.selection : makeSelection()
 	const draft = 'draft' in overrides ? overrides.draft : makeDraft()
 
+	const batch = 'batch' in overrides ? overrides.batch : undefined
 	return {
 		open: overrides.open ?? true,
 		variant: overrides.variant ?? 'floating',
 		...(selection !== undefined ? { selection } : {}),
 		...(draft !== undefined ? { draft } : {}),
+		...(batch !== undefined ? { batch } : {}),
 	}
 }
 
 describe('ActionBar (shadcn)', () => {
+	it('renders a batch-only section with review, apply and reset actions', () => {
+		const batch = makeBatch()
+		render(
+			<ActionBar
+				open
+				variant='floating'
+				batch={batch}
+			/>,
+		)
+		const section = screen.getByRole('group', { name: '2 pending changes' })
+		expect(section.querySelector('[data-slot="action-bar-review"]')).toBeInTheDocument()
+		fireEvent.click(screen.getByText('Apply changes'))
+		expect(batch.onApply).toHaveBeenCalledOnce()
+	})
+
 	it('renders both sections on one surface, divided by a separator', () => {
 		const { container } = render(<ActionBar {...makeProps()} />)
 

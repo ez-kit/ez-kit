@@ -342,3 +342,26 @@ describe('rerender isolation', () => {
 		})
 	})
 })
+
+it('does not repaint loaded cells for a large off-page batch', async () => {
+	const { table, counters } = renderGrid({
+		getRowId: (row) => String(row.id),
+		deleting: { batch: true, bulk: true },
+		batch: { onApply: () => {} },
+	})
+	const rows = Array.from({ length: 500 }, (_, i) => ({ id: i + 10, name: 'Other', email: 'other@x' }))
+	act(() => {
+		table.setData(rows)
+	})
+	await act(async () => table.deleting.bulk.delete(rows.map((row) => String(row.id))))
+	act(() => {
+		table.setData(DATA)
+	})
+	const { td, tbody } = counters
+	act(() => {
+		table.batch.resetRow('11')
+	})
+	expect(table.batch.getPendingCount()).toBe(499)
+	expect(counters.td).toBe(td)
+	expect(counters.tbody).toBe(tbody)
+})

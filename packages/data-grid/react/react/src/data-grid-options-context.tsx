@@ -67,7 +67,9 @@ type AnyDefaultOptions = DataGridDefaultOptions<GridFeatures, object>
  * `TConfig` with `TKey` made optional — relaxes the callbacks that are required on an
  * instance config but cannot be supplied by a shared defaults layer.
  */
-type PartialBy<TConfig, TKey extends keyof TConfig> = Omit<TConfig, TKey> & Partial<Pick<TConfig, TKey>>
+type PartialBy<TConfig, TKey extends keyof TConfig> = TConfig extends unknown
+	? Omit<TConfig, TKey> & Partial<Pick<TConfig, TKey>>
+	: never
 
 /** Untyped record view used when handing options to the row-agnostic {@link deepMerge}. */
 type OptionsRecord = Record<string, unknown>
@@ -130,6 +132,28 @@ function joinLayoutClassNames(
  */
 function mergeOptionLayers(base: OptionsRecord, over: OptionsRecord): OptionsRecord {
 	const merged = mergeGridDefaults(base, over)
+	// Preserve presentation defaults across a strategy switch. Leave conflicts
+	// written together intact so the core validator rejects them.
+	for (const key of ['creating', 'editing', 'deleting']) {
+		const local = over[key] as OptionsRecord | undefined
+		if (!local || typeof local !== 'object') continue
+		const handler = key === 'deleting' ? 'onDelete' : 'onSave'
+		const resolved = { ...(merged[key] as OptionsRecord) }
+		merged[key] = resolved
+		if (local.batch === true) {
+			if (local[handler] === undefined) Reflect.deleteProperty(resolved, handler)
+			const bulk = resolved.bulk
+			if (bulk && typeof bulk === 'object' && !(local.bulk as OptionsRecord | undefined)?.onDelete) {
+				const options = { ...bulk } as OptionsRecord
+				delete options.onDelete
+				resolved.bulk = options
+			}
+		} else if (typeof local[handler] === 'function' || local.batch === false) {
+			delete resolved.batch
+			if (key === 'deleting' && local.bulk === undefined && (base[key] as OptionsRecord | undefined)?.batch === true)
+				delete resolved.bulk
+		}
+	}
 	if (over.features !== undefined) merged.features = over.features
 	const classNames = joinLayoutClassNames(
 		(base.layout as LayoutRecord | undefined)?.classNames,

@@ -2,6 +2,7 @@ import { ColumnFormMode, resolveColumnFormConfig } from '../../column/resolve-fo
 import { DEFAULT_VALIDATE_DEBOUNCE_MS } from '../../defaults'
 import { assignTableInstanceData, readOwnSlice, writeOwnSlice } from '../../feature-state'
 import { gridWriteContext } from '../../write-context'
+import { batchInternalsOf } from '../batch/internal'
 import { abortChecks, checkValues, commitClosed, commitInFlight, runCommit, trackCommit } from '../form'
 import {
 	abortFormWork,
@@ -12,6 +13,12 @@ import {
 	runFieldValidation,
 	scheduleFieldValidation,
 } from '../form/form-work'
+import {
+	assertFieldMappingCurrent,
+	captureWritableFieldMapping,
+	mapDomainValuesToForm,
+	mapFormValuesToDomain,
+} from '../form-fields'
 import { CommitStatus, runValidator, ValidateOn } from '../validation'
 
 import type { FormColumnMeta, ResolvedColumnFormConfig } from '../../column/resolve-form-config'
@@ -77,6 +84,8 @@ const DEFAULT_VALIDATE_ON: ValidateOn = ValidateOn.Submit
 
 export type CreatingState = {
 	isOpen: boolean
+	/** The staged create being revised, when this form edits a batch preview. */
+	tempId?: string | undefined
 	values: Record<string, unknown>
 	/**
 	 * The seed the form opened with — column `creating.defaultValue`s under the table's
@@ -109,7 +118,7 @@ export const CreatingMode = {
 
 export type CreatingMode = (typeof CreatingMode)[keyof typeof CreatingMode]
 
-export type CreatingConfig<TData> = FeatureToggle & {
+type CreatingConfigBase<TData> = FeatureToggle & {
 	/** How the create flow behaves. Default: {@link CreatingMode.Row}. */
 	mode?: CreatingMode
 	validate?: ValidateConfig<TData>
@@ -132,14 +141,21 @@ export type CreatingConfig<TData> = FeatureToggle & {
 	 * The function form is detected with `typeof === 'function'`.
 	 */
 	defaultValues?: Partial<TData> | ((ctx: CreateDefaultValuesContext<TData>) => Partial<TData>)
-	/**
-	 * Called when the user commits the create form. Return nothing for
-	 * synchronous handlers, a `Promise` for async work. Throw
-	 * {@link ValidationError} from inside to surface server-side validation
-	 * errors back into the form state.
-	 */
-	onSave: (ctx: CreatingSaveContext<TData>) => void | Promise<void>
 }
+export type CreatingConfig<TData> = CreatingConfigBase<TData> &
+	(
+		| { batch: true; onSave?: never }
+		| {
+				batch?: false
+				/**
+				 * Called when the user commits the create form. Return nothing for
+				 * synchronous handlers, a `Promise` for async work. Throw
+				 * {@link ValidationError} from inside to surface server-side validation
+				 * errors back into the form state.
+				 */
+				onSave: (ctx: CreatingSaveContext<TData>) => void | Promise<void>
+		  }
+	)
 
 export type CreatingApi<TData = unknown> = {
 	start: () => void
@@ -190,7 +206,11 @@ export type CreatingApi<TData = unknown> = {
  */
 // `| undefined` explicitly: under `exactOptionalPropertyTypes` a bare `form?:` could not be
 // cleared by assignment, and clearing them is what `cancel` and `resetTableInstanceData` do.
-export type CreatingAbortBox = FormWorkBox
+type BatchForm = { mapping: ReturnType<typeof captureWritableFieldMapping>; passthrough: Record<string, unknown> }
+export type CreatingAbortBox = FormWorkBox & {
+	batchForm?: BatchForm | undefined
+	immediateSave?: CreatingConfig<RowData>['onSave']
+}
 
 declare module '@tanstack/table-core' {
 	// Declaration merging needs interfaces; these are the shapes upstream declares as such.
@@ -241,6 +261,7 @@ declare module '@tanstack/table-core' {
  */
 const INITIAL_STATE: CreatingState = Object.freeze({
 	isOpen: false,
+	tempId: undefined,
 	values: Object.freeze({}),
 	initialValues: Object.freeze({}),
 	errors: Object.freeze({}),
@@ -262,7 +283,10 @@ type CreatingColumnMeta = {
 	isSystemColumn?: boolean | undefined
 }
 
-type CreatingColumn = { id: string; columnDef: { meta?: CreatingColumnMeta | undefined } }
+type CreatingColumn = {
+	id: string
+	columnDef: { accessorKey?: string | undefined; meta?: CreatingColumnMeta | undefined }
+}
 
 /**
  * A table, as this feature's free functions see it.
@@ -272,7 +296,7 @@ type CreatingColumn = { id: string; columnDef: { meta?: CreatingColumnMeta | und
  * the API object capture it from a `createTable` closure that no longer exists in v9.
  */
 type CreatingTable = AnyTable & {
-	getAllColumns: () => CreatingColumn[]
+	getAllLeafColumns: () => CreatingColumn[]
 }
 
 /**
@@ -315,7 +339,7 @@ function writeCreating(table: AnyTable, patch: Partial<CreatingState>): void {
 }
 
 function columnMeta(table: CreatingTable, columnId: string): CreatingColumnMeta | undefined {
-	return (gridWriteContext(table)?.columns ?? table.getAllColumns()).find((c) => c.id === columnId)?.columnDef.meta
+	return (gridWriteContext(table)?.columns ?? table.getAllLeafColumns()).find((c) => c.id === columnId)?.columnDef.meta
 }
 
 /**
@@ -384,14 +408,12 @@ function scheduleChangeValidation(table: CreatingTable, columnId: string): void 
  * Runs on every start() — the resolved values are a snapshot of the table as it is
  * when the form opens, not of how it was constructed.
  */
-function resolveDefaultValues(table: CreatingTable): Record<string, unknown> {
-	// The two context types name `Table`, which this feature can no longer name at v9 arity from
-	// inside a hook; the table is restated as the context's own field type at the one point it is
-	// handed to a consumer's callback, so the public shape stays the thing being satisfied.
-	const asContextTable = table as unknown as CreateDefaultValueContext<RowData>['table']
-
+function resolveColumnDefaults(
+	table: CreatingTable,
+	asContextTable: CreateDefaultValueContext<RowData>['table'],
+): Record<string, unknown> {
 	const fromColumns: Record<string, unknown> = {}
-	for (const col of gridWriteContext(table)?.columns ?? table.getAllColumns()) {
+	for (const col of gridWriteContext(table)?.columns ?? table.getAllLeafColumns()) {
 		const meta = col.columnDef.meta
 		if (!col.id || meta?.isSystemColumn) continue
 		const creating = meta?.creating
@@ -407,25 +429,85 @@ function resolveDefaultValues(table: CreatingTable): Record<string, unknown> {
 				: defaultValue
 	}
 
+	return fromColumns
+}
+
+function resolveTableDefaults(
+	table: CreatingTable,
+	asContextTable: CreateDefaultValuesContext<RowData>['table'],
+): Record<string, unknown> {
 	const fromTable = creatingOption(table)?.defaultValues
-	if (fromTable === undefined) return fromColumns
+	if (fromTable === undefined) return {}
 	// CreatingConfig is instantiated with RowData (= any) inside the feature, so the
 	// resolved patch widens to `any` here — narrow it back before merging.
-	const resolved = (typeof fromTable === 'function' ? fromTable({ table: asContextTable }) : fromTable) as Record<
-		string,
-		unknown
-	>
-	return { ...fromColumns, ...resolved }
+	return (typeof fromTable === 'function' ? fromTable({ table: asContextTable }) : fromTable) as Record<string, unknown>
+}
+
+function resolveDefaultValues(table: CreatingTable): Record<string, unknown> {
+	const asContextTable = table as unknown as CreateDefaultValueContext<RowData>['table']
+	return {
+		...resolveColumnDefaults(table, asContextTable),
+		...resolveTableDefaults(table, asContextTable),
+	}
+}
+
+function resolveBatchDefaultValues(
+	table: CreatingTable,
+	mapping: ReturnType<typeof captureWritableFieldMapping>,
+): { values: Record<string, unknown>; passthrough: Record<string, unknown> } {
+	const asContextTable = table as unknown as CreateDefaultValueContext<RowData>['table']
+	const mapped = mapDomainValuesToForm(resolveTableDefaults(table, asContextTable), mapping)
+	return {
+		values: { ...resolveColumnDefaults(table, asContextTable), ...mapped.values },
+		passthrough: mapped.passthrough,
+	}
+}
+
+function readBatchDraft(table: CreatingTable, id: string) {
+	return (
+		table as CreatingTable & { batch?: { getRowValues: (id: string) => Record<string, unknown> | undefined } }
+	).batch?.getRowValues(id)
 }
 
 /** The one table member this feature installs — a namespace object, not a method. */
 function createCreatingApi(table: CreatingTable): CreatingApi<RowData> {
+	const isBatch = () => creatingOption(table)?.batch === true
+	const currentMapping = () =>
+		captureWritableFieldMapping(gridWriteContext(table)?.columns ?? table.getAllLeafColumns(), ColumnFormMode.Creating)
+	// The permanent row may receive input without an explicit start().
+	function seedPinRow() {
+		const box = abortBox(table)
+		if (box.batchForm || box.immediateSave || creatingOption(table)?.mode !== CreatingMode.PinRow) return
+		if (!isBatch()) {
+			box.immediateSave = creatingOption(table)?.onSave
+			return
+		}
+		const mapping = currentMapping()
+		const { values, passthrough } = resolveBatchDefaultValues(table, mapping)
+		box.batchForm = { mapping, passthrough }
+		writeCreating(table, { initialValues: values, values })
+	}
 	return {
-		start: () => {
-			abortFormWork(abortBox(table))
-			const seed = resolveDefaultValues(table)
+		start: (tempId?: string) => {
+			if (tempId === undefined && readCreating(table).tempId !== undefined) return
+			if (tempId !== undefined && !batchInternalsOf(table)?.canEditCreated(tempId)) throw new Error('Draft unavailable')
+			const box = abortBox(table)
+			abortFormWork(box)
+			let seed: Record<string, unknown>
+			box.immediateSave = creatingOption(table)?.onSave
+			if (isBatch() || tempId !== undefined) {
+				const mapping = currentMapping()
+				const draft = tempId === undefined ? undefined : readBatchDraft(table, tempId)
+				const defaults = draft ? mapDomainValuesToForm(draft, mapping) : resolveBatchDefaultValues(table, mapping)
+				seed = defaults.values
+				box.batchForm = { mapping, passthrough: defaults.passthrough }
+			} else {
+				box.batchForm = undefined
+				seed = resolveDefaultValues(table)
+			}
 			writeCreating(table, {
 				isOpen: true,
+				tempId,
 				values: seed,
 				initialValues: seed,
 				errors: {},
@@ -442,6 +524,8 @@ function createCreatingApi(table: CreatingTable): CreatingApi<RowData> {
 
 		cancel: () => {
 			abortFormWork(abortBox(table))
+			abortBox(table).immediateSave = undefined
+			abortBox(table).batchForm = undefined
 			// Values reset to empty, not to the defaults: the form is closed at this point
 			// and the next start() re-applies them.
 			writeCreating(table, { ...INITIAL_STATE, initialValues: Object.freeze({}) })
@@ -449,6 +533,7 @@ function createCreatingApi(table: CreatingTable): CreatingApi<RowData> {
 
 		commit: (options) => {
 			const config = creatingOption(table)
+			seedPinRow()
 			const state = readCreating(table)
 			if (!config || (!state.isOpen && config.mode !== CreatingMode.PinRow)) return commitClosed()
 			// UI invariant — a second click is a no-op, and gets the first click's outcome.
@@ -456,6 +541,7 @@ function createCreatingApi(table: CreatingTable): CreatingApi<RowData> {
 				return commitInFlight(abortBox(table))
 			}
 
+			const form = abortBox(table).batchForm
 			const c = beginFormWork(abortBox(table))
 			const values = options?.values ?? state.values
 			writeCreating(table, {
@@ -472,12 +558,26 @@ function createCreatingApi(table: CreatingTable): CreatingApi<RowData> {
 					values,
 					validate: config.validate,
 					validateContext: { signal: c.signal },
-					save: (signal) => config.onSave({ values, signal }),
+					save: (signal) => {
+						if (form) {
+							const batch = batchInternalsOf(table)
+							if (!batch) throw new Error('Batch create requires a staged form and batchFeature')
+							const { mapping, passthrough } = form
+							assertFieldMappingCurrent(mapping, currentMapping(), ColumnFormMode.Creating)
+							batch.stageCreated(mapFormValuesToDomain(values, mapping, passthrough), state.tempId)
+							return
+						}
+						const save = config.onSave ?? abortBox(table).immediateSave
+						if (!save) throw new Error('Missing create handler')
+						return save({ values, signal })
+					},
 					write: (patch) => {
 						writeCreating(table, patch)
 					},
 					close: () => {
 						abortChecks(abortBox(table))
+						abortBox(table).immediateSave = undefined
+						abortBox(table).batchForm = undefined
 						// Reset to closed/empty state on success
 						writeCreating(table, { ...INITIAL_STATE, initialValues: Object.freeze({}) })
 					},
@@ -486,6 +586,7 @@ function createCreatingApi(table: CreatingTable): CreatingApi<RowData> {
 		},
 
 		setValue: (key, value) => {
+			seedPinRow()
 			writeOwnSlice(table, 'creating', (prev) => {
 				const { [key]: _removed, ...remainingErrors } = prev.errors
 				return {
@@ -501,6 +602,7 @@ function createCreatingApi(table: CreatingTable): CreatingApi<RowData> {
 		},
 
 		setValues: (patch) => {
+			seedPinRow()
 			writeOwnSlice(table, 'creating', (prev) => ({
 				...prev,
 				values: { ...prev.values, ...(patch as Record<string, unknown>) },
@@ -589,7 +691,7 @@ export const creatingFeature: TableFeature = {
 		// Not a hand-written cast: `assignTableInstanceData` checks both member names against the
 		// `Table_FeatureMap` entry above, so a misspelled one cannot install silently.
 		assignTableInstanceData('creatingFeature', table, {
-			creating: createCreatingApi(table),
+			creating: createCreatingApi(table as unknown as CreatingTable),
 			_creatingAbort: {},
 		})
 	},
@@ -603,6 +705,8 @@ export const creatingFeature: TableFeature = {
 	//
 	// Behaviour v8 did not have — the controller lived in a closure with no reset hook to reach it.
 	resetTableInstanceData: (table) => {
+		abortBox(table).immediateSave = undefined
+		abortBox(table).batchForm = undefined
 		abortFormWork(abortBox(table))
 	},
 }

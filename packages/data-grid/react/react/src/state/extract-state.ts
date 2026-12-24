@@ -1,4 +1,4 @@
-import { DEFAULT_STATE_KEYS, DRAFT_STATE_KEY } from './state-keys'
+import { DEFAULT_STATE_KEYS, DRAFT_STATE_KEY, PERSISTABLE_STATE_KEYS } from './state-keys'
 
 import type { DataGridState, DataGridStateOptions, PersistableSliceKey, PersistableStateKey } from './state-keys'
 import type { GridFeatures } from '../types'
@@ -31,6 +31,7 @@ export function pickState(
 ): DataGridState {
 	const out: DataGridState = {}
 	for (const key of keys) {
+		if (!PERSISTABLE_STATE_KEYS.includes(key)) continue
 		if (key === DRAFT_STATE_KEY) {
 			if (isDraftDirty) out.draft = pickDraft(state)
 			continue

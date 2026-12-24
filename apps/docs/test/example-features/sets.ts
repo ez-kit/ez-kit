@@ -54,6 +54,7 @@ export const REQUIRED_BY_OPTION: Readonly<Record<string, readonly string[]>> = {
 	selection: ['rowSelectionFeature'],
 	expanding: ['rowExpandingFeature', 'expandedRowModel'],
 	resizing: ['columnResizingFeature'],
+	batch: ['batchFeature'],
 	editing: ['editingFeature'],
 	creating: ['creatingFeature'],
 	deleting: ['deletingFeature'],

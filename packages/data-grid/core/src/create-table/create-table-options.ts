@@ -160,6 +160,7 @@ const REQUIRED_FEATURE = {
 	resizing: 'columnResizingFeature',
 	editing: 'editingFeature',
 	creating: 'creatingFeature',
+	batch: 'batchFeature',
 	deleting: 'deletingFeature',
 	draft: 'draftFeature',
 	// Checked against the paragraph above before it was added, and it passes for the same reason
@@ -643,6 +644,43 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 	const deletingCfg = featureConfig(config.deleting)
 	validateBulkDeletingConfig(deletingCfg)
 
+	// Validate the resolved options here so React and headless callers share the
+	// same write boundary, including callers without TypeScript.
+	const bulk = deletingCfg?.bulk
+	const bulkHandler = typeof bulk === 'object' ? bulk.onDelete : undefined
+	if (creatingCfg?.batch || editingCfg?.batch || deletingCfg?.batch) {
+		if (typeof config.batch?.onApply !== 'function' || typeof config.getRowId !== 'function') {
+			throw new Error('[data-grid] Staged operations require batch.onApply and a stable getRowId')
+		}
+		if (
+			(creatingCfg?.batch && Object.hasOwn(creatingCfg, 'onSave')) ||
+			(editingCfg?.batch && Object.hasOwn(editingCfg, 'onSave')) ||
+			(deletingCfg?.batch && (Object.hasOwn(deletingCfg, 'onDelete') || bulkHandler !== undefined))
+		) {
+			throw new Error('[data-grid] A staged operation cannot also have an immediate handler')
+		}
+		if (creatingCfg?.batch || editingCfg?.batch) {
+			const seen = { creating: new Set<string>(), editing: new Set<string>() }
+			config.columns.forEach(function check(column): void {
+				if (column.columns) {
+					column.columns.forEach(check)
+					return
+				}
+				for (const operation of ['creating', 'editing'] as const) {
+					const staged = operation === 'creating' ? creatingCfg?.batch : editingCfg?.batch
+					if (!staged || column[operation] === false) continue
+					const key = column.accessorKey
+					if (!key || key.includes('.') || seen[operation].has(key)) {
+						throw new Error(
+							`[data-grid] Staged ${operation} requires a unique direct field. Set ${operation}: false on column "${column.id ?? key ?? '?'}".`,
+						)
+					}
+					seen[operation].add(key)
+				}
+			})
+		}
+	}
+
 	const hasSorting = isFeatureEnabled(config.sorting)
 	const hasColumnFiltering = isFeatureEnabled(config.filtering)
 	const hasGlobalFiltering = isFeatureEnabled(config.globalFiltering)
@@ -656,7 +694,8 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 	// the pencil there calls `editing.start(rowId)`, which is the row flow and opens nothing in
 	// this mode. So it is not a reason to mount the actions column, nor to reserve its width.
 	const hasRowEditAction = hasEditing && editingCfg?.mode !== EditingMode.Cell
-	const hasDeleting = isFeatureEnabled(config.deleting)
+	const hasDeleting =
+		deletingCfg?.batch === true || typeof deletingCfg?.onDelete === 'function' || config.deleting === true
 	const hasInlineCreating = isFeatureEnabled(config.creating) && creatingCfg?.mode !== CreatingMode.Modal
 	const hasPinRowCreating = hasInlineCreating && creatingCfg?.mode === CreatingMode.PinRow
 
@@ -708,12 +747,31 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 	}
 
 	// ── row identity ─────────────────────────────────────────────────────────
-	const getRowId =
+	const resolveRowId =
 		config.getRowId ??
 		((row: TRow, index: number): string => {
 			const id = (row as Record<string, unknown>).id
 			return id != null ? String(id) : String(index)
 		})
+
+	// Both the core model and row ordering traverse each new page from index zero.
+	// Check IDs in that pass so a refresh never compares against a prior page.
+	const pageIds = config.batch ? new Map<string, number>() : undefined
+	const getRowId = pageIds
+		? (row: TRow, index: number) => {
+				const id = resolveRowId(row, index)
+				if (typeof id !== 'string' || !id || id.startsWith('__ez_batch_created_'))
+					throw new Error('[data-grid] Batch row IDs must be nonempty and outside the temporary ID namespace')
+				if (index === 0) pageIds.clear()
+				const previous = pageIds.get(id)
+				if (previous !== undefined && previous !== index)
+					throw new Error(
+						`[data-grid] Duplicate batch row ID "${id}" at indexes ${String(previous)} and ${String(index)}`,
+					)
+				pageIds.set(id, index)
+				return id
+			}
+		: resolveRowId
 
 	// ── operators ────────────────────────────────────────────────────────────
 	// The table-wide switch every column falls back to. `undefined` is a third state — neither on
@@ -1440,6 +1498,7 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 		// each feature declaration-merges `TableOptions_FeatureMap` in its own task.
 		...(rowOrderingCfg ? { rowOrdering: rowOrderingCfg } : {}),
 		...(creatingCfg ? { creating: creatingCfg } : {}),
+		...(config.batch && 'batchFeature' in registeredFeatures ? { batch: config.batch } : {}),
 		...(editingCfg ? { editing: editingCfg } : {}),
 		...(deletingCfg ? { deleting: deletingCfg } : {}),
 		// As written, not resolved: a cell resolves it against its own column, and a manual flash on

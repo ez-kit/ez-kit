@@ -100,6 +100,7 @@ export {
 // table APIs under its own key in the corresponding `*_FeatureMap`, so a feature left out of a
 // table's set contributes neither behaviour nor types.
 export { loadingFeature, type LoadingState } from './loading'
+export { batchFeature, type BatchApi, type BatchChanges, type BatchConfig, type BatchState } from './batch'
 export {
 	cellFlashingFeature,
 	type ColumnFlashingConfig,

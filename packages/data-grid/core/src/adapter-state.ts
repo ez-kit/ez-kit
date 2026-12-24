@@ -75,6 +75,10 @@ function normalizeControlledState(
 	previous: ErasedState | undefined,
 	next: ErasedState | undefined,
 ): ErasedState | undefined {
+	if (next && Object.hasOwn(next, 'batch')) {
+		next = { ...next }
+		Reflect.deleteProperty(next, 'batch')
+	}
 	const loading = next?.loading
 	if (next === undefined || typeof loading !== 'object' || loading === null) return next
 	const completed = completeLoading(loading)

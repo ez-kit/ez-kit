@@ -11,6 +11,7 @@ import { renderActionIcon } from '../icons'
 
 import type {
 	ActionBarDraftSection,
+	ActionBarBatchSection,
 	ActionBarProps,
 	ActionBarSelectionSection,
 	GridMenuItem,
@@ -159,6 +160,7 @@ function SelectionSection({ selection }: { selection: ActionBarSelectionSection 
 					onClick={selection.onDelete}
 				>
 					{messages.selection.delete}
+					{selection.deleteCount !== undefined && ' (' + String(selection.deleteCount) + ')'}
 				</Button>
 			)}
 
@@ -302,11 +304,76 @@ function DraftSection({ draft }: { draft: ActionBarDraftSection }) {
  * this kit never puts in the DOM. HeroUI keeps its own copy because HeroUI's bar does portal to
  * a fixed overlay; the divergence is real, not an oversight.
  */
-export function ActionBar({ open, variant, selection, draft }: ActionBarProps) {
+function BatchSection({ batch }: { batch: ActionBarBatchSection }) {
+	const messages = useGridMessages().batch
+	return (
+		<div
+			role='group'
+			data-slot='action-bar-batch'
+			onKeyDownCapture={(event) => {
+				if (event.key !== 'Escape' || !batch.reviewOpen) return
+				event.preventDefault()
+				event.stopPropagation()
+				batch.onCloseReview()
+				event.currentTarget.querySelector<HTMLElement>('[data-slot="action-bar-review"]')?.focus()
+			}}
+			aria-label={messages.summary({ count: batch.pending })}
+			className='relative flex items-center gap-2'
+		>
+			<span data-slot='action-bar-batch-count'>{messages.summary({ count: batch.pending })}</span>
+			<Button
+				variant='outline'
+				size='sm'
+				data-slot='action-bar-review'
+				aria-expanded={batch.reviewOpen}
+				onClick={batch.reviewOpen ? batch.onCloseReview : batch.onReview}
+			>
+				{batch.reviewOpen ? messages.closeReview : messages.review}
+			</Button>
+			{batch.reviewOpen && (
+				<div
+					className='absolute z-50 max-h-80 w-80 max-w-full overflow-auto rounded-lg border bg-background p-3 shadow-lg'
+					data-slot='batch-popover'
+				>
+					{batch.review}
+				</div>
+			)}
+			<Button
+				variant='ghost'
+				size='sm'
+				data-slot='action-bar-batch-reset'
+				disabled={batch.isApplying}
+				onClick={batch.onReset}
+			>
+				{messages.reset}
+			</Button>
+			<Button
+				variant='default'
+				size='sm'
+				data-slot='action-bar-batch-apply'
+				disabled={!batch.canApply || batch.isApplying}
+				aria-busy={batch.isApplying}
+				onClick={batch.onApply}
+			>
+				{messages.apply}
+			</Button>
+			{batch.error && (
+				<span
+					role='alert'
+					data-slot='action-bar-batch-error'
+				>
+					{batch.error}
+				</span>
+			)}
+		</div>
+	)
+}
+
+export function ActionBar({ open, variant, selection, draft, batch }: ActionBarProps) {
 	// While the bar closes there is, by definition, nothing to act on — but the chrome stays so
 	// the floating variant can animate out with its last count. Beside a pending draft a zero
 	// count is not that case: it would put an empty chip and a Delete button next to the draft.
-	const showSelection = selection !== undefined && (selection.count > 0 || draft === undefined)
+	const showSelection = selection !== undefined && (selection.count > 0 || (draft === undefined && batch === undefined))
 	const showDraft = draft !== undefined
 
 	const pendingAttributes =
@@ -338,6 +405,8 @@ export function ActionBar({ open, variant, selection, draft }: ActionBarProps) {
 					<DraftSection draft={draft} />
 				</div>
 			)}
+			{batch && (showSelection || showDraft) && <Separator />}
+			{batch && <BatchSection batch={batch} />}
 		</>
 	)
 

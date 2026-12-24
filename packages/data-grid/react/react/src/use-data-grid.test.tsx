@@ -86,6 +86,32 @@ describe('useDataGrid', () => {
 		expect(result.current.getRowModel().rows).toHaveLength(2)
 	})
 
+	it('aborts in-flight deletes when the hook-owned table unmounts', () => {
+		let signal: AbortSignal | undefined
+		const { result, unmount } = renderHook(() =>
+			useDataGrid({
+				features: TEST_FEATURES,
+				data: USERS,
+				columns: COLUMNS,
+				deleting: {
+					onDelete: ({ signal: requestSignal }) => {
+						signal = requestSignal
+						return new Promise<void>(() => undefined)
+					},
+				},
+			}),
+		)
+		const id = result.current.getRowModel().rows[0]?.id ?? '0'
+
+		act(() => {
+			void result.current.deleting.delete(id)
+		})
+		expect(signal?.aborted).toBe(false)
+
+		unmount()
+		expect(signal?.aborted).toBe(true)
+	})
+
 	// The identity contract, which survived the move to `useTable` even though the object under it
 	// did not. `useTable` returns a fresh `useMemo(() => ({ ...table, options, state }))` on every
 	// render; `useDataGrid` holds one view in a ref and refreshes it from that, so what a caller
