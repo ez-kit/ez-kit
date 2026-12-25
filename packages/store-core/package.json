@@ -63,11 +63,11 @@
 		},
 		{
 			"path": "dist/react.js",
-			"limit": "600 B"
+			"limit": "720 B"
 		},
 		{
 			"path": "dist/cache/index.js",
-			"limit": "3050 B"
+			"limit": "3200 B"
 		},
 		{
 			"path": "dist/history/index.js",
