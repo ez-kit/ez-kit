@@ -11,7 +11,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { PACKAGE_TAG } from '../package-tag'
 
-import type { ControlledConfig, StoreId } from '@ez-kit/store-core'
+import type { ControlledConfig, ProviderPersistOptions, StoreId } from '@ez-kit/store-core'
 import type { ExtractState, StoreApi } from 'zustand/vanilla'
 
 const missingProviderError = (name: string): string => `${PACKAGE_TAG} Missing Provider for ${name}`
@@ -46,6 +46,7 @@ type ProviderProps<TDefaultValue, TState> = (undefined extends TDefaultValue
 	value?: Partial<TState>
 	onValueChange?: (value: Partial<TState>) => void
 	address?: StoreId
+	persist?: ProviderPersistOptions
 }
 
 type SelectedProps<TStore extends StoreApi<unknown>, TSelected> = {
@@ -183,7 +184,7 @@ export function createContextStore<TStore extends StoreApi<unknown>, TDefaultVal
 			}
 		}
 
-		useCapabilities(store, services, props.address ?? storeId)
+		useCapabilities(store, services, props.address ?? storeId, props.persist)
 
 		useLayoutEffect(() => {
 			const isInitialSync = !hasSyncedInitialRef.current

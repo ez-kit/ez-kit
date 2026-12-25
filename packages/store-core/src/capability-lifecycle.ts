@@ -22,7 +22,7 @@ export function setupCapabilities<T extends object>(
 	instance: T,
 	plugins: readonly StorePlugin<T>[],
 	context: PluginContext,
-	phase: 'setup' | 'observe' = 'setup',
+	phase: 'setup' | 'observe' | 'observeUrl' = 'setup',
 ): PluginCleanup[] {
 	const cleanups: PluginCleanup[] = []
 	try {

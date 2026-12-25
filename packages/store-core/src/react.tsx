@@ -1,12 +1,12 @@
 'use client'
 
-import { createContext, useContext, useEffect, type ReactElement, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, type ReactElement, type ReactNode } from 'react'
 
 import { capabilitiesOf } from './capability'
 import { collectCapabilityCleanupErrors, setupCapabilities, throwCapabilityCleanupErrors } from './capability-lifecycle'
 import { createServiceRegistry, type ServiceRegistry } from './service'
 
-import type { PluginContext } from './plugin'
+import type { PluginContext, ProviderPersistOptions } from './plugin'
 import type { StoreId } from './store-id'
 
 /** Shared empty registry — used as the default when no `ServicesProvider` is mounted above a consumer. */
@@ -50,17 +50,44 @@ const IS_SERVER = typeof window === 'undefined'
  * Lives here rather than in each binding package because the sequencing is the contract: `setup`
  * runs in an effect (never during render), in attachment order, with cleanup in reverse order.
  */
-export function useCapabilities(store: object, services: ServiceRegistry, id: StoreId): void {
-	for (const plugin of capabilitiesOf(store)) plugin.seedRender?.(store, { services, id, isServer: IS_SERVER })
+export function useCapabilities(
+	store: object,
+	services: ServiceRegistry,
+	id: StoreId,
+	persist?: ProviderPersistOptions,
+): void {
+	const context = { services, id, isServer: IS_SERVER }
+	for (const plugin of capabilitiesOf(store)) plugin.seedRender?.(store, context)
+	useUrlPersistence(store, context, persist)
 	useEffect(() => {
 		const plugins = capabilitiesOf(store)
 		if (plugins.length === 0) return
-		const context: PluginContext = { services, id, isServer: IS_SERVER }
-		const cleanups = setupCapabilities(store, plugins, context)
+		const cleanups = setupCapabilities(store, plugins, { services, id, isServer: IS_SERVER })
 		return () => {
 			throwCapabilityCleanupErrors(collectCapabilityCleanupErrors(cleanups))
 		}
 		// `id` is a per-factory constant, stable by construction.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [store, services])
+}
+
+const useProviderLayoutEffect = IS_SERVER ? useEffect : useLayoutEffect
+
+/** Connect Provider-scoped URL persistence for the committed lifetime of this Provider. */
+export function useUrlPersistence(
+	store: object,
+	context: PluginContext,
+	options: ProviderPersistOptions | undefined,
+): void {
+	const enabled = options?.url !== false
+	useProviderLayoutEffect(() => {
+		if (!enabled || context.isServer) return
+		const plugins = capabilitiesOf(store)
+		if (!plugins.some((plugin) => plugin.observeUrl !== undefined)) return
+		const cleanups = setupCapabilities(store, plugins, context, 'observeUrl')
+		return () => {
+			throwCapabilityCleanupErrors(collectCapabilityCleanupErrors(cleanups))
+		}
+		// Store addresses remount their Provider when the serialized identity changes.
+	}, [store, context.services, enabled])
 }

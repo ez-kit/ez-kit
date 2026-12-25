@@ -153,7 +153,7 @@ export function createSnapshotController<Store extends object, State extends obj
 		if (dirty.size > 0) schedule()
 	}
 
-	function enqueue(remove = resetFence !== undefined): Promise<void> {
+	function enqueue(remove = resetFence !== undefined, writeOnConnect?: PersistBinding<object>['write']): Promise<void> {
 		if (remove && resetOperation) return resetOperation
 		const target = binding
 		if (!target) return Promise.reject(new Error('Persistence is disconnected'))
@@ -180,7 +180,8 @@ export function createSnapshotController<Store extends object, State extends obj
 				if (authoritative && readGeneration !== readId) return
 				if (!remove && generation === connection && !writeAllowed)
 					throw status.error === null ? new Error('Persistence write is blocked') : asError(status.error)
-				if (value) await target.write({ state: value, version }, origin)
+				if (value && writeOnConnect) await writeOnConnect({ state: value, version }, origin)
+				else if (value) await target.write({ state: value, version }, origin)
 				else await target.remove(origin)
 				if (generation !== connection) return
 				if (remove) {
@@ -376,7 +377,7 @@ export function createSnapshotController<Store extends object, State extends obj
 		failConnection: (error: unknown) => {
 			update({ restore: 'error', error })
 		},
-		prepare(key: string, routeBinding?: PersistBinding<object>) {
+		prepare(key: string, routeBinding?: PersistBinding<object>, writeOnConnect?: PersistBinding<object>['write']) {
 			if (binding) throw new Error('Persistence is already connected')
 			const storage = options.storage
 			const target =
@@ -399,7 +400,12 @@ export function createSnapshotController<Store extends object, State extends obj
 						unsubscribeSource = target.subscribe?.((sender) => {
 							if (sender !== origin && resetFence === undefined) void restore()
 						})
-						void restore()
+						if (writeOnConnect) {
+							writeAllowed = true
+							dirty.set('', ++revision)
+							update({ restore: 'ready', writeBlocked: null, error: null })
+							void enqueue(false, writeOnConnect).catch(() => undefined)
+						} else void restore()
 					} catch (error) {
 						update({ restore: 'error', error })
 					}

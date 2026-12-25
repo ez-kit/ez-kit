@@ -21,7 +21,7 @@ import { withScalarRangeFilters } from './scalar-range-filters'
 
 import type { ColumnDef, SystemColumnDef } from '../column/types'
 import type { ColumnInvariants, ColumnStateApi } from '../column-state'
-import type { DraftApplyHandlers } from '../features/deferred-apply'
+import type { AppliedState, DraftApplyHandlers } from '../features/deferred-apply'
 import type { OperatorsConfig } from '../features/operators'
 import type { RowActionsConfig } from '../features/row-actions'
 import type {
@@ -497,6 +497,7 @@ type FeatureOnChangeHandlers = {
  * declares it needs plus the readonly atom the handler reads the previous slice from.
  */
 export type StateHandlerTable = {
+	readonly setPageIndex?: (index: number) => void
 	readonly options: { readonly atoms?: object | undefined }
 	readonly _reactivity: { batch: (fn: () => void) => void }
 	readonly getCoreRowModel: () => { rowsById: Record<string, { original: object }> }
@@ -531,7 +532,7 @@ function buildSliceHandler<TSlice>(
 	key: string,
 	notify: ((next: TSlice) => void) | undefined,
 	constrain?: (next: TSlice) => TSlice,
-	afterWrite?: () => void,
+	afterWrite?: (changed: boolean) => void,
 ): StateChangeHandler | undefined {
 	if (notify === undefined && constrain === undefined && afterWrite === undefined) return undefined
 	// A slice exists only when its feature is registered. Without the base atom there is
@@ -556,7 +557,7 @@ function buildSliceHandler<TSlice>(
 		else
 			table._reactivity.batch(() => {
 				write(next)
-				afterWrite()
+				afterWrite(next !== prev)
 			})
 		// Reference comparison, as the state funnel did: `setStateSlice` hands us an updater
 		// that returns the *current* reference for a structural no-op, so an unchanged slice
@@ -647,6 +648,8 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 	const hasColumnFiltering = isFeatureEnabled(config.filtering)
 	const hasGlobalFiltering = isFeatureEnabled(config.globalFiltering)
 	const hasPagination = isFeatureEnabled(config.pagination)
+	const shouldAutoResetPageIndex =
+		hasPagination && paginationCfg?.mode !== PaginationMode.Infinite && paginationCfg?.autoResetPageIndex !== false
 	const hasSelection = isFeatureEnabled(config.selection)
 	const hasExpanding = isFeatureEnabled(config.expanding)
 	const hasGrouping = isFeatureEnabled(config.grouping)
@@ -1415,6 +1418,11 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 		// Written on every call, never spread conditionally: `useTable` merges new options over the
 		// previous ones, so an omitted key would keep the value an earlier mode left behind.
 		manualPagination: !isClientPaged,
+		// Criteria resets are owned by the grid so applied filter/sort changes can
+		// reset pageIndex in the same store batch, including in manual server mode. Native resets
+		// also fire for data/model changes and are suppressed for manual pagination.
+		autoResetPageIndex: false,
+		gridAutoResetPageIndex: shouldAutoResetPageIndex,
 		// The server's total, for manual mode only. When rowCount is provided, pageCount stays
 		// unset so TanStack derives it from rowCount ÷ pageSize; when only pageCount is given (or
 		// neither), it falls back to the explicit value or -1 (unknown). Every other mode clears
@@ -1512,6 +1520,26 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 					)
 				}
 
+	// The page change goes through the normal pagination handler inside the criteria batch.
+	// Draft edits defer this work until Apply.
+	const criteriaHandler = <K extends keyof AppliedState>(
+		table: StateHandlerTable,
+		key: K,
+		notify: ((value: AppliedState[K]) => void) | undefined,
+	) =>
+		buildSliceHandler<AppliedState[K]>(
+			table,
+			key,
+			deferred ? undefined : notify,
+			undefined,
+			shouldAutoResetPageIndex && !deferred
+				? (changed) => {
+						const page = table.atoms.pagination?.get() as PaginationState | undefined
+						if (changed && page && page.pageIndex !== 0) table.setPageIndex?.(0)
+					}
+				: undefined,
+		)
+
 	/**
 	 * Build the `on<Slice>Change` options for a constructed table.
 	 *
@@ -1533,18 +1561,9 @@ export function createTableOptions<TFeatures extends TableFeatures, TRow extends
 		// `buildSliceHandler` returns `undefined` and `named` contributes nothing, so v9's own
 		// `makeStateUpdater` default stays in place and keeps writing the slice. That default
 		// resolves `options.atoms[key] ?? baseAtoms[key]`, which is the external draft atom.
-		...named(
-			'onSortingChange',
-			buildSliceHandler<SortingState>(table, 'sorting', deferred ? undefined : onChange.sorting),
-		),
-		...named(
-			'onColumnFiltersChange',
-			buildSliceHandler<ColumnFiltersState>(table, 'columnFilters', deferred ? undefined : onChange.filtering),
-		),
-		...named(
-			'onGlobalFilterChange',
-			buildSliceHandler<unknown>(table, 'globalFilter', deferred ? undefined : onChange.globalFiltering),
-		),
+		...named('onSortingChange', criteriaHandler(table, 'sorting', onChange.sorting)),
+		...named('onColumnFiltersChange', criteriaHandler(table, 'columnFilters', onChange.filtering)),
+		...named('onGlobalFilterChange', criteriaHandler(table, 'globalFilter', onChange.globalFiltering)),
 		...named('onPaginationChange', buildSliceHandler<PaginationState>(table, 'pagination', onChange.pagination)),
 		...named(
 			'onRowSelectionChange',

@@ -12,10 +12,10 @@ import type { PropsWithChildren } from 'react'
 
 export function ReactRouterPersistProvider({ children }: PropsWithChildren) {
 	const parent = useServices()
-	const { port, getPathname, readQuery, canWrite, subscribeOwn } = useRouterQueryPort()
+	const { port, getPathname, isHistoryTraversal, readQuery, canWrite, subscribeOwn } = useRouterQueryPort()
 	const bridge = useMemo(
-		() => createRouterQueryBridge(port, getPathname, readQuery, canWrite, subscribeOwn),
-		[port, getPathname, readQuery, canWrite, subscribeOwn],
+		() => createRouterQueryBridge(port, getPathname, isHistoryTraversal, readQuery, canWrite, subscribeOwn),
+		[port, getPathname, isHistoryTraversal, readQuery, canWrite, subscribeOwn],
 	)
 	const registry = useMemo(() => extendServiceRegistry(parent, [[routerQueryService, bridge]]), [parent, bridge])
 	useNavigationEffect(() => bridge.subscribe(), [bridge])

@@ -77,6 +77,7 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 
 	let stop: (() => void) | undefined
 	let stopRoutes: (() => void) | undefined
+	let urlObservers = 0
 	let disposed = false
 	let hasManagedOwner = isManagedStoreConstruction()
 
@@ -95,7 +96,8 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 				cleanups.push(binding.dispose)
 				starts.push(binding.start)
 			}
-			if (!context?.cached) cleanups.push(startRoutes(context))
+			if (!context && entries.some(({ options }) => isRouteSnapshotStorage(options.storage)))
+				throw new Error('URL persistence needs a store Provider under ReactRouterPersistProvider')
 			for (const begin of starts) begin()
 		} catch (error) {
 			for (const cleanup of cleanups.reverse()) cleanup()
@@ -110,16 +112,14 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 		return disconnect
 	}
 
-	function startRoutes(context?: PluginContext): () => void {
-		if (disposed || stopRoutes) return () => undefined
+	function startRoutes(context: PluginContext): () => void {
 		const cleanups: (() => void)[] = []
 		try {
 			for (const { options, controller } of entries) {
 				if (!isRouteSnapshotStorage(options.storage)) continue
-				if (!context) throw new Error('URL persistence needs a store Provider under ReactRouterPersistProvider')
 				cleanups.push(
-					options.storage.connect(context.services, controller.initialSlice, (adapter) => {
-						const binding = controller.prepare('', adapter)
+					options.storage.connect(context.services, controller.initialSlice, (adapter, writeOnConnect) => {
+						const binding = controller.prepare('', adapter, writeOnConnect)
 						binding.start()
 						return binding.dispose
 					}),
@@ -129,13 +129,9 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 			for (const cleanup of cleanups.reverse()) cleanup()
 			throw error
 		}
-		const disconnect = () => {
-			if (stopRoutes !== disconnect) return
-			stopRoutes = undefined
+		return () => {
 			for (const cleanup of cleanups.reverse()) cleanup()
 		}
-		stopRoutes = disconnect
-		return disconnect
 	}
 
 	const controls: SnapshotControls = {
@@ -147,6 +143,7 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 		dispose() {
 			disposed = true
 			stopRoutes?.()
+			stopRoutes = undefined
 			stop?.()
 		},
 	}
@@ -157,8 +154,18 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 			hasManagedOwner = true
 			return context.isServer ? undefined : (stop ?? start(context))
 		},
-		observe(_store, context) {
-			return context.isServer ? undefined : startRoutes(context)
+		observeUrl(_store, context) {
+			if (context.isServer || disposed) return undefined
+			// Several Providers can share the same cached instance and query ownership.
+			stopRoutes ??= startRoutes(context)
+			urlObservers++
+			return () => {
+				if (--urlObservers === 0) {
+					const disconnect = stopRoutes
+					stopRoutes = undefined
+					disconnect?.()
+				}
+			}
 		},
 	})
 	if (!hasManagedOwner)

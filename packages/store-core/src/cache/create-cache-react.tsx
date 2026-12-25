@@ -14,14 +14,14 @@ import {
 
 import { capabilitiesOf, createManagedStore } from '../capability'
 import { PACKAGE_TAG } from '../package-tag'
-import { useServices } from '../react'
+import { useServices, useUrlPersistence } from '../react'
 import { serializeStoreId } from '../store-id'
 
 import { toStoreId } from './cache-utils'
 import { createInstanceCache, DEFAULT_GC_TIME, type InstanceCache } from './instance-cache'
 
 import type { CacheAddress, CachedStoreOptions, CacheRecord, StoreCacheOptions } from './types'
-import type { PluginContext } from '../plugin'
+import type { PluginContext, ProviderPersistOptions } from '../plugin'
 import type { StoreId } from '../store-id'
 
 const IS_DEV = process.env.NODE_ENV !== 'production'
@@ -73,6 +73,7 @@ type CachedProviderBaseProps = {
 	path?: string[]
 	gcTime?: number
 	alwaysCache?: boolean
+	persist?: ProviderPersistOptions
 }
 
 /**
@@ -286,10 +287,18 @@ export function createCacheReact<TInstance extends object>(
 			defaultValue: TDefaultValue
 			gcTime: number
 			services: PluginContext['services']
+			persist: ProviderPersistOptions | undefined
 			children: ReactNode
 		}
 
-		function ProviderInner({ storeId, defaultValue, gcTime, services, children }: ProviderInnerProps): ReactElement {
+		function ProviderInner({
+			storeId,
+			defaultValue,
+			gcTime,
+			services,
+			persist,
+			children,
+		}: ProviderInnerProps): ReactElement {
 			const cache = useContext(CacheContext)
 			if (!cache) throw new Error(missingProviderMessage)
 
@@ -346,6 +355,7 @@ export function createCacheReact<TInstance extends object>(
 				() => candidate.instance,
 			)
 			const context: PluginContext = { services, id: storeId, cached: true, isServer: typeof window === 'undefined' }
+			useUrlPersistence(instance, context, persist)
 			for (const plugin of capabilitiesOf(instance)) plugin.validateContext?.(instance, context)
 
 			// Compatible cold owners already share their render candidate. This commit-only check
@@ -382,7 +392,7 @@ export function createCacheReact<TInstance extends object>(
 		}
 
 		function Provider(props: CachedProviderProps<TDefaultValue>): ReactElement {
-			const { id, path, gcTime, alwaysCache, children } = props
+			const { id, path, gcTime, alwaysCache, persist, children } = props
 			const providedDefaults = (props as { defaultValue?: TDefaultValue }).defaultValue
 			const inheritedScope = useContext(ScopeContext)
 			const services = useServices()
@@ -398,6 +408,7 @@ export function createCacheReact<TInstance extends object>(
 					defaultValue={seedDefaultValue}
 					gcTime={resolvedGcTime}
 					services={services}
+					persist={persist}
 				>
 					{children}
 				</ProviderInner>

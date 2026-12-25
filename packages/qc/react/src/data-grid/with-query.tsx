@@ -452,7 +452,7 @@ export function withQuery<
 		const loadMore = useMemo(() => () => nextPageRef.current(), [])
 		let draft = false
 		const identity = { needsRowId: false }
-		let controlledPageIndex: number | undefined
+		const pagePolicy: { controlledPageIndex?: number | undefined; autoResetPageIndex?: boolean | undefined } = {}
 		const awaitingSelection = useRef(false)
 		let selectionReady = true
 		const rows = projection.scope === scope ? projection.data : EMPTY
@@ -466,7 +466,8 @@ export function withQuery<
 			// eslint-disable-next-line react-hooks/immutability -- The synchronous transform sets these render-local options.
 			draft = enabled(merged.draft)
 			identity.needsRowId = !merged.getRowId && (enabled(merged.editing) || enabled(merged.deleting))
-			controlledPageIndex = merged.state?.pagination?.pageIndex
+			pagePolicy.controlledPageIndex = merged.state?.pagination?.pageIndex
+			pagePolicy.autoResetPageIndex = pagination.autoResetPageIndex
 			const controlledSelection = merged.state?.rowSelection
 			selectionReady = !(
 				(owners.current.scope !== scope || awaitingSelection.current) &&
@@ -638,13 +639,22 @@ export function withQuery<
 		)
 		const { sorting, columnFilters, globalFilter } = axes
 		const criteria = useMemo(() => ({ sorting, columnFilters, globalFilter }), [sorting, columnFilters, globalFilter])
-		const previousCriteria = useRef(criteria)
-		const reset = table.grid.pagination.enabled && !sameCriteria(previousCriteria.current, criteria)
+		// A controlled navigation can restore criteria and a destination page together.
+		// Retain the connector's pending reset only for criteria-only changes.
+		const pageIndex = axes.pagination.pageIndex
+		const previousRead = useRef({ criteria, pageIndex })
+		const observedPageIndex = pagePolicy.controlledPageIndex ?? pageIndex
+		const reset =
+			pagePolicy.autoResetPageIndex !== false &&
+			table.grid.pagination.enabled &&
+			(observedPageIndex === 0 || previousRead.current.pageIndex === observedPageIndex) &&
+			!sameCriteria(previousRead.current.criteria, criteria)
 		const params = { ...axes, pagination: reset ? { ...axes.pagination, pageIndex: 0 } : axes.pagination }
-		const observedPageIndex = controlledPageIndex ?? axes.pagination.pageIndex
 		useEffect(() => {
-			if (!reset || observedPageIndex === 0) previousCriteria.current = criteria
-			else table.setPageIndex(0)
+			if (!reset || observedPageIndex === 0) previousRead.current = { criteria, pageIndex }
+		}, [criteria, pageIndex, reset, observedPageIndex])
+		useEffect(() => {
+			if (reset && observedPageIndex !== 0) table.setPageIndex(0)
 		}, [criteria, reset, observedPageIndex, table])
 		const pagination = infiniteMode
 			? { mode: 'infinite' as const, pageSize: params.pagination.pageSize }

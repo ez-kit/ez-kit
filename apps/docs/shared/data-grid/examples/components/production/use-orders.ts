@@ -62,10 +62,6 @@ export function useOrders() {
 		void refetch()
 	}, [refetch, pageIndex, pageSize, sorting, columnFilters, globalFilter])
 
-	const resetToFirstPage = useCallback(() => {
-		setPageIndex(0)
-	}, [])
-
 	const create = useCallback(
 		async (values: Partial<Order>) => {
 			await createOrder(values)
@@ -104,7 +100,6 @@ export function useOrders() {
 		setSorting,
 		setColumnFilters,
 		setGlobalFilter,
-		resetToFirstPage,
 		create,
 		update,
 		remove,

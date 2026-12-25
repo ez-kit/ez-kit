@@ -23,12 +23,100 @@ different keys independently.
 ## Key naming and missing values
 
 The parameter names are the keys returned by `partialize`. With no `partialize`, the
-adapter selects all data fields. Keep these keys stable. The adapter infers codecs from
-initial strings, numbers, booleans, bigints, dates and non-empty arrays of supported
-values. Use `partialize` to leave out fields with values the adapter cannot infer.
+adapter selects all data fields. Keep these keys stable. The adapter infers codecs from each field's initial value. Use `partialize` to leave out fields with values the adapter cannot infer.
+
+### JSON query fields
+
+The URL adapter chooses a field codec from its initial value. Strings, numbers, booleans, bigints and dates keep their readable codecs. Non-empty arrays of those supported values keep their typed array codec. Empty arrays, arrays of objects, and plain objects are encoded as JSON.
+
+For example, these common Data Grid fields use JSON because `sorting` and `columnFilters` start empty and `pagination` is an object:
+
+```ts
+persist(() => initialGridState, {
+	storage: createSearchParamsStorage(),
+	partialize: ({ sorting, columnFilters, pagination }) => ({
+		sorting,
+		columnFilters,
+		pagination,
+	}),
+})
+```
+
+A malformed JSON value or a parsed root of the wrong kind falls back to that field's initial value. JSON parsing does not check the shape inside an array or object. Use `validate` when those inner fields need schema validation. It receives the selected persisted fields as one object, for example `validate: (value) => gridStateSchema.parse(value)`.
 
 Unknown parameters stay in the query. A missing or invalid selected value falls back to
 the field's initial value. Default values are omitted from URLs written by persist.
+
+## Returning to a cached view
+
+```ts
+const storage = createSearchParamsStorage({ restoreBehavior: 'store' })
+```
+
+By default, `restoreBehavior: 'initial'` restores initial values for missing keys.
+With `'store'`, when the Provider reconnects and none of its selected keys are present,
+persist keeps the current store values and writes them with `replace`, even with
+`history: 'push'`. For example, a store selecting `page` and `sort` can restore both
+from cache at `/sales?lang=en`. At `/sales?page=2`, it reads page 2 and resets
+`sort` to its initial value.
+
+Back and Forward always restore from the URL, using initial values when an entry has none of the store's selected keys. A mounted, hidden Provider stays connected unless you disable its URL connection with `persist.url`.
+
+## Force-mounted tabs
+
+For a React Router route at `/dashboard/:tabId`, keep the cache and
+`ReactRouterPersistProvider` above the tabs. Each tab uses its own cached store ID.
+The router opens the new path without carrying over the previous tab's query.
+
+```tsx
+function Dashboard({ tabIds }: { tabIds: string[] }) {
+	const { tabId } = useParams()
+	const navigate = useNavigate()
+
+	return (
+		<Tabs
+			selectedKey={tabId}
+			onSelectionChange={(key) => void navigate(`/dashboard/${encodeURIComponent(String(key))}`)}
+		>
+			<TabList>
+				{tabIds.map((id) => (
+					<Tab
+						key={id}
+						id={id}
+					>
+						{id}
+					</Tab>
+				))}
+			</TabList>
+
+			{tabIds.map((id) => (
+				<TabPanel
+					key={id}
+					id={id}
+					shouldForceMount
+				>
+					<gridStore.Provider
+						id={id}
+						persist={{ url: tabId === id }}
+					>
+						<Grid />
+					</gridStore.Provider>
+				</TabPanel>
+			))}
+		</Tabs>
+	)
+}
+```
+
+URL sync is enabled by default. With `persist={{ url: false }}`, the Provider
+stops reading and writing the query. The store, cache and other persistence
+sources stay active. If several Providers share a cached instance, the last
+enabled Provider to disconnect cancels pending URL writes. A quick A → B → A
+switch cannot revive a write from the first activation.
+
+Reconnecting applies `restoreBehavior` again. Use `'store'` to publish cached
+values on a fresh visit without selected keys. The router owns query removal.
+Disabling sync leaves the current URL intact.
 
 ## Navigation acknowledgement
 

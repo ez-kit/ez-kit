@@ -39,10 +39,14 @@ export function useRouterQueryPort() {
 		ownNavigations.current.length = 0
 		for (const listener of [...listeners.current]) listener()
 	}, [location.key, location.state, navigationType])
+	const historyTraversal = useRef(false)
 	const snapshot = { location, navigate, dataRouter, navigator }
 	const committed = useRef(snapshot)
 	const commitListeners = useRef(new Set<(mounted: boolean) => void>())
 	useInsertionEffect(() => {
+		// React Router also reports POP for the initial location.
+		if (committed.current.location.key !== location.key)
+			historyTraversal.current = navigationType === NavigationType.Pop
 		committed.current = snapshot
 		for (const listener of [...commitListeners.current]) listener(true)
 	})
@@ -112,6 +116,7 @@ export function useRouterQueryPort() {
 		},
 	})
 
+	const isHistoryTraversal = useCallback(() => historyTraversal.current, [])
 	const getPathname = useCallback(() => committed.current.location.pathname, [])
 	const readQuery = useCallback(() => new Map(new URLSearchParams(committed.current.location.search)), [])
 	const canWrite = useCallback(() => {
@@ -131,6 +136,7 @@ export function useRouterQueryPort() {
 	return {
 		port: portRef.current,
 		getPathname,
+		isHistoryTraversal,
 		readQuery,
 		canWrite,
 		subscribeOwn,

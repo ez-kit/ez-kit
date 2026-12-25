@@ -465,6 +465,12 @@ export type PaginationMode = (typeof PaginationMode)[keyof typeof PaginationMode
 export type PaginationConfig = FeatureToggle &
 	PaginationTotals & {
 		manual?: boolean
+		/**
+		 * Reset `pageIndex` to `0` when applied sorting, column filters, or global search changes.
+		 * Defaults to `true`, including with `manual: true`, so server requests do not combine new
+		 * criteria with a stale page. Set to `false` to keep the current page.
+		 */
+		autoResetPageIndex?: boolean
 		pageSize?: number
 		/**
 		 * Called whenever the pagination state changes (page index or size). Receives

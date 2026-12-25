@@ -33,7 +33,7 @@ export type RouteSnapshotStorage = {
 	connect(
 		services: ServiceRegistry,
 		initial: Record<string, unknown>,
-		activate: (binding: PersistBinding<object>) => () => void,
+		activate: (binding: PersistBinding<object>, writeOnConnect?: PersistBinding<object>['write']) => () => void,
 	): () => void
 }
 

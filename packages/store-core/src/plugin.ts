@@ -16,6 +16,11 @@ export type PluginContext = {
 	cached?: boolean
 }
 
+/** Provider-scoped persistence controls. URL syncing is enabled unless explicitly disabled. */
+export type ProviderPersistOptions = {
+	url?: boolean
+}
+
 /**
  * A capability bound to an instance's lifetime. `setup` runs once on instance creation; its returned
  * cleanup runs when the instance is released. A plugin reaches app-level services only via `ctx.services`.
@@ -25,6 +30,8 @@ export type StorePlugin<T = unknown> = {
 	setup(instance: T, ctx: PluginContext): PluginCleanup
 	/** Connect while a cached instance has at least one committed observer. */
 	observe?(instance: T, ctx: PluginContext): PluginCleanup
+	/** Connect URL persistence while this Provider is active. */
+	observeUrl?(instance: T, ctx: PluginContext): PluginCleanup
 	/** Validate birth-scoped services on a cache hit without repeating setup. */
 	validateContext?(instance: T, ctx: PluginContext): void
 	/** Optional pure synchronous render seed (SSR-safe). Setup/observer wiring stays client-only. */

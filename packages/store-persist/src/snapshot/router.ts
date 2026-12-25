@@ -22,6 +22,7 @@ type QueryConnection = {
 export function createRouterQueryBridge(
 	port: QueryPort,
 	getPathname: () => string,
+	isHistoryTraversal: () => boolean,
 	readQuery: () => ReadonlyMap<string, string>,
 	canWrite: () => boolean,
 	subscribeOwn: (listener: () => void) => () => void,
@@ -84,6 +85,7 @@ export function createRouterQueryBridge(
 
 	return {
 		port,
+		isHistoryTraversal,
 		readQuery,
 		subscribe() {
 			const external = port.subscribe(onNavigation)
@@ -128,11 +130,14 @@ export type SearchParamsStorageOptions = {
 	/** An explicit React Router path pattern for a store mounted above several routes. */
 	activeWhen?: string
 	history?: 'push' | 'replace'
+	/** On connection without any selected parameters, use initial values (default) or publish the current store. Back/Forward always reads the URL. */
+	restoreBehavior?: 'initial' | 'store'
 }
 
 export function createSearchParamsStorage({
 	activeWhen,
 	history = 'replace',
+	restoreBehavior = 'initial',
 }: SearchParamsStorageOptions = {}): RouteSnapshotStorage {
 	return {
 		kind: 'route-query',
@@ -151,6 +156,17 @@ export function createSearchParamsStorage({
 				keys,
 				activeWhen,
 				(assertActive) => {
+					function write(state: Record<string, unknown>, mode: 'push' | 'replace') {
+						assertActive()
+						const previous = port.get()
+						const patch = new Map<string, string | null>()
+						for (const { key, parser } of fields) {
+							const value = state[key]
+							const encoded = equalValue(value, initial[key]) ? null : parser.stringify(value)
+							if (previous.get(key) !== (encoded ?? undefined)) patch.set(key, encoded)
+						}
+						if (patch.size) return port.set(patch, mode)
+					}
 					const storage: PersistBinding<Record<string, unknown>> = {
 						read() {
 							const params = readQuery()
@@ -166,17 +182,7 @@ export function createSearchParamsStorage({
 							}
 							return { state }
 						},
-						write({ state }) {
-							assertActive()
-							const previous = port.get()
-							const patch = new Map<string, string | null>()
-							for (const { key, parser } of fields) {
-								const value = state[key]
-								const encoded = equalValue(value, initial[key]) ? null : parser.stringify(value)
-								if (previous.get(key) !== (encoded ?? undefined)) patch.set(key, encoded)
-							}
-							if (patch.size) return port.set(patch, history)
-						},
+						write: ({ state }) => write(state, history),
 						remove() {
 							assertActive()
 							const existing = port.get()
@@ -189,6 +195,11 @@ export function createSearchParamsStorage({
 								if (notify === listener) notify = undefined
 							}
 						},
+					}
+					if (restoreBehavior === 'store' && !router.isHistoryTraversal()) {
+						const params = readQuery()
+						if (!keys.some((key) => params.has(key)))
+							return activate(storage, ({ state }) => write(state as Record<string, unknown>, 'replace'))
 					}
 					return activate(storage)
 				},

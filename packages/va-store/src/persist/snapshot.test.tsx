@@ -4,6 +4,7 @@ import { proxy, useSnapshot } from 'valtio'
 import { expect, it, vi } from 'vitest'
 
 import { createContextStore } from '../create-context-store'
+import { createStoreCache } from '../store-cache'
 
 import { createSearchParamsStorage, ReactRouterPersistProvider } from './url/react-router'
 
@@ -153,4 +154,86 @@ it('connects a Valtio proxy to the global router service', async () => {
 		await Promise.resolve()
 	})
 	expect(screen.getByText('boots · 2 · ?q=boots&page=2')).toBeInTheDocument()
+})
+
+it('shares URL ownership across enabled Providers for the same cached proxy', async () => {
+	const cache = createStoreCache()
+	const filters = cache.createCachedStore(() => persist(proxy({ page: 1 }), { storage: createSearchParamsStorage() }), {
+		name: 'filters',
+	})
+	function View() {
+		const store = filters.useStore()
+		const { page } = filters.useSnapshot()
+		const { search } = useLocation()
+		return (
+			<button
+				type='button'
+				onClick={() => {
+					store.page++
+					void persistControls(store).flush()
+				}}
+			>
+				{page} · {search}
+			</button>
+		)
+	}
+	function App({ first, second }: { first: boolean; second: boolean }) {
+		return (
+			<MemoryRouter initialEntries={['/?page=2']}>
+				<ReactRouterPersistProvider>
+					<cache.Provider>
+						<filters.Provider
+							id='same'
+							persist={{ url: first }}
+						>
+							<View />
+						</filters.Provider>
+						<filters.Provider
+							id='same'
+							persist={{ url: second }}
+						>
+							{null}
+						</filters.Provider>
+					</cache.Provider>
+				</ReactRouterPersistProvider>
+			</MemoryRouter>
+		)
+	}
+	const { rerender } = render(
+		<App
+			first
+			second
+		/>,
+	)
+	const button = screen.getByRole('button')
+	expect(button).toHaveTextContent('2 · ?page=2')
+	rerender(
+		<App
+			first={false}
+			second
+		/>,
+	)
+	await act(async () => {
+		button.click()
+		await Promise.resolve()
+	})
+	expect(button).toHaveTextContent('3 · ?page=3')
+	rerender(
+		<App
+			first={false}
+			second={false}
+		/>,
+	)
+	await act(async () => {
+		button.click()
+		await Promise.resolve()
+	})
+	expect(button).toHaveTextContent('4 · ?page=3')
+	rerender(
+		<App
+			first
+			second={false}
+		/>,
+	)
+	expect(button).toHaveTextContent('3 · ?page=3')
 })

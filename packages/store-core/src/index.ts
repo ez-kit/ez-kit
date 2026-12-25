@@ -16,4 +16,4 @@ export type { PathWrite, StorePort } from './store-port'
 export { pipe } from './pipe'
 export type { StoreEnhancer } from './pipe'
 
-export type { StorePlugin, PluginContext, PluginCleanup } from './plugin'
+export type { StorePlugin, PluginContext, PluginCleanup, ProviderPersistOptions } from './plugin'
