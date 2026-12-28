@@ -80,6 +80,8 @@ export function createSnapshotController<Store extends object, State extends obj
 	let resetFence: number | undefined
 	let resetOperation: Promise<void> | undefined
 	let writeAllowed = false
+	// Only the first connection may consume a render seed. Later navigation is authoritative.
+	let renderSeed: object | undefined
 
 	const fixedFields = authoritative || multipleSources
 	const state = () => port.getState(store) as State
@@ -251,6 +253,13 @@ export function createSnapshotController<Store extends object, State extends obj
 		setValues(restored, new Map([...pendingEdits, ...dirty]), isCurrent)
 	}
 
+	function validated(data: unknown): Value {
+		const value: unknown = options.validate?.(data) ?? data
+		if (value === null || typeof value !== 'object' || Array.isArray(value))
+			throw new TypeError('Invalid persistence state')
+		return value as Value
+	}
+
 	function restore(supplied: RestoreCallOptions = {}): Promise<RestoreResult> {
 		const target = binding
 		if (!target) return Promise.resolve({ status: 'idle' })
@@ -276,10 +285,9 @@ export function createSnapshotController<Store extends object, State extends obj
 		}
 		const finish = (data: unknown, migrated: boolean, missing = false): RestoreResult => {
 			if (!current()) return { status: 'idle' }
-			const value = missing ? null : (options.validate?.(data) ?? (data as Value))
-			if (!missing && (value === null || typeof value !== 'object' || Array.isArray(value)))
-				throw new TypeError('Invalid persistence state')
-			apply(value, pendingEdits, current)
+			const seed = renderSeed
+			renderSeed = undefined
+			if (seed === undefined || !equalValue(seed, data)) apply(missing ? null : validated(data), pendingEdits, current)
 			if (!current()) return { status: 'idle' }
 			writeAllowed = true
 			if (migrated) dirty.set('', ++revision)
@@ -374,6 +382,11 @@ export function createSnapshotController<Store extends object, State extends obj
 	return {
 		handle,
 		initialSlice,
+		seed(data: object) {
+			const snapshot = copyState(data)
+			apply(validated(data), new Map(), () => true)
+			renderSeed = snapshot
+		},
 		failConnection: (error: unknown) => {
 			update({ restore: 'error', error })
 		},
@@ -401,6 +414,7 @@ export function createSnapshotController<Store extends object, State extends obj
 							if (sender !== origin && resetFence === undefined) void restore()
 						})
 						if (writeOnConnect) {
+							renderSeed = undefined
 							writeAllowed = true
 							dirty.set('', ++revision)
 							update({ restore: 'ready', writeBlocked: null, error: null })

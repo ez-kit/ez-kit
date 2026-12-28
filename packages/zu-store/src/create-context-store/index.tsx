@@ -6,10 +6,10 @@ import {
 } from '@ez-kit/store-core'
 import { useCapabilities, useServices } from '@ez-kit/store-core/react'
 import { createContext, type PropsWithChildren, type ReactElement, useContext, useLayoutEffect, useRef } from 'react'
-import { useStore as useZustandStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 
 import { PACKAGE_TAG } from '../package-tag'
+import { useRead } from '../store-cache/use-read'
 
 import type { ControlledConfig, ProviderPersistOptions, StoreId } from '@ez-kit/store-core'
 import type { ExtractState, StoreApi } from 'zustand/vanilla'
@@ -243,12 +243,12 @@ export function createContextStore<TStore extends StoreApi<unknown>, TDefaultVal
 
 	function useSelector<TSelected>(selector: (state: ExtractState<TStore>) => TSelected): TSelected {
 		const store = useStore()
-		return useZustandStore(store, selector)
+		return useRead(store, selector)
 	}
 
 	function useShallowSelector<TSelected>(selector: (state: ExtractState<TStore>) => TSelected): TSelected {
 		const store = useStore()
-		return useZustandStore(store, useShallow(selector))
+		return useRead(store, useShallow(selector))
 	}
 
 	function SubscribeByReference<TSelected>({ selector, children }: SelectedProps<TStore, TSelected>): ReactElement {

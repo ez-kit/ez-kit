@@ -3,6 +3,7 @@ import {
 	useContext,
 	useEffect,
 	useInsertionEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -14,7 +15,7 @@ import {
 
 import { capabilitiesOf, createManagedStore } from '../capability'
 import { PACKAGE_TAG } from '../package-tag'
-import { useServices, useUrlPersistence } from '../react'
+import { useRenderServices, useServices, useUrlPersistence } from '../react'
 import { serializeStoreId } from '../store-id'
 
 import { toStoreId } from './cache-utils'
@@ -213,18 +214,20 @@ export function createCacheReact<TInstance extends object>(
 		return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>
 	}
 
-	function useMembershipSignature(): string {
+	function useRequiredCache() {
 		const cache = useContext(CacheContext)
-		const subscribe = cache ? cache.subscribe : noopSubscribe
-		const getSnapshot = cache ? cache.getKeysSnapshot : getEmptyRecords
-		const records = useSyncExternalStore(subscribe, getSnapshot, getEmptyRecords)
+		if (!cache) throw new Error(missingProviderMessage)
+		return cache
+	}
+
+	function useMembershipSignature(cache: InstanceCache): string {
+		const records = useSyncExternalStore(cache.subscribe, cache.getKeysSnapshot, () => EMPTY_RECORDS)
 		return records.map(serializeStoreId).join('|')
 	}
 
 	function useCacheKeys(prefix?: readonly string[]): CacheRecord[] {
-		const cache = useContext(CacheContext)
-		if (!cache) throw new Error(missingProviderMessage)
-		const signature = useMembershipSignature()
+		const cache = useRequiredCache()
+		const signature = useMembershipSignature(cache)
 		const prefixKey = prefix ? JSON.stringify(prefix) : ''
 		return useMemo<CacheRecord[]>(
 			() => cache.keys(prefix),
@@ -234,8 +237,7 @@ export function createCacheReact<TInstance extends object>(
 	}
 
 	function useCache(): StoreCacheController {
-		const cache = useContext(CacheContext)
-		if (!cache) throw new Error(missingProviderMessage)
+		const cache = useRequiredCache()
 		return { keys: cache.keys, clear: cache.clear }
 	}
 
@@ -299,19 +301,23 @@ export function createCacheReact<TInstance extends object>(
 			persist,
 			children,
 		}: ProviderInnerProps): ReactElement {
-			const cache = useContext(CacheContext)
-			if (!cache) throw new Error(missingProviderMessage)
+			const cache = useRequiredCache()
 
 			// Lazy: resolve the instance once per fresh mount. On the server there is no shared cache —
 			// build an ephemeral instance per render and skip plugin/observer wiring.
 			const key = serializeStoreId(storeId)
+			const renderServices = useRenderServices(services)
+			const seedServices = persist?.url === false ? services : renderServices
+			const context: PluginContext = { services, id: storeId, cached: true, isServer: typeof window === 'undefined' }
 			const [candidate] = useState<RenderCandidate>(() => {
-				if (typeof window === 'undefined') {
-					const ephemeral = createManagedStore(() => factory({ defaultValue }))
-					for (const plugin of capabilitiesOf(ephemeral))
-						plugin.seedRender?.(ephemeral, { services, id: storeId, cached: true, isServer: true })
-					return { instance: ephemeral, defaultValue, services }
+				// Only initialize private instances. A retained instance may have live subscribers.
+				function create() {
+					const instance = createManagedStore(() => factory({ defaultValue }))
+					const seed = { ...context, services: seedServices }
+					for (const plugin of capabilitiesOf(instance)) plugin.seedRender?.(instance, seed)
+					return instance
 				}
+				if (context.isServer) return { instance: create(), defaultValue, services }
 				let candidates = candidatesByCache.get(cache)
 				if (!candidates) {
 					candidates = new Map()
@@ -326,25 +332,18 @@ export function createCacheReact<TInstance extends object>(
 				for (const reference of references) {
 					const value = reference.deref()
 					if (!value) references.delete(reference)
-					else if (value.defaultValue === defaultValue && value.services === services) shared = value
+					else if (value.defaultValue === defaultValue && value.services === renderServices) shared = value
 				}
-				const context: PluginContext = { services, id: storeId, cached: true, isServer: false }
-				const instance = cache.getOrCreate(
-					storeId,
-					() => shared?.instance ?? createManagedStore(() => factory({ defaultValue })),
-					{
-						gcTime,
-						context,
-						deferSetup: true,
-					},
-				)
-				for (const plugin of capabilitiesOf(instance)) plugin.seedRender?.(instance, context)
-				const candidate = shared?.instance === instance ? shared : { instance, defaultValue, services }
-				if (shared?.instance !== instance) {
-					const reference = new WeakRef(candidate)
-					references.add(reference)
-					abandonedCandidates.register(candidate, { candidates, key, reference }, candidate)
-				}
+				const instance = cache.getOrCreate(storeId, () => shared?.instance ?? create(), {
+					gcTime,
+					context,
+					deferSetup: true,
+				})
+				if (shared?.instance === instance) return shared
+				const candidate = { instance, defaultValue, services: renderServices }
+				const reference = new WeakRef(candidate)
+				references.add(reference)
+				abandonedCandidates.register(candidate, { candidates, key, reference }, candidate)
 				return candidate
 			})
 			// A concurrent sibling may commit this address before our candidate does. Subscribe to
@@ -354,9 +353,16 @@ export function createCacheReact<TInstance extends object>(
 				() => (cache.getInstance(storeId) as TInstance | undefined) ?? candidate.instance,
 				() => candidate.instance,
 			)
-			const context: PluginContext = { services, id: storeId, cached: true, isServer: typeof window === 'undefined' }
 			useUrlPersistence(instance, context, persist)
-			for (const plugin of capabilitiesOf(instance)) plugin.validateContext?.(instance, context)
+			const plugins = capabilitiesOf(instance)
+
+			// A retained store cannot be changed speculatively. Only delay a new reader
+			// when it must reconnect to a URL before observing the cached value.
+			const [waiting, setWaiting] = useState(() => plugins.some((plugin) => plugin.waitForUrl?.(seedServices)))
+			useLayoutEffect(() => {
+				if (waiting) setWaiting(false)
+			}, [waiting])
+			for (const plugin of plugins) plugin.validateContext?.(instance, context)
 
 			// Compatible cold owners already share their render candidate. This commit-only check
 			// diagnoses conflicting initialization without setup, subscriptions or React notifications.
@@ -388,7 +394,7 @@ export function createCacheReact<TInstance extends object>(
 				// eslint-disable-next-line react-hooks/exhaustive-deps
 			}, [cache, instance])
 
-			return <StoreContext.Provider value={instance}>{children}</StoreContext.Provider>
+			return <StoreContext.Provider value={instance}>{waiting ? null : children}</StoreContext.Provider>
 		}
 
 		function Provider(props: CachedProviderProps<TDefaultValue>): ReactElement {
@@ -420,10 +426,9 @@ export function createCacheReact<TInstance extends object>(
 		}
 
 		function useFromCache<TSelected>(target: CacheAddress, selector: (snap: unknown) => TSelected): TSelected {
-			const cache = useContext(CacheContext)
-			if (!cache) throw new Error(missingProviderMessage)
+			const cache = useRequiredCache()
 			const storeId = toStoreId(target, name)
-			const signature = useMembershipSignature()
+			const signature = useMembershipSignature(cache)
 			const live = useMemo(
 				() => cache.getInstance(storeId) as TInstance | undefined,
 				// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -443,12 +448,4 @@ export function createCacheReact<TInstance extends object>(
 	}
 
 	return { Provider, Scope, useCache, useCacheKeys, createCachedStore }
-}
-
-function noopSubscribe(): () => void {
-	return () => {}
-}
-
-function getEmptyRecords(): readonly CacheRecord[] {
-	return EMPTY_RECORDS
 }

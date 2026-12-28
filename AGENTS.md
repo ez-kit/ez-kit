@@ -406,6 +406,10 @@ Reconnecting uses the configured restore behavior. Store lifetime, cache ownersh
 persistence sources remain independent of URL participation.
 Rationale: [ADR 0046](openspec/decisions/0046-provider-url-observers.md).
 
+New managed stores read a synchronous React Router snapshot before rendering children.
+Retained instances reconcile in commit before new readers mount. Subscriptions and writes
+remain commit-only. [ADR 0049](openspec/decisions/0049-provider-url-first-render.md)
+
 Search parameter storage infers one codec per selected initial field. Plain objects, empty
 arrays and arrays of objects use JSON. Scalar fields and non-empty homogeneous arrays of
 supported scalar values use their typed codecs. Invalid JSON or a mismatched root restores

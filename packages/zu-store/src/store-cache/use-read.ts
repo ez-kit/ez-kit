@@ -1,6 +1,8 @@
 import { useStore as useZustandStore } from 'zustand'
 
-import type { StoreApi } from 'zustand/vanilla'
+import { hydrationViews } from '../hydration'
+
+import type { ExtractState, StoreApi } from 'zustand/vanilla'
 
 /**
  * The single Zustand-specific cache injection (store-core's `useRead`). Reads flow through Zustand's
@@ -10,6 +12,7 @@ import type { StoreApi } from 'zustand/vanilla'
  * register a (no-op) subscription where a bare context read registers none. `createCachedStore`'s
  * `useStore()` reads the group instance from context directly instead.
  */
-export function useRead<S>(store: StoreApi<unknown>, selector: (snap: unknown) => S): S {
-	return useZustandStore(store, selector)
+export function useRead<T extends StoreApi<unknown>, S>(store: T, selector: (snap: ExtractState<T>) => S): S {
+	const view = hydrationViews.get(store) ?? store
+	return useZustandStore(view, (state) => selector(state as ExtractState<T>))
 }

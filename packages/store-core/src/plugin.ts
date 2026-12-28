@@ -32,6 +32,8 @@ export type StorePlugin<T = unknown> = {
 	observe?(instance: T, ctx: PluginContext): PluginCleanup
 	/** Connect URL persistence while this Provider is active. */
 	observeUrl?(instance: T, ctx: PluginContext): PluginCleanup
+	/** A retained instance needs commit-phase URL reconciliation before a new reader mounts. */
+	waitForUrl?(services: ServiceRegistry): boolean
 	/** Validate birth-scoped services on a cache hit without repeating setup. */
 	validateContext?(instance: T, ctx: PluginContext): void
 	/** Optional pure synchronous render seed (SSR-safe). Setup/observer wiring stays client-only. */

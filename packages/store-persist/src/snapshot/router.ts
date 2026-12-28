@@ -19,6 +19,47 @@ type QueryConnection = {
 	pathname?: string
 }
 
+/** Immutable location data supplied by the React Router provider for the current render. */
+export type RouterRenderQueryLocation = {
+	pathname: string
+	search: string
+	isHistoryTraversal: boolean
+}
+
+export const routerRenderQueryService = serviceKey<RouterRenderQueryLocation>('ez-kit/router-render-query')
+
+function matchesRoute(activeWhen: string | undefined, pathname: string, registeredPathname?: string): boolean {
+	return activeWhen === undefined
+		? registeredPathname === undefined || pathname === registeredPathname
+		: matchPath(activeWhen, pathname) !== null
+}
+
+type SnapshotField = { key: string; parser: ReturnType<typeof resolveParser> }
+const fieldsByInitial = new WeakMap<Record<string, unknown>, readonly SnapshotField[]>()
+
+function fieldsOf(initial: Record<string, unknown>): readonly SnapshotField[] {
+	let fields = fieldsByInitial.get(initial)
+	if (!fields) {
+		fields = Object.keys(initial).map((key) => ({ key, parser: resolveParser(initial[key], key) }))
+		fieldsByInitial.set(initial, fields)
+	}
+	return fields
+}
+
+function decodeSnapshot(initial: Record<string, unknown>, params: ReadonlyMap<string, string>) {
+	const state = copyState(initial)
+	for (const { key, parser } of fieldsOf(initial)) {
+		const raw = params.get(key)
+		if (raw === undefined) continue
+		try {
+			state[key] = parser.parse(raw)
+		} catch {
+			// Invalid query input leaves that field at its initial value.
+		}
+	}
+	return { state }
+}
+
 export function createRouterQueryBridge(
 	port: QueryPort,
 	getPathname: () => string,
@@ -104,10 +145,7 @@ export function createRouterQueryBridge(
 			notify: QueryConnection['notify'],
 		) {
 			const pathname = getPathname()
-			const matches =
-				activeWhen === undefined
-					? (next: string) => pathname === next
-					: (next: string) => matchPath(activeWhen, next) !== null
+			const matches = (next: string) => matchesRoute(activeWhen, next, pathname)
 			const entry = { keys, matches, activate, notify }
 			entries.add(entry)
 			try {
@@ -141,16 +179,22 @@ export function createSearchParamsStorage({
 }: SearchParamsStorageOptions = {}): RouteSnapshotStorage {
 	return {
 		kind: 'route-query',
+		readRender(services, initial) {
+			const location = services.safeGet(routerRenderQueryService)
+			if (!location || !matchesRoute(activeWhen, location.pathname)) return undefined
+			const params = new Map(new URLSearchParams(location.search))
+			const keys = Object.keys(initial)
+			if (restoreBehavior === 'store' && !location.isHistoryTraversal && !keys.some((key) => params.has(key)))
+				return undefined
+			return decodeSnapshot(initial, params)
+		},
 		connect(services, initial, activate) {
 			const router = services.safeGet(routerQueryService)
 			if (!router)
 				throw new Error('Mount ReactRouterPersistProvider inside your React Router and above the store Provider')
 			const { port, readQuery } = router
 			const keys = Object.keys(initial)
-			const fields = keys.map((key) => ({
-				key,
-				parser: resolveParser(initial[key], key),
-			}))
+			const fields = fieldsOf(initial)
 			let notify: (() => void) | undefined
 			return router.register(
 				keys,
@@ -169,18 +213,7 @@ export function createSearchParamsStorage({
 					}
 					const storage: PersistBinding<Record<string, unknown>> = {
 						read() {
-							const params = readQuery()
-							const state = copyState(initial)
-							for (const { key, parser } of fields) {
-								const raw = params.get(key)
-								if (raw === undefined) continue
-								try {
-									state[key] = parser.parse(raw)
-								} catch {
-									// Invalid query input leaves that field at its initial value.
-								}
-							}
-							return { state }
+							return decodeSnapshot(initial, readQuery())
 						},
 						write: ({ state }) => write(state, history),
 						remove() {

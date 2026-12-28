@@ -1,5 +1,7 @@
 import { setPath } from '@ez-kit/store-core'
 
+import { hydrationViews } from '../hydration'
+
 import type { StorePort } from '@ez-kit/store-core'
 import type { StoreApi } from 'zustand/vanilla'
 
@@ -14,7 +16,11 @@ import type { StoreApi } from 'zustand/vanilla'
  * The whole batch becomes ONE `setState`, so a hydration that fills five fields renders once and
  * a `withHistory` middleware above it records one entry, not five.
  */
-export const zustandPort: StorePort<StoreApi<object>> = {
+export const zustandPort: StorePort<StoreApi<object>> & { onSeed(store: StoreApi<object>): void } = {
+	onSeed(store) {
+		const initial = store.getState()
+		hydrationViews.set(store, { subscribe: store.subscribe, getState: store.getState, getInitialState: () => initial })
+	},
 	getState: (store) => store.getState(),
 	write: (store, writes) => {
 		const current = store.getState()

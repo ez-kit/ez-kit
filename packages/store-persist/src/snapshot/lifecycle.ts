@@ -30,7 +30,7 @@ export function snapshotControls(store: object): SnapshotControls {
 
 export function attachSnapshotPersistence<Store extends object, State extends object, Value extends object>(
 	store: Store,
-	port: StorePort<Store>,
+	port: StorePort<Store> & { onSeed?(store: Store): void },
 	input: State,
 	config: PersistConfiguration<State, Value>,
 ): SnapshotControls {
@@ -80,6 +80,8 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 	let urlObservers = 0
 	let disposed = false
 	let hasManagedOwner = isManagedStoreConstruction()
+	let canSeed = hasManagedOwner
+	let seededFrom: PluginContext['services'] | undefined
 
 	function start(context?: PluginContext) {
 		if (disposed) return undefined
@@ -150,8 +152,40 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 	controlsByStore.set(store, controls)
 	attachCapability(store, {
 		name: 'snapshotPersist',
+		seedRender(_store, context) {
+			if (!canSeed || disposed) return
+			canSeed = false
+			seededFrom = context.services
+			for (const {
+				options: { storage },
+				controller,
+			} of entries) {
+				if (!isRouteSnapshotStorage(storage)) continue
+				try {
+					const snapshot = storage.readRender?.(context.services, controller.initialSlice)
+					if (snapshot) {
+						controller.seed(snapshot.state)
+						port.onSeed?.(store)
+					}
+				} catch {
+					// The committed restore reports validation failures through its normal status channel.
+				}
+			}
+		},
+		waitForUrl(services) {
+			return (
+				!disposed &&
+				seededFrom !== services &&
+				urlObservers === 0 &&
+				entries.some(
+					({ options: { storage }, controller }) =>
+						isRouteSnapshotStorage(storage) && storage.readRender?.(services, controller.initialSlice) !== undefined,
+				)
+			)
+		},
 		setup(_store, context) {
 			hasManagedOwner = true
+			seededFrom = undefined
 			return context.isServer ? undefined : (stop ?? start(context))
 		},
 		observeUrl(_store, context) {

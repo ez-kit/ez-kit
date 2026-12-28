@@ -30,6 +30,11 @@ export const storageIdentities = new WeakMap<object, object | symbol>()
 /** Storage whose connection follows the owning React view. */
 export type RouteSnapshotStorage = {
 	readonly kind: 'route-query'
+	/** Purely read the location represented by the current React render for synchronous store seeding. */
+	readRender?(
+		services: ServiceRegistry,
+		initial: Record<string, unknown>,
+	): StoredSnapshot<Record<string, unknown>> | undefined
 	connect(
 		services: ServiceRegistry,
 		initial: Record<string, unknown>,

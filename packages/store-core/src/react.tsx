@@ -12,16 +12,25 @@ import type { StoreId } from './store-id'
 /** Shared empty registry — used as the default when no `ServicesProvider` is mounted above a consumer. */
 const EMPTY_REGISTRY: ServiceRegistry = createServiceRegistry()
 
-const ServicesContext = createContext<ServiceRegistry>(EMPTY_REGISTRY)
+const ServicesContext = createContext<Pick<ServicesProviderProps, 'registry' | 'renderServices'>>({
+	registry: EMPTY_REGISTRY,
+})
 
 export type ServicesProviderProps = {
 	registry: ServiceRegistry
+	/** Request-scoped values for initial render only. Never used as subscription identity. */
+	renderServices?: ServiceRegistry
 	children: ReactNode
 }
 
 /** Publishes a {@link ServiceRegistry} to descendants so plugins can resolve app-level services. */
-export function ServicesProvider({ registry, children }: ServicesProviderProps): ReactElement {
-	return <ServicesContext.Provider value={registry}>{children}</ServicesContext.Provider>
+export function ServicesProvider(props: ServicesProviderProps): ReactElement {
+	return <ServicesContext.Provider value={props}>{props.children}</ServicesContext.Provider>
+}
+
+export function useRenderServices(services: ServiceRegistry): ServiceRegistry {
+	const { renderServices } = useContext(ServicesContext)
+	return renderServices ?? services
 }
 
 /**
@@ -29,7 +38,7 @@ export function ServicesProvider({ registry, children }: ServicesProviderProps):
  * cache used without services still works (plugins that need a service will get a "not mounted" error).
  */
 export function useServices(): ServiceRegistry {
-	return useContext(ServicesContext)
+	return useContext(ServicesContext).registry
 }
 
 /**
@@ -37,6 +46,13 @@ export function useServices(): ServiceRegistry {
  * which every capability's `setup` needs in order to skip client-only wiring (subscriptions, storage).
  */
 const IS_SERVER = typeof window === 'undefined'
+
+function connect(store: object, context: PluginContext, phase: 'setup' | 'observeUrl') {
+	const cleanups = setupCapabilities(store, capabilitiesOf(store), context, phase)
+	return () => {
+		throwCapabilityCleanupErrors(collectCapabilityCleanupErrors(cleanups))
+	}
+}
 
 /**
  * Run the `setup` of every capability attached to `store` — by a `with*` wrapper in the factory
@@ -57,18 +73,16 @@ export function useCapabilities(
 	persist?: ProviderPersistOptions,
 ): void {
 	const context = { services, id, isServer: IS_SERVER }
-	for (const plugin of capabilitiesOf(store)) plugin.seedRender?.(store, context)
+	const renderServices = useRenderServices(services)
+	for (const plugin of capabilitiesOf(store))
+		plugin.seedRender?.(store, {
+			...context,
+			services: persist?.url === false ? services : renderServices,
+		})
 	useUrlPersistence(store, context, persist)
-	useEffect(() => {
-		const plugins = capabilitiesOf(store)
-		if (plugins.length === 0) return
-		const cleanups = setupCapabilities(store, plugins, { services, id, isServer: IS_SERVER })
-		return () => {
-			throwCapabilityCleanupErrors(collectCapabilityCleanupErrors(cleanups))
-		}
-		// `id` is a per-factory constant, stable by construction.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [store, services])
+	// The Provider remounts on address changes, and its services own this connection.
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	useEffect(() => connect(store, context, 'setup'), [store, services])
 }
 
 const useProviderLayoutEffect = IS_SERVER ? useEffect : useLayoutEffect
@@ -82,12 +96,7 @@ export function useUrlPersistence(
 	const enabled = options?.url !== false
 	useProviderLayoutEffect(() => {
 		if (!enabled || context.isServer) return
-		const plugins = capabilitiesOf(store)
-		if (!plugins.some((plugin) => plugin.observeUrl !== undefined)) return
-		const cleanups = setupCapabilities(store, plugins, context, 'observeUrl')
-		return () => {
-			throwCapabilityCleanupErrors(collectCapabilityCleanupErrors(cleanups))
-		}
+		return connect(store, context, 'observeUrl')
 		// Store addresses remount their Provider when the serialized identity changes.
 	}, [store, context.services, enabled])
 }

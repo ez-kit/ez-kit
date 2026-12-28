@@ -135,6 +135,15 @@ export function useRouterQueryPort() {
 	}, [])
 	return {
 		port: portRef.current,
+		renderLocation: {
+			pathname: location.pathname,
+			search: location.search,
+			// React Router reports POP for the initial location too. A changed key distinguishes an actual traversal.
+			isHistoryTraversal:
+				committed.current.location.key !== location.key
+					? navigationType === NavigationType.Pop
+					: historyTraversal.current,
+		},
 		getPathname,
 		isHistoryTraversal,
 		readQuery,

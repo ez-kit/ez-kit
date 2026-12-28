@@ -62,6 +62,17 @@ from cache at `/sales?lang=en`. At `/sales?page=2`, it reads page 2 and resets
 
 Back and Forward always restore from the URL, using initial values when an entry has none of the store's selected keys. A mounted, hidden Provider stays connected unless you disable its URL connection with `persist.url`.
 
+## First render
+
+With `ReactRouterPersistProvider`, a new store reads the current URL before its children render.
+A child can use the selected state directly in its query key. It needs no `useHydrated` check or
+`enabled` flag for URL restoration. Serve the same location on the server and client.
+
+When a retained store needs to read the URL again, the Provider waits until it reconnects before
+mounting new children. Existing children stay mounted through navigation. With
+`persist={{ url: false }}`, the Provider skips URL restoration and writes. This option does
+not pause queries in mounted children. Asynchronous storage can still update the store later.
+
 ## Force-mounted tabs
 
 For a React Router route at `/dashboard/:tabId`, keep the cache and
