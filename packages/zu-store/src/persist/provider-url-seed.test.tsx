@@ -253,3 +253,88 @@ it('publishes a warm nondefault store when restoreBehavior is store and the rout
 		root.unmount()
 	})
 })
+
+it('does not reapply a non-idempotent render merge during StrictMode effect replay', async () => {
+	const merged: number[][] = []
+	const table = createContextStore(() =>
+		createStore<{ page: number }>()(
+			persist(() => ({ page: 1 }), {
+				storage: createSearchParamsStorage(),
+				merge: (value: { page: number }, state: { page: number }) => {
+					merged.push([state.page, value.page])
+					return { page: state.page + value.page }
+				},
+			}),
+		),
+	)
+	function Child() {
+		return <span>{table.useSelector((state) => state.page)}</span>
+	}
+	const { createRoot } = await import('react-dom/client')
+	const container = document.createElement('div')
+	const root = createRoot(container)
+	await act(async () => {
+		root.render(
+			<StrictMode>
+				<MemoryRouter initialEntries={['/?page=5']}>
+					<ReactRouterPersistProvider>
+						<table.Provider>
+							<Child />
+						</table.Provider>
+					</ReactRouterPersistProvider>
+				</MemoryRouter>
+			</StrictMode>,
+		)
+		await Promise.resolve()
+	})
+	expect(container.textContent).toBe('6')
+	expect(merged).toEqual([[1, 5]])
+	act(() => {
+		root.unmount()
+	})
+})
+
+it('keeps a child layout edit made before the URL subscription and publishes it', async () => {
+	const table = createContextStore(() =>
+		createStore<{ page: number }>()(
+			persist(() => ({ page: 1 }), { storage: createSearchParamsStorage({ restoreBehavior: 'store' }) }),
+		),
+	)
+	function Child() {
+		const store = table.useStore()
+		useLayoutEffect(() => {
+			store.setState({ page: 6 })
+		}, [store])
+		return <span>{table.useSelector((state) => state.page)}</span>
+	}
+	function App() {
+		const location = useLocation()
+		return (
+			<>
+				<output>{location.search}</output>
+				<ReactRouterPersistProvider>
+					<table.Provider>
+						<Child />
+					</table.Provider>
+				</ReactRouterPersistProvider>
+			</>
+		)
+	}
+	const { createRoot } = await import('react-dom/client')
+	const container = document.createElement('div')
+	const root = createRoot(container)
+	act(() => {
+		root.render(
+			<MemoryRouter initialEntries={['/?page=5']}>
+				<App />
+			</MemoryRouter>,
+		)
+	})
+	await waitFor(() => {
+		expect(container.querySelector('output')?.textContent).toBe('?page=6')
+	})
+	expect(container.querySelector('span')?.textContent).toBe('6')
+	act(() => {
+		root.unmount()
+	})
+})

@@ -9,6 +9,7 @@ import { createContext, type PropsWithChildren, type ReactElement, useContext, u
 import { snapshot, subscribe as subscribeValtio, useSnapshot as useValtioSnapshot, type Snapshot } from 'valtio'
 
 import { PACKAGE_TAG } from '../package-tag'
+import { withUrlBoundary } from '../url-boundary'
 import { useSelector as useProxySelector, type UseSelectorOptions } from '../use-selector'
 import { ProxySubscribe, type SubscribeComponent, type SubscribeProps } from '../use-selector/subscribe'
 
@@ -258,5 +259,5 @@ export function createContextStore<TState extends object, TDefaultValue = undefi
 		return children(useStore())
 	}
 
-	return { Provider, useSnapshot, useStore, useSelector, Subscribe, Store }
+	return { Provider: withUrlBoundary(Provider, useStore), useSnapshot, useStore, useSelector, Subscribe, Store }
 }

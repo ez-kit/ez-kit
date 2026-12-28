@@ -3,6 +3,7 @@ import { type ReactElement } from 'react'
 import { proxy, type Snapshot } from 'valtio'
 
 import { PACKAGE_TAG } from '../package-tag'
+import { withUrlBoundary } from '../url-boundary'
 import { useSelector as useProxySelector, type UseSelectorOptions } from '../use-selector'
 import { ProxySubscribe, type SubscribeComponent, type SubscribeProps } from '../use-selector/subscribe'
 
@@ -151,7 +152,7 @@ export function createStoreCache(options: Parameters<typeof createCacheReact>[1]
 		}
 
 		return {
-			Provider: group.Provider,
+			Provider: withUrlBoundary(group.Provider, useStore),
 			useSnapshot,
 			useStore,
 			useSelector,

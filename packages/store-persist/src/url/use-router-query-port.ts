@@ -118,6 +118,7 @@ export function useRouterQueryPort() {
 
 	const isHistoryTraversal = useCallback(() => historyTraversal.current, [])
 	const getPathname = useCallback(() => committed.current.location.pathname, [])
+	const getLocationKey = useCallback(() => committed.current.location.key, [])
 	const readQuery = useCallback(() => new Map(new URLSearchParams(committed.current.location.search)), [])
 	const canWrite = useCallback(() => {
 		const current = committed.current
@@ -145,6 +146,7 @@ export function useRouterQueryPort() {
 					: historyTraversal.current,
 		},
 		getPathname,
+		getLocationKey,
 		isHistoryTraversal,
 		readQuery,
 		canWrite,

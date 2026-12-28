@@ -410,6 +410,11 @@ New managed stores read a synchronous React Router snapshot before rendering chi
 Retained instances reconcile in commit before new readers mount. Subscriptions and writes
 remain commit-only. [ADR 0049](openspec/decisions/0049-provider-url-first-render.md)
 
+On reactivation or navigation, publish the destination route and children after the shared store
+has reconciled the URL. Keep the mounted subtree and store identity. Same-address cache readers
+inside the Provider may read its private candidate before registration.
+[ADR 0050](openspec/decisions/0050-url-reader-ordering.md)
+
 Search parameter storage infers one codec per selected initial field. Plain objects, empty
 arrays and arrays of objects use JSON. Scalar fields and non-empty homogeneous arrays of
 supported scalar values use their typed codecs. Invalid JSON or a mismatched root restores

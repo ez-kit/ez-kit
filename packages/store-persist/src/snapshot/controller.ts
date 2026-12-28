@@ -80,8 +80,11 @@ export function createSnapshotController<Store extends object, State extends obj
 	let resetFence: number | undefined
 	let resetOperation: Promise<void> | undefined
 	let writeAllowed = false
-	// Only the first connection may consume a render seed. Later navigation is authoritative.
-	let renderSeed: object | undefined
+	type Seed = { data: unknown; projection: Value }
+	let renderSeed: Seed | undefined
+	// React repeats the same layout effect closure in StrictMode. Real reactivation
+	// has a different owner, even when it happens within the same event.
+	const connected = authoritative ? new WeakMap<object, Seed>() : undefined
 
 	const fixedFields = authoritative || multipleSources
 	const state = () => port.getState(store) as State
@@ -260,7 +263,7 @@ export function createSnapshotController<Store extends object, State extends obj
 		return value as Value
 	}
 
-	function restore(supplied: RestoreCallOptions = {}): Promise<RestoreResult> {
+	function restore(supplied: RestoreCallOptions = {}, owner?: object): Promise<RestoreResult> {
 		const target = binding
 		if (!target) return Promise.resolve({ status: 'idle' })
 		const thisRead = ++readId
@@ -285,9 +288,17 @@ export function createSnapshotController<Store extends object, State extends obj
 		}
 		const finish = (data: unknown, migrated: boolean, missing = false): RestoreResult => {
 			if (!current()) return { status: 'idle' }
-			const seed = renderSeed
+			const seed = owner ? (renderSeed ?? connected?.get(owner)) : undefined
 			renderSeed = undefined
-			if (seed === undefined || !equalValue(seed, data)) apply(missing ? null : validated(data), pendingEdits, current)
+			if (seed && equalValue(seed.data, data)) {
+				// Child layout edits can precede the subscription. Compare only the URL slice,
+				// after clearing stale revisions from an earlier connection.
+				if (!equalValue(seed.projection, select())) dirty.set('', ++revision)
+				if (owner) connected?.set(owner, seed)
+			} else {
+				apply(missing ? null : validated(data), pendingEdits, current)
+				if (owner && current()) connected?.set(owner, { data, projection: select() })
+			}
 			if (!current()) return { status: 'idle' }
 			writeAllowed = true
 			if (migrated) dirty.set('', ++revision)
@@ -385,12 +396,17 @@ export function createSnapshotController<Store extends object, State extends obj
 		seed(data: object) {
 			const snapshot = copyState(data)
 			apply(validated(data), new Map(), () => true)
-			renderSeed = snapshot
+			renderSeed = { data: snapshot, projection: select() }
 		},
 		failConnection: (error: unknown) => {
 			update({ restore: 'error', error })
 		},
-		prepare(key: string, routeBinding?: PersistBinding<object>, writeOnConnect?: PersistBinding<object>['write']) {
+		prepare(
+			key: string,
+			routeBinding?: PersistBinding<object>,
+			writeOnConnect?: PersistBinding<object>['write'],
+			owner?: object,
+		) {
 			if (binding) throw new Error('Persistence is already connected')
 			const storage = options.storage
 			const target =
@@ -419,7 +435,7 @@ export function createSnapshotController<Store extends object, State extends obj
 							dirty.set('', ++revision)
 							update({ restore: 'ready', writeBlocked: null, error: null })
 							void enqueue(false, writeOnConnect).catch(() => undefined)
-						} else void restore()
+						} else void restore({}, owner)
 					} catch (error) {
 						update({ restore: 'error', error })
 					}

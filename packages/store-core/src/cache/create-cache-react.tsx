@@ -26,12 +26,9 @@ import type { PluginContext, ProviderPersistOptions } from '../plugin'
 import type { StoreId } from '../store-id'
 
 const IS_DEV = process.env.NODE_ENV !== 'production'
-const EMPTY_SCOPE: readonly string[] = []
+
 const EMPTY_RECORDS: readonly CacheRecord[] = []
 const EMPTY_DEFAULTS = Object.freeze({})
-
-/** Default `useFromCache` placeholder, for managers whose read hook accepts any object. */
-const EMPTY_FALLBACK: object = {}
 
 export const MISSING_CACHE_PROVIDER = `${PACKAGE_TAG} Missing cache Provider for createCacheReact`
 
@@ -128,38 +125,18 @@ export type CacheReact<TInstance extends object> = {
 	) => CachedStoreGroup<TInstance, TDefaultValue>
 }
 
-/** Mutable handle to the cache owned by the currently-mounted Provider (client-only). */
-type ActiveCacheRef = { current: InstanceCache | null }
-
-/** Birth-config cascade: `alwaysCache` wins, else Provider → store group → cache default. */
-function resolveGcTime(
-	alwaysCache: boolean | undefined,
-	providerGcTime: number | undefined,
-	groupGcTime: number | undefined,
-	cacheGcTime: number,
-): number {
-	if (alwaysCache === true) return Infinity
-	return providerGcTime ?? groupGcTime ?? cacheGcTime
-}
-
-/** Pure: `[...scope, ...providerPath]`, fast-paths to `scope` when no provider path is supplied. */
-function resolvePath(scope: readonly string[], providerPath: readonly string[] | undefined): readonly string[] {
-	if (!providerPath || providerPath.length === 0) return scope
-	return [...scope, ...providerPath]
-}
-
 export function createCacheReact<TInstance extends object>(
 	opts: CacheReactOptions<TInstance>,
 	cacheOptions: StoreCacheOptions = {},
 ): CacheReact<TInstance> {
 	const { useRead } = opts
-	const fallbackInstance = opts.fallbackInstance ?? (EMPTY_FALLBACK as TInstance)
+	const fallbackInstance = opts.fallbackInstance ?? ({} as TInstance)
 	const missingProviderMessage = opts.messages?.missingProvider ?? MISSING_CACHE_PROVIDER
 	const multipleProvidersMessage = opts.messages?.multipleProviders
 	const cacheGcTime = cacheOptions.gcTime ?? DEFAULT_GC_TIME
 	const CacheContext = createContext<InstanceCache | null>(null)
-	const ScopeContext = createContext<readonly string[]>(EMPTY_SCOPE)
-	const activeCache: ActiveCacheRef = { current: null }
+	const ScopeContext = createContext<readonly string[]>([])
+	let activeCache: InstanceCache | null = null
 	const registeredGroupNames = new Set<string>()
 
 	function registerGroupName(name: string): void {
@@ -174,9 +151,7 @@ export function createCacheReact<TInstance extends object>(
 	}
 
 	function Provider({ children }: PropsWithChildren): ReactElement {
-		const cacheRef = useRef<InstanceCache | null>(null)
-		cacheRef.current ??= createInstanceCache({ defaultGcTime: cacheGcTime })
-		const cache = cacheRef.current
+		const [cache] = useState(() => createInstanceCache({ defaultGcTime: cacheGcTime }))
 		const ended = useRef(false)
 		// Insertion effects identify a genuine container removal without replaying during
 		// StrictMode's synthetic effect disconnect. Cleanup/I/O stays in the passive phase.
@@ -189,13 +164,12 @@ export function createCacheReact<TInstance extends object>(
 
 		useEffect(() => {
 			// Imperative access (getFromCache/remove) is client-only; the cache never becomes "active" on the server.
-			if (typeof window === 'undefined') return
-			if (IS_DEV && multipleProvidersMessage && activeCache.current !== null && activeCache.current !== cache) {
+			if (IS_DEV && multipleProvidersMessage && activeCache !== null && activeCache !== cache) {
 				console.warn(multipleProvidersMessage)
 			}
-			activeCache.current = cache
+			activeCache = cache
 			return () => {
-				if (activeCache.current === cache) activeCache.current = null
+				if (activeCache === cache) activeCache = null
 				if (ended.current) cache.dispose()
 			}
 		}, [cache])
@@ -220,19 +194,14 @@ export function createCacheReact<TInstance extends object>(
 		return cache
 	}
 
-	function useMembershipSignature(cache: InstanceCache): string {
-		const records = useSyncExternalStore(cache.subscribe, cache.getKeysSnapshot, () => EMPTY_RECORDS)
-		return records.map(serializeStoreId).join('|')
-	}
-
 	function useCacheKeys(prefix?: readonly string[]): CacheRecord[] {
 		const cache = useRequiredCache()
-		const signature = useMembershipSignature(cache)
-		const prefixKey = prefix ? JSON.stringify(prefix) : ''
+		const records = useSyncExternalStore(cache.subscribe, cache.getKeysSnapshot, () => EMPTY_RECORDS)
+		const prefixKey = JSON.stringify(prefix)
 		return useMemo<CacheRecord[]>(
 			() => cache.keys(prefix),
 			// eslint-disable-next-line react-hooks/exhaustive-deps
-			[cache, signature, prefixKey],
+			[cache, records, prefixKey],
 		)
 	}
 
@@ -247,12 +216,13 @@ export function createCacheReact<TInstance extends object>(
 	): CachedStoreGroup<TInstance, TDefaultValue> {
 		const { name } = options
 		registerGroupName(name)
-		const groupGcTime = options.gcTime
+		const groupGcTime = options.gcTime ?? cacheGcTime
 
-		const StoreContext = createContext<TInstance | null>(null)
+		const StoreContext = createContext<{ instance: TInstance; key: string; cache: InstanceCache } | null>(null)
 		const MISSING_GROUP_PROVIDER = `${PACKAGE_TAG} Missing <${name}.Provider>`
 
 		type RenderCandidate = {
+			deferred?: boolean
 			instance: TInstance
 			defaultValue: TDefaultValue
 			services: PluginContext['services']
@@ -270,8 +240,18 @@ export function createCacheReact<TInstance extends object>(
 			if (entries?.size === 0) candidates.delete(key)
 		})
 
+		// Both the owner and readers at the same address adopt the committed instance.
+		// Until then only descendants of this Provider can see its private candidate.
+		function useEntry<T extends TInstance | undefined>(cache: InstanceCache, id: StoreId, local: T) {
+			return useSyncExternalStore(
+				cache.subscribe,
+				() => (cache.getInstance(id) as TInstance | undefined) ?? local,
+				() => local,
+			)
+		}
+
 		function useGroupInstance(): TInstance {
-			const instance = useContext(StoreContext)
+			const instance = useContext(StoreContext)?.instance
 			if (!instance) throw new Error(MISSING_GROUP_PROVIDER)
 			return instance
 		}
@@ -317,7 +297,7 @@ export function createCacheReact<TInstance extends object>(
 					for (const plugin of capabilitiesOf(instance)) plugin.seedRender?.(instance, seed)
 					return instance
 				}
-				if (context.isServer) return { instance: create(), defaultValue, services }
+				if (context.isServer) return { instance: create(), defaultValue, services: seedServices }
 				let candidates = candidatesByCache.get(cache)
 				if (!candidates) {
 					candidates = new Map()
@@ -328,11 +308,17 @@ export function createCacheReact<TInstance extends object>(
 					references = new Set()
 					candidates.set(key, references)
 				}
+				let deferred = false
 				let shared: RenderCandidate | undefined
 				for (const reference of references) {
 					const value = reference.deref()
 					if (!value) references.delete(reference)
-					else if (value.defaultValue === defaultValue && value.services === renderServices) shared = value
+					else if (value.defaultValue === defaultValue) {
+						// An unseeded sibling can be hydrated on connection. A disabled owner
+						// must wait for a seeded sibling to commit before adopting its store.
+						if (value.services === seedServices || value.services === services) shared = value
+						else if (value.services === renderServices) deferred = true
+					}
 				}
 				const instance = cache.getOrCreate(storeId, () => shared?.instance ?? create(), {
 					gcTime,
@@ -340,7 +326,7 @@ export function createCacheReact<TInstance extends object>(
 					deferSetup: true,
 				})
 				if (shared?.instance === instance) return shared
-				const candidate = { instance, defaultValue, services: renderServices }
+				const candidate = { instance, defaultValue, services: seedServices, deferred }
 				const reference = new WeakRef(candidate)
 				references.add(reference)
 				abandonedCandidates.register(candidate, { candidates, key, reference }, candidate)
@@ -348,25 +334,25 @@ export function createCacheReact<TInstance extends object>(
 			})
 			// A concurrent sibling may commit this address before our candidate does. Subscribe to
 			// committed membership so every owner converges on the same canonical instance.
-			const instance = useSyncExternalStore(
-				cache.subscribe,
-				() => (cache.getInstance(storeId) as TInstance | undefined) ?? candidate.instance,
-				() => candidate.instance,
-			)
+			const instance = useEntry(cache, storeId, candidate.instance)
 			useUrlPersistence(instance, context, persist)
 			const plugins = capabilitiesOf(instance)
 
 			// A retained store cannot be changed speculatively. Only delay a new reader
 			// when it must reconnect to a URL before observing the cached value.
-			const [waiting, setWaiting] = useState(() => plugins.some((plugin) => plugin.waitForUrl?.(seedServices)))
+			const [waiting, setWaiting] = useState(
+				() => candidate.deferred === true || plugins.some((plugin) => plugin.waitForUrl?.(seedServices)),
+			)
 			useLayoutEffect(() => {
 				if (waiting) setWaiting(false)
 			}, [waiting])
+			const deferred = waiting && candidate.deferred
 			for (const plugin of plugins) plugin.validateContext?.(instance, context)
 
 			// Compatible cold owners already share their render candidate. This commit-only check
 			// diagnoses conflicting initialization without setup, subscriptions or React notifications.
 			useInsertionEffect(() => {
+				if (deferred) return
 				let committing = committingByCache.get(cache)
 				if (!committing) {
 					committing = new Map()
@@ -382,19 +368,21 @@ export function createCacheReact<TInstance extends object>(
 				abandonedCandidates.unregister(candidate)
 				return () => {
 					owner.owners -= 1
-					if (owner.owners === 0 && committing.get(key) === owner) committing.delete(key)
+					if (owner.owners === 0) committing.delete(key)
 				}
-			}, [cache, candidate, instance, key])
+			}, [cache, candidate, instance, key, deferred])
 
 			useEffect(() => {
+				if (deferred) return
 				const observed = cache.addObserver(storeId, { instance, gcTime, context })
 				return () => {
 					cache.removeObserver(storeId, observed)
 				}
 				// eslint-disable-next-line react-hooks/exhaustive-deps
-			}, [cache, instance])
+			}, [cache, instance, deferred])
 
-			return <StoreContext.Provider value={instance}>{waiting ? null : children}</StoreContext.Provider>
+			const owner = useMemo(() => ({ instance, key, cache }), [instance, key, cache])
+			return <StoreContext.Provider value={owner}>{waiting ? null : children}</StoreContext.Provider>
 		}
 
 		function Provider(props: CachedProviderProps<TDefaultValue>): ReactElement {
@@ -402,8 +390,8 @@ export function createCacheReact<TInstance extends object>(
 			const providedDefaults = (props as { defaultValue?: TDefaultValue }).defaultValue
 			const inheritedScope = useContext(ScopeContext)
 			const services = useServices()
-			const resolvedPath = resolvePath(inheritedScope, path)
-			const resolvedGcTime = resolveGcTime(alwaysCache, gcTime, groupGcTime, cacheGcTime)
+			const resolvedPath = path?.length ? [...inheritedScope, ...path] : inheritedScope
+			const resolvedGcTime = alwaysCache ? Infinity : (gcTime ?? groupGcTime)
 			const seedDefaultValue: TDefaultValue = providedDefaults ?? (EMPTY_DEFAULTS as TDefaultValue)
 			const storeId: StoreId = { path: resolvedPath, name, id }
 			const remountKey = serializeStoreId(storeId)
@@ -422,18 +410,15 @@ export function createCacheReact<TInstance extends object>(
 		}
 
 		function getFromCache(target: CacheAddress): TInstance | undefined {
-			return activeCache.current?.getInstance(toStoreId(target, name)) as TInstance | undefined
+			return activeCache?.getInstance(toStoreId(target, name)) as TInstance | undefined
 		}
 
 		function useFromCache<TSelected>(target: CacheAddress, selector: (snap: unknown) => TSelected): TSelected {
 			const cache = useRequiredCache()
 			const storeId = toStoreId(target, name)
-			const signature = useMembershipSignature(cache)
-			const live = useMemo(
-				() => cache.getInstance(storeId) as TInstance | undefined,
-				// eslint-disable-next-line react-hooks/exhaustive-deps
-				[cache, signature, serializeStoreId(storeId)],
-			)
+			const owner = useContext(StoreContext)
+			const local = owner?.cache === cache && owner.key === serializeStoreId(storeId) ? owner.instance : undefined
+			const live = useEntry(cache, storeId, local)
 			// Subscribe to a stable empty placeholder when there is no live entry; the selector ignores its
 			// snapshot (passes `undefined`), so the placeholder's shape is never read.
 			const subscribed = live ?? fallbackInstance
@@ -441,7 +426,7 @@ export function createCacheReact<TInstance extends object>(
 		}
 
 		function remove(target: CacheAddress): void {
-			activeCache.current?.remove(toStoreId(target, name))
+			activeCache?.remove(toStoreId(target, name))
 		}
 
 		return { Provider, useSelector, useInstance: useGroupInstance, Subscribe, getFromCache, useFromCache, remove }

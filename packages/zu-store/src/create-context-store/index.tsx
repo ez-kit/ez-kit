@@ -10,6 +10,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import { PACKAGE_TAG } from '../package-tag'
 import { useRead } from '../store-cache/use-read'
+import { withUrlBoundary } from '../url-boundary'
 
 import type { ControlledConfig, ProviderPersistOptions, StoreId } from '@ez-kit/store-core'
 import type { ExtractState, StoreApi } from 'zustand/vanilla'
@@ -282,7 +283,7 @@ export function createContextStore<TStore extends StoreApi<unknown>, TDefaultVal
 	}
 
 	return {
-		Provider,
+		Provider: withUrlBoundary(Provider, useStore),
 		useStore,
 		useSelector,
 		useShallowSelector,

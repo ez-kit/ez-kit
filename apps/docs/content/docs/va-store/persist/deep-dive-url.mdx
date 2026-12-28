@@ -73,6 +73,13 @@ mounting new children. Existing children stay mounted through navigation. With
 `persist={{ url: false }}`, the Provider skips URL restoration and writes. This option does
 not pause queries in mounted children. Asynchronous storage can still update the store later.
 
+For tabs that stay mounted, use `enabled: isSelected` on the query to skip background requests.
+When the tab becomes active or a shared Provider moves between matching routes, the Provider
+keeps the previous children mounted until it has applied the destination URL to the store.
+This keeps route parameters and store values together for selectors, native subscriptions and
+`useFromCache` inside the Provider. A child layout effect can then edit the restored state.
+Keep validation and merge functions pure because React can repeat or abandon a render.
+
 ## Force-mounted tabs
 
 For a React Router route at `/dashboard/:tabId`, keep the cache and

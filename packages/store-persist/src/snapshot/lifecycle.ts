@@ -1,10 +1,10 @@
 import { attachCapability, isManagedStoreConstruction, serializeStoreId } from '@ez-kit/store-core'
 
 import { createSnapshotController } from './controller'
-import { isRouteSnapshotStorage, storageIdentities } from './storage'
+import { isRouteSnapshotStorage, routeBoundaries, storageIdentities } from './storage'
 
 import type { SnapshotHandle, SnapshotPersistOptions } from './controller'
-import type { PluginContext, StoreId, StorePort } from '@ez-kit/store-core'
+import type { PluginContext, StoreId, StorePlugin, StorePort } from '@ez-kit/store-core'
 
 export type PersistConfiguration<State extends object, Value extends object> =
 	| SnapshotPersistOptions<State, Value>
@@ -115,18 +115,21 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 	}
 
 	function startRoutes(context: PluginContext): () => void {
+		// Later route matches are navigations, independent of the mounting effect.
+		let mounting = true
 		const cleanups: (() => void)[] = []
 		try {
 			for (const { options, controller } of entries) {
 				if (!isRouteSnapshotStorage(options.storage)) continue
 				cleanups.push(
 					options.storage.connect(context.services, controller.initialSlice, (adapter, writeOnConnect) => {
-						const binding = controller.prepare('', adapter, writeOnConnect)
+						const binding = controller.prepare('', adapter, writeOnConnect, mounting ? context : undefined)
 						binding.start()
 						return binding.dispose
 					}),
 				)
 			}
+			mounting = false
 		} catch (error) {
 			for (const cleanup of cleanups.reverse()) cleanup()
 			throw error
@@ -150,7 +153,9 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 		},
 	}
 	controlsByStore.set(store, controls)
-	attachCapability(store, {
+	const route = configurations.map(({ storage }) => storage).find(isRouteSnapshotStorage)
+	const plugin: StorePlugin<Store> & { UrlBoundary?: unknown } = {
+		UrlBoundary: route && routeBoundaries.get(route),
 		name: 'snapshotPersist',
 		seedRender(_store, context) {
 			if (!canSeed || disposed) return
@@ -201,7 +206,8 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 				}
 			}
 		},
-	})
+	}
+	attachCapability(store, plugin)
 	if (!hasManagedOwner)
 		queueMicrotask(() => {
 			if (hasManagedOwner || disposed) return

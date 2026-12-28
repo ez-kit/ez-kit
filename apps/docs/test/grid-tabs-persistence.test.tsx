@@ -1,7 +1,18 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
 import App from '../shared/examples/zu-store/persist-url/grid-tabs'
+
+// The browser updates location before React commits the router transition.
+async function traverse(direction: 'back' | 'forward') {
+	await act(async () => {
+		const popped = new Promise<PopStateEvent>((resolve) => {
+			window.addEventListener('popstate', resolve, { once: true })
+		})
+		history[direction]()
+		await popped
+	})
+}
 
 it('restores grid slices through force-mounted tabs, a copied URL and browser history', async () => {
 	const columnFilters = JSON.stringify([{ id: 'site', value: 'Berlin' }])
@@ -31,13 +42,13 @@ it('restores grid slices through force-mounted tabs, a copied URL and browser hi
 	expect(params().get('columnFilters')).toBe(columnFilters)
 	expect(params().has('pagination')).toBe(false)
 	expect(await screen.findByText('Device-2')).toBeInTheDocument()
-	history.back()
+	await traverse('back')
 	await waitFor(() => {
 		expect(params().has('sorting')).toBe(false)
 		expect(params().get('pagination')).toBe(pagination)
 	})
 	expect(await screen.findByText('Device-22')).toBeInTheDocument()
-	history.forward()
+	await traverse('forward')
 	await waitFor(() => {
 		expect(params().get('sorting')).toBe(sorting)
 		expect(params().has('pagination')).toBe(false)
@@ -81,7 +92,7 @@ it('keeps selection in the tab cache across a remount and out of the URL', async
 	await waitFor(() => {
 		expect([...new URLSearchParams(location.search).keys()]).toEqual(['sorting'])
 	})
-	history.back()
+	await traverse('back')
 	await waitFor(() => {
 		expect(location.search).toBe('')
 	})

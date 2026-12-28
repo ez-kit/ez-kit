@@ -254,3 +254,64 @@ it('publishes a warm nondefault store when restoreBehavior is store and the rout
 		root.unmount()
 	})
 })
+
+it('projects the returning URL into snapshots and selectors without replacing the write proxy', () => {
+	const cache = createStoreCache()
+	const table = cache.createCachedStore(
+		() =>
+			persist(proxy({ page: 1, label: 'cached' }), {
+				storage: createSearchParamsStorage(),
+				partialize: ({ page }) => ({ page }),
+			}),
+		{ name: 'activate' },
+	)
+	const reads: number[][] = []
+	const writes: object[] = []
+	function Child() {
+		const state = table.useSnapshot()
+		const page = table.useSelector((s) => s.page)
+		const store = table.useStore()
+		if (state.label !== 'cached') throw new Error('Unselected field lost')
+		reads.push([state.page, page])
+		return (
+			<table.Subscribe selector={(s) => s.page}>
+				{(selected, raw) => {
+					writes.push(raw, store)
+					return <span>{selected}</span>
+				}}
+			</table.Subscribe>
+		)
+	}
+	function App({ active }: { active: boolean }) {
+		return (
+			<MemoryRouter initialEntries={['/?page=7']}>
+				<ReactRouterPersistProvider>
+					<cache.Provider>
+						<table.Provider
+							id='one'
+							persist={{ url: active }}
+						>
+							<Child />
+						</table.Provider>
+					</cache.Provider>
+				</ReactRouterPersistProvider>
+			</MemoryRouter>
+		)
+	}
+	const container = document.createElement('div')
+	const root = createRoot(container)
+	act(() => {
+		root.render(<App active={false} />)
+	})
+	expect(reads[0]).toEqual([1, 1])
+	reads.length = 0
+	act(() => {
+		root.render(<App active />)
+	})
+	expect(reads[0]).toEqual([7, 7])
+	expect(container.textContent).toBe('7')
+	expect(new Set(writes).size).toBe(1)
+	act(() => {
+		root.unmount()
+	})
+})
