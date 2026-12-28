@@ -32,6 +32,11 @@ export const DataRouterStateContext = (('UNSAFE_DataRouterStateContext' in expor
 	? exports.UNSAFE_DataRouterStateContext
 	: undefined) ?? fallback) as Context<unknown>
 
+// React Router 8 split loader data from matches. Older versions only use state.
+export const DataRouterDataContext = (('UNSAFE_DataRouterDataContext' in exports
+	? exports.UNSAFE_DataRouterDataContext
+	: undefined) ?? createContext<unknown>(null)) as Context<unknown>
+
 export const NavigationContext = (('UNSAFE_NavigationContext' in exports
 	? exports.UNSAFE_NavigationContext
 	: undefined) ?? fallback) as Context<unknown>

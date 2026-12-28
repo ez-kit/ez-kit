@@ -415,6 +415,11 @@ has reconciled the URL. Keep the mounted subtree and store identity. Same-addres
 inside the Provider may read its private candidate before registration.
 [ADR 0050](openspec/decisions/0050-url-reader-ordering.md)
 
+ReactRouterPersistProvider coordinates one navigation per router subtree. Outer stores pass
+selection changes to nested owners before reconciliation. Innermost readers receive location,
+route matches and loader data together after reconciliation.
+[ADR 0051](openspec/decisions/0051-router-navigation-coordination.md)
+
 Search parameter storage infers one codec per selected initial field. Plain objects, empty
 arrays and arrays of objects use JSON. Scalar fields and non-empty homogeneous arrays of
 supported scalar values use their typed codecs. Invalid JSON or a mismatched root restores

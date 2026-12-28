@@ -74,10 +74,17 @@ mounting new children. Existing children stay mounted through navigation. With
 not pause queries in mounted children. Asynchronous storage can still update the store later.
 
 For tabs that stay mounted, use `enabled: isSelected` on the query to skip background requests.
-When the tab becomes active or a shared Provider moves between matching routes, the Provider
-keeps the previous children mounted until it has applied the destination URL to the store.
-This keeps route parameters and store values together for selectors, native subscriptions and
-`useFromCache` inside the Provider. A child layout effect can then edit the restored state.
+One `ReactRouterPersistProvider` coordinates nested stores. On navigation, outer Providers pass
+the new selection to mounted tabs first. The innermost URL Provider keeps its readers mounted
+and publishes route parameters, matches and loader data together after URL restoration.
+Selectors, native subscriptions and same-address `useFromCache` readers see the same store.
+A child layout effect can then edit the restored state.
+
+Build a query key that includes both route ID and page inside that innermost Provider.
+Read the ID there with `useParams`, `useMatches` or `useLoaderData`. An application context
+above the store can publish a new ID while the previous page is still active. If the ID needs
+to be shared through context, read it and provide it inside the store Provider.
+
 Keep validation and merge functions pure because React can repeat or abandon a render.
 
 ## Force-mounted tabs
