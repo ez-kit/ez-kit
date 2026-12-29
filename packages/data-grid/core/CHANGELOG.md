@@ -1,5 +1,12 @@
 # @ez-kit/data-grid-core
 
+## 0.20.0
+
+### Minor Changes
+
+- 5bf737f: Stage creates, edits and deletes independently with `batch: true`. Review changes across pages and submit them together through `batch.onApply`. New records use local previews and stay outside selection until the application supplies saved rows.
+- ba0accf: Reset pagination to the first page when the grid applies sorting, column filters or global search, including manual paging. The reset shares one state update with the new criteria. Set `pagination.autoResetPageIndex` to `false` to keep the current page. Connected grids respect explicit page changes during controlled navigation.
+
 ## 0.19.0
 
 ### Minor Changes

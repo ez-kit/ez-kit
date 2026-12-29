@@ -1,5 +1,27 @@
 # @ez-kit/zu-store
 
+## 1.4.0
+
+### Minor Changes
+
+- ba0accf: Add `restoreBehavior: 'store'` to React Router search params storage to restore cached values when a view reconnects without its query parameters. Back and Forward continue to restore the URL.
+- ba0accf: Automatically store plain objects, empty arrays and arrays of objects as JSON query parameters. Grid sorting, filters and pagination can now use their native state shapes with `createSearchParamsStorage()`.
+- ba0accf: Use `persist={{ url: isSelected }}` on a store Provider to suspend query synchronization for a mounted view. Pending URL writes are cancelled when the last enabled Provider disconnects. Other persistence sources and the cached instance stay active.
+- 3e0c9bc: Restore React Router URL state before Provider children first read the store, so queries can start with the linked parameters.
+
+### Patch Changes
+
+- a94f874: Keep route and store reads in sync across activation and navigation for bound selectors, native subscriptions and same-address cache reads. Cancel stale writes on history traversal, isolate abandoned URL seeds, preserve initial layout edits, and avoid reapplying a merge during StrictMode effect replay.
+- Updated dependencies [ba0accf]
+- Updated dependencies [76b8e54]
+- Updated dependencies [2b3b025]
+- Updated dependencies [ba0accf]
+- Updated dependencies [ba0accf]
+- Updated dependencies [a94f874]
+- Updated dependencies [3e0c9bc]
+  - @ez-kit/store-persist@1.2.0
+  - @ez-kit/store-core@1.4.0
+
 ## 1.3.0
 
 ### Minor Changes
