@@ -133,7 +133,7 @@ function FlavorTabs({
 		<div
 			role='tablist'
 			aria-label='Flavor'
-			className='inline-flex w-fit gap-1 rounded-md border border-zinc-200 bg-zinc-50 p-1 text-sm dark:border-zinc-800 dark:bg-zinc-900'
+			className='inline-flex w-fit gap-1 rounded-md border border-border bg-muted p-1 text-sm'
 		>
 			{FLAVORS.map(({ value, label }) => {
 				const isActive = active === value
@@ -152,8 +152,8 @@ function FlavorTabs({
 						}
 						className={
 							isActive
-								? 'rounded bg-white px-3 py-1 font-semibold underline underline-offset-4 shadow-sm dark:bg-zinc-800'
-								: 'rounded px-3 py-1 font-normal text-zinc-600 hover:bg-white/60 dark:text-zinc-300 dark:hover:bg-zinc-800/60'
+								? 'rounded bg-primary-subtle text-link px-3 py-1 font-semibold underline underline-offset-4 shadow-sm'
+								: 'rounded px-3 py-1 font-normal text-muted-foreground hover:bg-surface'
 						}
 					>
 						{label}

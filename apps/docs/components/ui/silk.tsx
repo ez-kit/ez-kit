@@ -12,7 +12,7 @@ import type { RefObject } from 'react'
 type SilkProps = {
 	speed?: number
 	scale?: number
-	color?: string
+	color?: string | undefined
 	noiseIntensity?: number
 	rotation?: number
 	className?: string
@@ -25,15 +25,6 @@ type SilkUniforms = {
 	uColor: { value: Color }
 	uRotation: { value: number }
 	uTime: { value: number }
-}
-
-function hexToNormalizedRGB(hex: string): [number, number, number] {
-	const clean = hex.replace('#', '')
-	return [
-		parseInt(clean.slice(0, 2), 16) / 255,
-		parseInt(clean.slice(2, 4), 16) / 255,
-		parseInt(clean.slice(4, 6), 16) / 255,
-	]
 }
 
 const vertexShader = `
@@ -96,16 +87,23 @@ void main() {
 type SilkPlaneProps = {
 	uniforms: SilkUniforms
 	meshRef: RefObject<Mesh | null>
+	color?: string | undefined
 }
 
-function SilkPlane({ uniforms, meshRef }: SilkPlaneProps) {
+function SilkPlane({ uniforms, meshRef, color }: SilkPlaneProps) {
 	const { viewport } = useThree()
 
 	useLayoutEffect(() => {
 		const mesh = meshRef.current
 		if (!mesh) return
 		mesh.scale.set(viewport.width, viewport.height, 1)
-	}, [meshRef, viewport])
+		const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
+		if (!(material instanceof ShaderMaterial)) return
+		const colorUniform = material.uniforms.uColor
+		if (!colorUniform) return
+		const resolvedColor = color ?? getComputedStyle(document.documentElement).getPropertyValue('--silk-color').trim()
+		colorUniform.value = new Color(...hexToNormalizedRGB(resolvedColor))
+	}, [color, meshRef, viewport])
 
 	useFrame((_, delta) => {
 		const mesh = meshRef.current
@@ -129,14 +127,16 @@ function SilkPlane({ uniforms, meshRef }: SilkPlaneProps) {
 	)
 }
 
-export function Silk({
-	speed = 5,
-	scale = 1,
-	color = '#7B7481',
-	noiseIntensity = 1.5,
-	rotation = 0,
-	className,
-}: SilkProps) {
+function hexToNormalizedRGB(hex: string): [number, number, number] {
+	const clean = hex.replace('#', '')
+	return [
+		parseInt(clean.slice(0, 2), 16) / 255,
+		parseInt(clean.slice(2, 4), 16) / 255,
+		parseInt(clean.slice(4, 6), 16) / 255,
+	]
+}
+
+export function Silk({ speed = 5, scale = 1, color, noiseIntensity = 1.5, rotation = 0, className }: SilkProps) {
 	const meshRef = useRef<Mesh>(null)
 
 	const uniforms = useMemo<SilkUniforms>(
@@ -144,11 +144,11 @@ export function Silk({
 			uSpeed: { value: speed },
 			uScale: { value: scale },
 			uNoiseIntensity: { value: noiseIntensity },
-			uColor: { value: new Color(...hexToNormalizedRGB(color)) },
+			uColor: { value: new Color() },
 			uRotation: { value: rotation },
 			uTime: { value: 0 },
 		}),
-		[speed, scale, noiseIntensity, color, rotation],
+		[speed, scale, noiseIntensity, rotation],
 	)
 
 	return (
@@ -160,6 +160,7 @@ export function Silk({
 				<SilkPlane
 					meshRef={meshRef}
 					uniforms={uniforms}
+					color={color}
 				/>
 			</Canvas>
 		</div>

@@ -13,6 +13,10 @@ which is loaded into every agent session. See `openspec/decisions/README.md` for
 
 ## Architecture Constraints
 
+### Docs design tokens
+
+Authored UI under `apps/docs/{app,components,hooks,lib}` uses color, typography, spacing, radius and elevation tokens from `apps/docs/app/{palette,theme,geometry,typography}.css`, including in shadcn components. Use semantic utilities such as `bg-background`, `text-muted-foreground`, `p-4`, `rounded-lg` and `shadow-md`; scale utilities and token variables are allowed. Add a missing token to the matching shared token file; do not suppress the guard. Layout measurements, structural 1px offsets, motion and shared example snippets/packages are outside its scope. `apps/docs/scripts/check-design-tokens.mjs` runs in docs lint and lint-staged; `apps/docs/test/design-tokens.test.ts` tests it. Rationale: [ADR 0058](openspec/decisions/0058-docs-design-tokens.md).
+
 ### No styles in `packages/data-grid/react/react`
 
 The shared React package (`data-grid/react/react`) must contain **zero visual styling** — no inline `style={{}}`, no Tailwind/className-based styles. All visual styling belongs exclusively in the UI kit packages (`shadcn`, `heroui`). The react package may add semantic `data-*` attributes to elements so that UI kit CSS can target them, and may pass through a class it was **given** — `column.headerClassName` / `cellClassName`, `rowProps().className`, `layout.classNames` — without authoring one. The test is authorship, not the attribute: a literal class name written in this package is the violation. The one exception is `ez-data-grid`, which the grid root always carries: it is the scope every rule in `@ez-kit/data-grid-react/styles.css` sits under, so the structural stylesheet reaches nothing outside a grid. It marks a boundary and styles nothing itself; do not add a second class beside it.

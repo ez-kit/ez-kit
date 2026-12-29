@@ -2,6 +2,7 @@ import { DocsPage } from 'fumadocs-ui/layouts/notebook/page'
 import { notFound } from 'next/navigation'
 
 import { PackageChangelogView } from '@/components/releases/package-changelog-view'
+import { EmptyReleases } from '@/components/releases/release-layout'
 import { ReleaseView } from '@/components/releases/release-view'
 import { docsReleasesHref, formatReleaseDate, getDocsReleaseParams, getDocsReleaseSections } from '@/lib/releases'
 
@@ -69,9 +70,8 @@ export default async function DocsReleasesPage(props: DocsReleasesPageProps) {
 				/>
 			)}
 			{page.type === 'empty' && (
-				<div className='px-5 py-10 sm:px-8 sm:py-14'>
-					<h1 className='text-4xl font-semibold tracking-tight'>Releases</h1>
-					<p className='mt-4 text-fd-muted-foreground'>No releases have been published yet.</p>
+				<div className='article-padding'>
+					<EmptyReleases />
 				</div>
 			)}
 		</DocsPage>

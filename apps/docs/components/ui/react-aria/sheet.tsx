@@ -57,7 +57,7 @@ function SheetOverlay({
 			data-slot='sheet-overlay'
 			isDismissable
 			className={cn(
-				'bg-black/30 supports-backdrop-filter:backdrop-blur-sm fixed inset-0 z-50 transition-opacity duration-150 data-entering:opacity-0 data-exiting:opacity-0',
+				'bg-overlay supports-backdrop-filter:backdrop-blur-sm fixed inset-0 z-50 transition-opacity duration-150 data-entering:opacity-0 data-exiting:opacity-0',
 				className,
 			)}
 			{...props}

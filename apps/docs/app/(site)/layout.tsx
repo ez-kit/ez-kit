@@ -1,18 +1,13 @@
 import { RootProvider } from 'fumadocs-ui/provider/next'
-import { Inter, Figtree } from 'next/font/google'
 
 import { cn } from '@/lib/utils'
+
+import { heading, sans } from '../fonts'
 
 import '../globals.css'
 
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-
-const figtree = Figtree({ subsets: ['latin'], variable: '--font-sans' })
-
-const inter = Inter({
-	subsets: ['latin'],
-})
 
 export const metadata: Metadata = {
 	title: 'ez-kit docs',
@@ -27,7 +22,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
 	return (
 		<html
 			lang='en'
-			className={cn(inter.className, 'font-sans', figtree.variable)}
+			className={cn(sans.variable, heading.variable)}
 			suppressHydrationWarning
 		>
 			<body>

@@ -1,0 +1,59 @@
+@theme inline {
+	--font-sans: var(--ez-sans), ui-sans-serif, system-ui, sans-serif;
+	--font-heading: var(--ez-heading), var(--ez-sans), sans-serif;
+}
+
+@theme static {
+	--text-micro: 0.625rem;
+	--text-caption: 0.6875rem;
+}
+
+@utility type-display {
+	@apply font-heading;
+	font-size: clamp(2.625rem, 1.75rem + 4vw, 4.5rem);
+	font-weight: 750;
+	letter-spacing: -0.055em;
+	line-height: 1.06;
+	text-wrap: balance;
+}
+
+@utility type-title {
+	@apply font-heading font-bold;
+	font-size: clamp(1.875rem, 1.625rem + 1vw, 2.375rem);
+	letter-spacing: -0.04em;
+	line-height: 1.15;
+	text-wrap: balance;
+}
+
+@utility type-heading {
+	@apply font-heading font-bold;
+	font-size: clamp(1.375rem, 1.25rem + 0.5vw, 1.625rem);
+	letter-spacing: -0.03em;
+	line-height: 1.25;
+}
+
+@utility type-subheading {
+	@apply font-heading text-xl font-semibold tracking-tight leading-snug;
+}
+
+@utility type-eyebrow {
+	@apply text-xs font-bold uppercase;
+	letter-spacing: 0.14em;
+}
+
+@utility type-lead {
+	@apply text-lg leading-8;
+	letter-spacing: -0.015em;
+}
+
+@utility type-body {
+	@apply text-base leading-7;
+}
+
+@utility type-small {
+	@apply text-sm leading-6;
+}
+
+@utility type-code {
+	@apply font-mono text-xs leading-6;
+}

@@ -13,8 +13,9 @@
 		"build:deps": "turbo run build --filter=@ez-kit/docs^...",
 		"registry:build": "node scripts/build-registry.mjs",
 		"releases:build": "node scripts/build-releases.mjs",
+		"check:tokens": "node scripts/check-design-tokens.mjs",
 		"start": "next start",
-		"lint": "next typegen && eslint .",
+		"lint": "pnpm check:tokens && next typegen && eslint .",
 		"typecheck": "next typegen && fumadocs-mdx && tsc --project tsconfig.json --noEmit",
 		"test": "vitest run --passWithNoTests",
 		"test:e2e": "playwright test --grep-invert @smoke",
@@ -98,6 +99,7 @@
 		"@types/react-dom": "^19.3.0",
 		"@types/three": "^0.187.0",
 		"esbuild": "^0.28.2",
+		"postcss": "^8.5.28",
 		"react-aria": "^3.53.1",
 		"tailwindcss": "^4.3.4",
 		"typescript": "^6.0.3"

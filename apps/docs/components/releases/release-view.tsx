@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import { PageHeader } from '@/components/layouts/page-header'
 import { formatReleaseDate, packageChangelogHref } from '@/lib/releases'
 
 import { ReleaseHistoryLink, ReleaseLayout, ReleaseNotes } from './release-layout'
@@ -25,10 +26,7 @@ export function ReleaseView({ release, releases, basePath = '/releases', package
 				current: id === release.id,
 			}))}
 		>
-			<h1 className='text-4xl font-semibold tracking-tight'>
-				<time dateTime={publishedAt}>{formatReleaseDate(publishedAt)}</time>
-			</h1>
-			<div className='mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-2 text-sm text-fd-muted-foreground'>
+			<PageHeader title={<time dateTime={publishedAt}>{formatReleaseDate(publishedAt)}</time>}>
 				{pullRequest && (
 					<a
 						href={`https://github.com/ez-kit/ez-kit/pull/${pullRequest}`}
@@ -38,7 +36,7 @@ export function ReleaseView({ release, releases, basePath = '/releases', package
 					</a>
 				)}
 				<ReleaseHistoryLink>Browse release history</ReleaseHistoryLink>
-			</div>
+			</PageHeader>
 			{packageNames && (
 				<nav
 					aria-label='Package changelogs'
@@ -61,7 +59,7 @@ export function ReleaseView({ release, releases, basePath = '/releases', package
 						key={`${name}@${version}`}
 						className='border-t pt-6'
 					>
-						<h2 className='flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl font-semibold'>
+						<h2 className='flex flex-wrap items-baseline gap-x-3 gap-y-1 type-subheading'>
 							<Link
 								href={packageChangelogHref(name, version)}
 								className='min-w-0 wrap-break-word underline decoration-fd-border underline-offset-4 hover:decoration-current'

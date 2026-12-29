@@ -5,7 +5,7 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 		<svg
 			aria-hidden='true'
 			viewBox='0 0 320 150'
-			className='h-36 w-full text-violet-600 dark:text-violet-400'
+			className='h-36 w-full text-primary'
 		>
 			<defs>
 				<linearGradient
@@ -15,10 +15,10 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 					y1='0'
 					y2='1'
 				>
-					<stop stopColor='#ede9fe' />
+					<stop stopColor='var(--primary-subtle)' />
 					<stop
 						offset='1'
-						stopColor='#fff7ed'
+						stopColor='var(--surface)'
 					/>
 				</linearGradient>
 			</defs>
@@ -47,7 +47,7 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 						width='68'
 						height='58'
 						rx='13'
-						fill='#fff'
+						fill='var(--surface)'
 					/>
 					<rect
 						x='42'
@@ -55,7 +55,7 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 						width='40'
 						height='36'
 						rx='10'
-						fill='#fff'
+						fill='var(--surface)'
 					/>
 					<rect
 						x='238'
@@ -63,7 +63,7 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 						width='40'
 						height='36'
 						rx='10'
-						fill='#fff'
+						fill='var(--surface)'
 					/>
 					<path
 						d='M145 67h30m-30 9h22m-22 9h26M55 70h14m-14 8h10m182-8h14m-14 8h10'
@@ -73,13 +73,13 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 						cx='160'
 						cy='28'
 						r='5'
-						fill='#c4b5fd'
+						fill='var(--ez-orange-300)'
 					/>
 					<circle
 						cx='160'
 						cy='124'
 						r='5'
-						fill='#fdba74'
+						fill='var(--ez-orange-100)'
 					/>
 				</g>
 			)}
@@ -95,11 +95,11 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 						width='216'
 						height='82'
 						rx='14'
-						fill='#fff'
+						fill='var(--surface)'
 					/>
 					<path
 						d='M68 57h82m-82 13h54m-54 13h70'
-						stroke='#c4b5fd'
+						stroke='var(--ez-orange-300)'
 						strokeWidth='5'
 						strokeLinecap='round'
 					/>
@@ -113,11 +113,11 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 						cx='231'
 						cy='51'
 						r='5'
-						fill='#a78bfa'
+						fill='var(--ez-orange-400)'
 					/>
 					<path
 						d='M69 101h34'
-						stroke='#fb923c'
+						stroke='var(--ez-orange-400)'
 						strokeWidth='3'
 						strokeLinecap='round'
 					/>
@@ -135,24 +135,24 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 						width='168'
 						height='82'
 						rx='14'
-						fill='#fff'
+						fill='var(--surface)'
 					/>
 					<path
 						d='M76 61h168'
-						stroke='#ddd6fe'
+						stroke='var(--ez-orange-100)'
 					/>
 					<circle
 						cx='92'
 						cy='48'
 						r='3'
-						fill='#a78bfa'
+						fill='var(--ez-orange-400)'
 						stroke='none'
 					/>
 					<circle
 						cx='102'
 						cy='48'
 						r='3'
-						fill='#fdba74'
+						fill='var(--ez-orange-100)'
 						stroke='none'
 					/>
 					<rect
@@ -161,7 +161,7 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 						width='69'
 						height='22'
 						rx='11'
-						fill='#7c3aed'
+						fill='var(--primary)'
 						stroke='none'
 					/>
 					<rect
@@ -170,18 +170,18 @@ export function UtilityArt({ kind }: { kind: ArtKind }) {
 						width='57'
 						height='22'
 						rx='11'
-						fill='#f3e8ff'
+						fill='var(--primary-subtle)'
 						stroke='none'
 					/>
 					<path
 						d='M111 87h31m44 0h26'
 						strokeWidth='3'
 						strokeLinecap='round'
-						stroke='#fff'
+						stroke='var(--primary-foreground)'
 					/>
 					<path
 						d='M186 87h26'
-						stroke='#a78bfa'
+						stroke='var(--ez-orange-400)'
 						strokeWidth='3'
 						strokeLinecap='round'
 					/>

@@ -1,6 +1,8 @@
 import { micromark } from 'micromark'
 import Link from 'next/link'
 
+import { PageHeader } from '@/components/layouts/page-header'
+
 import type { ReactNode } from 'react'
 
 type ReleaseLayoutProps = {
@@ -11,7 +13,7 @@ type ReleaseLayoutProps = {
 
 export function ReleaseLayout({ title, history, children }: ReleaseLayoutProps) {
 	return (
-		<div className='mx-auto grid w-full max-w-6xl gap-10 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-14'>
+		<div className='mx-auto grid w-full max-w-6xl gap-block article-padding lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-14'>
 			<article className='min-w-0'>{children}</article>
 			<aside
 				className='min-w-0 self-start lg:sticky lg:top-20'
@@ -54,6 +56,15 @@ export function ReleaseHistoryLink({ children }: { children: ReactNode }) {
 		>
 			{children}
 		</a>
+	)
+}
+
+export function EmptyReleases() {
+	return (
+		<>
+			<PageHeader title='Releases' />
+			<p className='mt-4 text-fd-muted-foreground'>No releases have been published yet.</p>
+		</>
 	)
 }
 

@@ -1,4 +1,7 @@
 {
+	"apps/docs/{app,components,hooks,lib}/**/*.{css,js,jsx,ts,tsx,mjs,cjs,mts,cts}": [
+		"node apps/docs/scripts/check-design-tokens.mjs"
+	],
 	"*.{ts,tsx,js,jsx,mjs,cjs}": [
 		"node ./scripts/prettier.mjs --write",
 		"eslint --fix --max-warnings=0 --no-warn-ignored"

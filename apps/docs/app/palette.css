@@ -1,0 +1,22 @@
+/* Shared with the iframe shell, including examples that supply their own UI kit. */
+:root {
+	--ez-orange-50: #fff5ed;
+	--ez-orange-100: #ffe7d5;
+	--ez-orange-300: #ffaa72;
+	--ez-orange-400: #ff8438;
+	--ez-orange-500: #ff6000;
+	--ez-orange-600: #e65300;
+	--ez-orange-700: #bf4000;
+	--ez-orange-900: #762c08;
+	--ez-orange-950: #291609;
+	--ez-ink: #090909;
+	--ez-paper: #fff;
+	--ez-brand: var(--ez-orange-500);
+	--ez-canvas: var(--ez-paper);
+	--ez-surface: var(--ez-paper);
+}
+
+.dark {
+	--ez-canvas: var(--ez-ink);
+	--ez-surface: #141414;
+}
