@@ -75,17 +75,67 @@ not pause queries in mounted children. Asynchronous storage can still update the
 
 For tabs that stay mounted, use `enabled: isSelected` on the query to skip background requests.
 One `ReactRouterPersistProvider` coordinates nested stores. On navigation, outer Providers pass
-the new selection to mounted tabs first. The innermost URL Provider keeps its readers mounted
-and publishes route parameters, matches and loader data together after URL restoration.
+the new selection to mounted tabs first. A query reader and a nested URL Provider can be
+siblings directly under the same Provider. The reader receives route parameters, matches and
+loader data together after restoration, even if the sibling is disabled or removed.
 Selectors, native subscriptions and same-address `useFromCache` readers see the same store.
 A child layout effect can then edit the restored state.
 
-Build a query key that includes both route ID and page inside that innermost Provider.
+Keep the query reader and the nested Provider in separate children, as below. Fragments work
+too. If a single child component renders both internally, they share its route context and
+a query can see the new route with the previous page.
+
+```tsx
+<GridStore.Provider id='devices'>
+	<DevicesGrid />
+	<FiltersStore.Provider id='filters'>
+		<FiltersPanel />
+	</FiltersStore.Provider>
+</GridStore.Provider>
+```
+
+Build a query key that includes both route ID and page inside the Provider that owns the page.
 Read the ID there with `useParams`, `useMatches` or `useLoaderData`. An application context
 above the store can publish a new ID while the previous page is still active. If the ID needs
 to be shared through context, read it and provide it inside the store Provider.
 
 Keep validation and merge functions pure because React can repeat or abandon a render.
+
+## Pending navigation
+
+When several stores have pending URL edits, persist merges them into one navigation. If any
+edit requests `history: 'push'`, the merged navigation uses push, so Back returns to the
+previous URL. An edit remains pending while an application blocker holds the navigation.
+Persist reports success only after the router confirms the requested URL.
+
+Disconnecting a store discards its edits that have not yet been dispatched. A navigation that
+has already started belongs to React Router and may still commit after that store disconnects.
+Persist does not cancel its loader, roll back its URL, or reset or proceed an application blocker.
+For example, after a local tab switch, a slow loader from the previous tab can still publish
+its page in the URL. Returning to that tab before the loader finishes does not cancel it.
+If this matters, use route navigation for tab changes or wait for the pending navigation.
+A concurrent application navigation may supersede an edit. Persist does not replay it automatically.
+
+If an application blocker resets the navigation, or a redirect commits a different URL,
+an unconfirmed edit reports `write: 'error'` and `dirty: true` while it remains local.
+For example, a redirect to the original search can leave the grid showing a newer page than
+the address bar. An external restoration can instead replace local state and clear the error.
+Handle reset and redirect outcomes in the application if the UI needs to explain or retry an edit.
+
+### Try a blocked write
+
+<LivePreview
+	path='zu-store/persist-navigation'
+	title='Confirm a page change and inspect the write status'
+/>
+
+This demo uses an isolated memory router. The application blocks pushes and lets history
+traversals through. Watch the current URL and the requested URL separately.
+
+1. Click **Next page**. The store shows page 2 while the URL still shows page 1. The write is pending.
+2. Click **Allow**, then **Back** and **Forward**. Each visit restores the page from its URL.
+3. Click **Next page** again and choose **Cancel**. The local page stays at 3. The URL stays at
+   page 2 and the write reports an error. Click **Back** to load the previous saved page.
 
 ## Force-mounted tabs
 
@@ -136,8 +186,9 @@ function Dashboard({ tabIds }: { tabIds: string[] }) {
 URL sync is enabled by default. With `persist={{ url: false }}`, the Provider
 stops reading and writing the query. The store, cache and other persistence
 sources stay active. If several Providers share a cached instance, the last
-enabled Provider to disconnect cancels pending URL writes. A quick A → B → A
-switch cannot revive a write from the first activation.
+enabled Provider to disconnect discards URL writes still in the queue. A quick
+A → B → A switch cannot revive those edits. An already dispatched navigation
+can still finish as described under [Pending navigation](#pending-navigation).
 
 Reconnecting applies `restoreBehavior` again. Use `'store'` to publish cached
 values on a fresh visit without selected keys. The router owns query removal.

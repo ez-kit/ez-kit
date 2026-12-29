@@ -401,7 +401,8 @@ Rationale: [ADR 0032](openspec/decisions/0032-router-state-and-navigation-identi
 and [ADR 0033](openspec/decisions/0033-snapshot-persistence.md).
 
 A store Provider's optional `persist.url` defaults to true. Only committed Providers with URL
-sync enabled own a query connection. The last enabled observer leaving cancels pending writes.
+sync enabled own a query connection. When the last enabled observer leaves, discard
+URL edits still queued for dispatch.
 Reconnecting uses the configured restore behavior. Store lifetime, cache ownership and other
 persistence sources remain independent of URL participation.
 Rationale: [ADR 0046](openspec/decisions/0046-provider-url-observers.md).
@@ -419,6 +420,16 @@ ReactRouterPersistProvider coordinates one navigation per router subtree. Outer 
 selection changes to nested owners before reconciliation. Innermost readers receive location,
 route matches and loader data together after reconciliation.
 [ADR 0051](openspec/decisions/0051-router-navigation-coordination.md)
+
+Coordinate reader publication per direct child branch, including children in fragments. URL
+edits still queued when an owner disconnects are discarded. Once navigation is dispatched,
+the provider does not roll it back or manipulate its loader or application blockers; it can
+still commit after the owner leaves. [ADR 0057](openspec/decisions/0057-router-disconnect-semantics.md)
+
+Pending URL edits merge, with `push` preserved if any edit requests it. Keep edits pending
+while an application blocker holds the navigation. A reset or redirect that does not confirm
+the requested URL leaves the store dirty unless the application restores it externally.
+[ADR 0057](openspec/decisions/0057-router-disconnect-semantics.md)
 
 Search parameter storage infers one codec per selected initial field. Plain objects, empty
 arrays and arrays of objects use JSON. Scalar fields and non-empty homogeneous arrays of

@@ -199,7 +199,9 @@ export function createSnapshotController<Store extends object, State extends obj
 				if (dirty.size && !remove) schedule()
 			})
 		writeTail = operation.catch((error: unknown) => {
-			if (generation === connection && scheduledRevision === fence)
+			// A route restore has already published the authoritative state. The old
+			// promise still rejects, but its failure no longer describes this snapshot.
+			if (generation === connection && scheduledRevision === fence && (!authoritative || readGeneration === readId))
 				update({ write: 'error', ...(readGeneration === readId ? { error } : {}) })
 			throw asError(error)
 		})

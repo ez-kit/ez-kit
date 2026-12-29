@@ -21,13 +21,13 @@ export function ReactRouterPersistProvider({ children }: PropsWithChildren) {
 		[port, getPathname, getLocationKey, isHistoryTraversal, readQuery, canWrite, subscribeOwn],
 	)
 	const registry = useMemo(() => extendServiceRegistry(parent, [[routerQueryService, bridge]]), [parent, bridge])
-	const { pathname, search, isHistoryTraversal: traversal } = renderLocation
+	const { key, pathname, search, isHistoryTraversal: traversal } = renderLocation
 	const renderServices = useMemo(
 		() =>
 			extendServiceRegistry(registry, [
-				[routerRenderQueryService, { pathname, search, isHistoryTraversal: traversal }],
+				[routerRenderQueryService, { key, pathname, search, isHistoryTraversal: traversal }],
 			]),
-		[registry, pathname, search, traversal],
+		[registry, key, pathname, search, traversal],
 	)
 	useNavigationEffect(() => bridge.subscribe(), [bridge])
 	// The port reconciles all surviving owners in its layout effect. Publish the

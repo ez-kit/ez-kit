@@ -1,76 +1,96 @@
-export type UrlHistory = 'push' | 'replace'
+import { SourceMutationCancelledError } from '../source-errors'
+
+type HistoryMode = 'push' | 'replace'
+type Patch = ReadonlyMap<string, string | null>
+type Edit = {
+	owner: symbol | undefined
+	patch: Patch
+	history: HistoryMode
+	resolve(): void
+	reject(error: unknown): void
+}
 
 type UrlDriver = {
 	read(): URLSearchParams
-	commit(next: URLSearchParams, history: UrlHistory): void | Promise<void>
+	pending(): boolean
+	commit(query: URLSearchParams, history: HistoryMode): void | Promise<void>
 	subscribe(listener: () => void): () => void
 }
 
-export type QueryPort = {
-	get(): ReadonlyMap<string, string>
-	set(patch: ReadonlyMap<string, string | null>, history?: UrlHistory): void | Promise<void>
-	subscribe(listener: () => void): () => void
-}
+export type QueryPort = ReturnType<typeof createUrlPort>
 
-/** Merge query edits while earlier router navigations are still pending. */
-export function createUrlPort(driver: UrlDriver): QueryPort {
-	type Navigation = { signature: string; patch: ReadonlyMap<string, string | null> }
-	let observed: string | null = null
-	const pending: Navigation[] = []
-	function signature(params: URLSearchParams): string {
-		const sorted = new URLSearchParams(params)
-		sorted.sort()
-		return sorted.toString()
-	}
-	function applyPatch(params: URLSearchParams, patch: ReadonlyMap<string, string | null>): void {
-		for (const [key, value] of patch) {
-			if (value === null) params.delete(key)
-			else params.set(key, value)
-		}
-	}
-	function read(): URLSearchParams {
-		const actual = new URLSearchParams(driver.read())
-		const nextObserved = signature(actual)
-		if (observed !== null && nextObserved !== observed) {
-			// An intermediate own acknowledgement must not erase edits submitted after it.
-			let acknowledged = -1
-			for (let index = pending.length - 1; index >= 0; index--) {
-				if (pending[index]?.signature === nextObserved) {
-					acknowledged = index
-					break
-				}
+export function createUrlPort(driver: UrlDriver) {
+	let queued: Edit[] = []
+	let sent: Edit[] = []
+
+	function project(edits: Edit[]) {
+		const params = driver.read()
+		for (const { patch } of edits)
+			for (const [key, value] of patch) {
+				if (value === null) params.delete(key)
+				else params.set(key, value)
 			}
-			if (acknowledged < 0) pending.length = 0
-			else pending.splice(0, acknowledged + 1)
-		}
-		observed = nextObserved
-		for (const navigation of pending) applyPatch(actual, navigation.patch)
-		return actual
+		return params
 	}
+
+	// A replace can supersede a push still loading, but must never repeat an already committed push.
+	function flush() {
+		if (!queued.length) return
+		const batch = driver.pending() ? [...sent, ...queued] : queued
+		queued = []
+		const previous = sent
+		sent = batch
+		function finish(failed: boolean, error?: unknown) {
+			if (sent === batch) sent = []
+			for (const edit of batch) {
+				// A newer command that inherited this edit owns its acknowledgement.
+				if (sent.includes(edit)) continue
+				if (!failed) edit.resolve()
+				else edit.reject(error)
+			}
+		}
+		try {
+			const result = driver.commit(project(batch), batch.some((edit) => edit.history === 'push') ? 'push' : 'replace')
+			if (result)
+				void result.then(
+					() => {
+						finish(false)
+					},
+					(error: unknown) => {
+						finish(true, error)
+					},
+				)
+			else finish(false)
+		} catch (error) {
+			sent = previous
+			finish(true, error)
+		}
+	}
+
+	function discard(owner?: symbol) {
+		const keep = (edit: Edit) => {
+			if (owner !== undefined && owner !== edit.owner) return true
+			edit.reject(new SourceMutationCancelledError())
+			return false
+		}
+		queued = queued.filter(keep)
+		// Withdraw ownership without changing a router transition already in progress.
+		sent.splice(0, sent.length, ...sent.filter(keep))
+	}
+
 	return {
-		get: () => new Map(read()),
-		set(patch, history = 'replace') {
-			const params = read()
-			applyPatch(params, patch)
-			const navigation: Navigation = { signature: signature(params), patch }
-			pending.push(navigation)
-			const fail = (error: unknown): never => {
-				const index = pending.indexOf(navigation)
-				if (index >= 0) pending.splice(index, 1)
-				throw error
-			}
-			try {
-				const result = driver.commit(params, history)
-				if (result !== undefined) return Promise.resolve(result).catch(fail)
-			} catch (error) {
-				fail(error)
-			}
+		get: () => new Map(project([...sent, ...queued])),
+		set(patch: Patch, history: HistoryMode = 'replace', owner?: symbol) {
+			return new Promise<void>((resolve, reject) => {
+				if (!queued.length) queueMicrotask(flush)
+				queued.push({ patch, history, owner, resolve, reject })
+			})
 		},
-		subscribe(onChange) {
+		discard,
+		subscribe(listener: () => void) {
 			return driver.subscribe(() => {
-				pending.length = 0
-				observed = null
-				onChange()
+				discard()
+				listener()
 			})
 		},
 	}

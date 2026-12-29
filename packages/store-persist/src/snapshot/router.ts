@@ -24,6 +24,7 @@ type QueryConnection = {
 
 /** Immutable location data supplied by the React Router provider for the current render. */
 export type RouterRenderQueryLocation = {
+	key: string
 	pathname: string
 	search: string
 	isHistoryTraversal: boolean
@@ -209,6 +210,7 @@ export function createSearchParamsStorage({
 				keys,
 				activeWhen,
 				(assertActive) => {
+					const owner = Symbol()
 					function write(state: Record<string, unknown>, mode: 'push' | 'replace') {
 						assertActive()
 						const previous = port.get()
@@ -218,7 +220,7 @@ export function createSearchParamsStorage({
 							const encoded = equalValue(value, initial[key]) ? null : parser.stringify(value)
 							if (previous.get(key) !== (encoded ?? undefined)) patch.set(key, encoded)
 						}
-						if (patch.size) return port.set(patch, mode)
+						if (patch.size) return port.set(patch, mode, owner)
 					}
 					const storage: PersistBinding<Record<string, unknown>> = {
 						read() {
@@ -229,7 +231,7 @@ export function createSearchParamsStorage({
 							assertActive()
 							const existing = port.get()
 							const patch = new Map(keys.filter((key) => existing.has(key)).map((key) => [key, null]))
-							if (patch.size) return port.set(patch, history)
+							if (patch.size) return port.set(patch, history, owner)
 						},
 						subscribe(listener) {
 							notify = listener
@@ -238,12 +240,17 @@ export function createSearchParamsStorage({
 							}
 						},
 					}
-					if (restoreBehavior === 'store' && !router.isHistoryTraversal()) {
-						const params = readQuery()
-						if (!keys.some((key) => params.has(key)))
-							return activate(storage, ({ state }) => write(state as Record<string, unknown>, 'replace'))
+					const params = readQuery()
+					const publish =
+						restoreBehavior === 'store' && !router.isHistoryTraversal() && !keys.some((key) => params.has(key))
+					const close = activate(
+						storage,
+						publish ? ({ state }) => write(state as Record<string, unknown>, 'replace') : undefined,
+					)
+					return () => {
+						close()
+						port.discard(owner)
 					}
-					return activate(storage)
 				},
 				() => notify?.(),
 			)
