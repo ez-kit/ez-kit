@@ -1,5 +1,16 @@
 # @ez-kit/store-core
 
+## 1.4.0
+
+### Minor Changes
+
+- ba0accf: Use `persist={{ url: isSelected }}` on a store Provider to suspend query synchronization for a mounted view. Pending URL writes are cancelled when the last enabled Provider disconnects. Other persistence sources and the cached instance stay active.
+- 3e0c9bc: Restore React Router URL state before Provider children first read the store, so queries can start with the linked parameters.
+
+### Patch Changes
+
+- a94f874: Keep route and store reads in sync across activation and navigation for bound selectors, native subscriptions and same-address cache reads. Cancel stale writes on history traversal, isolate abandoned URL seeds, preserve initial layout edits, and avoid reapplying a merge during StrictMode effect replay.
+
 ## 1.3.0
 
 ### Minor Changes

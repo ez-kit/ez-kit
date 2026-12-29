@@ -1,5 +1,17 @@
 # @ez-kit/qc-react
 
+## 0.3.0
+
+### Minor Changes
+
+- ba0accf: Reset pagination to the first page when the grid applies sorting, column filters or global search, including manual paging. The reset shares one state update with the new criteria. Set `pagination.autoResetPageIndex` to `false` to keep the current page. Connected grids respect explicit page changes during controlled navigation.
+
+### Patch Changes
+
+- 5bf737f: Stage creates, edits and deletes independently with `batch: true`. Review changes across pages and submit them together through `batch.onApply`. New records use local previews and stay outside selection until the application supplies saved rows.
+- Updated dependencies [5bf737f]
+  - @ez-kit/data-grid-react@0.23.0
+
 ## 0.2.0
 
 ### Minor Changes
