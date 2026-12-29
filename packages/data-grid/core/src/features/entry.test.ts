@@ -36,6 +36,7 @@ const CUSTOM = [
 	'draftFeature',
 	'cellFlashingFeature',
 	'rowSelectionDataFeature',
+	'batchFeature',
 ] as const
 
 const ROW_MODEL_FACTORIES = [
@@ -67,7 +68,7 @@ describe('@ez-kit/data-grid-core/features', () => {
 		for (const name of STOCK) expect(features[name], name).toBeDefined()
 	})
 
-	it("exports the grid's own eight features, and nothing else ending in Feature", () => {
+	it("exports the grid's own nine features, and nothing else ending in Feature", () => {
 		for (const name of CUSTOM) expect(features[name], name).toBeDefined()
 		expect(Object.keys(features).filter((k) => k.endsWith('Feature'))).toHaveLength(STOCK.length + CUSTOM.length)
 	})
@@ -85,6 +86,7 @@ describe('@ez-kit/data-grid-core/features', () => {
 			draftFeature: features.draftFeature,
 			cellFlashingFeature: features.cellFlashingFeature,
 			rowSelectionDataFeature: features.rowSelectionDataFeature,
+			batchFeature: features.batchFeature,
 		})
 
 		for (const name of CUSTOM) expect(set[name], name).toBe(features[name])

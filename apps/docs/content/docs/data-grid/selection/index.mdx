@@ -38,7 +38,8 @@ deleting={{
 }}
 ```
 
-A bulk handler is required. Applications that need per-row requests must write the loop explicitly.
+Immediate bulk delete requires `deleting.bulk.onDelete`; staged bulk delete uses
+`deleting: { batch: true, bulk: true }`.
 See [Delete confirmation](/docs/data-grid/editing/deleting) for the whole feature.
 
 ## Keep selected row data

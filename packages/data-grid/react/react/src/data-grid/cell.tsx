@@ -487,12 +487,27 @@ function groupLabelOf(value: unknown, blank: string): string {
 // ── data columns ────────────────────────────────────────────────────────────
 
 function BodyDataCell<TRow extends object>({ cell, row, children }: ResolvedCellProps<TRow>) {
-	const table = useDataGridTable()
+	const table = useDataGridTable<TRow>()
 	const { Td } = useGridComponents().core
 	const cellTypes = useCellTypes()
 	const columnId = cell.column.id
 	const meta = cell.column.columnDef.meta
-	const chrome = useCellChrome(cell)
+	const update = useDataGridState(
+		(state) =>
+			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- batchFeature is optional at runtime
+			table.options.batch && state.batch && Object.hasOwn(state.batch.updated, row.id) && state.batch.updated[row.id],
+	)
+	const blocked = useDataGridState(() =>
+		// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- batchFeature is optional at runtime
+		Boolean(table.options.batch && table._batch?.isLocked(row.id)),
+	)
+	const projection = update
+		? {
+				value: table.batch.getCellValue(row.id, columnId),
+				row: table.batch.getRowValues(row.id),
+			}
+		: undefined
+	const chrome = useCellChrome(cell, projection)
 
 	const editMode: EditingMode = table.options.editing?.mode ?? EditingMode.Row
 	const cellId = `${row.id}_${columnId}`
@@ -515,7 +530,7 @@ function BodyDataCell<TRow extends object>({ cell, row, children }: ResolvedCell
 		return editMode === EditingMode.Cell ? s.editing?.cellId === cellId : s.editing?.rowId === row.id
 	})
 
-	const isColumnEditable = meta?.editing !== false
+	const isColumnEditable = !blocked && meta?.editing !== false
 
 	/*
 	 * A **static** `children` is a full opt-out of editing, where a render function is not.
@@ -668,6 +683,7 @@ function BodyDataCell<TRow extends object>({ cell, row, children }: ResolvedCell
 			{...flashChrome.alignAttrs}
 			{...flashChrome.classNameAttr}
 			{...flashChrome.flashAttrs}
+			data-batch-changed={update && table.batch.isCellChanged(row.id, columnId) ? 'true' : undefined}
 			onDoubleClick={handleDoubleClick}
 		>
 			{renderCellContent(
@@ -675,8 +691,18 @@ function BodyDataCell<TRow extends object>({ cell, row, children }: ResolvedCell
 				cell,
 				row,
 				viewComp
-					? renderView(viewComp, meta, columnId, cell)
-					: flexRender(cell.column.columnDef.cell, cell.getContext()),
+					? renderView(viewComp, meta, columnId, cell, projection)
+					: flexRender(
+							cell.column.columnDef.cell,
+							projection
+								? {
+										...cell.getContext(),
+										getValue: () => projection.value,
+										renderValue: (): unknown => projection.value ?? table.options.renderFallbackValue,
+									}
+								: cell.getContext(),
+						),
+				projection,
 			)}
 		</Td>
 	)
@@ -750,7 +776,7 @@ type EditingCellProps<TRow extends object> = ResolvedCellProps<TRow> & {
  * only the one whose `values[columnId]` key actually changed re-renders.
  */
 function EditingCell<TRow extends object>({ cell, row, editMode, cellId, chrome, children }: EditingCellProps<TRow>) {
-	const table = useDataGridTable()
+	const table = useDataGridTable<TRow>()
 	const { Td, Input } = useGridComponents().core
 	const cellTypes = useCellTypes()
 	const columnId = cell.column.id
@@ -765,7 +791,14 @@ function EditingCell<TRow extends object>({ cell, row, editMode, cellId, chrome,
 	const fieldError = fieldErrors[0]
 
 	const editComp = resolveEditComponent(meta, cellTypes)
-	const fieldItems = useFieldItems(columnId, meta ?? {}, ItemsSourceSlot.Editing, value, cell.row.original)
+	const fieldItems = useFieldItems(
+		columnId,
+		meta ?? {},
+		ItemsSourceSlot.Editing,
+		value,
+		// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- batchFeature is optional at runtime
+		table.options.batch ? (table.batch?.getRowValues(row.id) ?? cell.row.original) : cell.row.original,
+	)
 
 	const onBlur = () => void table.editing.validateField(columnId)
 
@@ -836,16 +869,23 @@ function EditingCell<TRow extends object>({ cell, row, editMode, cellId, chrome,
  * be read by a pure function. The two call sites that build chrome use this; the three that
  * receive it as a prop are unchanged.
  */
-function useCellChrome<TRow extends object>(cell: Cell<GridFeatures, TRow>): CellChrome {
+type Projection = { value: unknown; row: unknown }
+
+function useCellChrome<TRow extends object>(cell: Cell<GridFeatures, TRow>, projection?: Projection): CellChrome {
 	const pin = useColumnPin(cell.column)
 	const { style, ...track } = useColumnTrackAttrs(cell.column.id)
 	const navigation = { ...useCellNavigationProps('gridcell'), ...track, 'data-column-id': cell.column.id }
-	return { ...getCellChrome(cell, pin), pinVars: style ? { ...pin.pinVars, ...style } : pin.pinVars, navigation }
+	return {
+		...getCellChrome(cell, pin, projection),
+		pinVars: style ? { ...pin.pinVars, ...style } : pin.pinVars,
+		navigation,
+	}
 }
 
 function getCellChrome<TRow extends object>(
 	cell: Cell<GridFeatures, TRow>,
 	{ pinned, pinVars }: ReturnType<typeof useColumnPin>,
+	projection?: Projection,
 ): Omit<CellChrome, 'navigation'> {
 	const pinnedAttrs: CellChrome['pinnedAttrs'] = pinned ? { 'data-pinned': pinned } : {}
 	// Guarded rather than delegated to `resolveCellClassName`: this runs for every cell of every
@@ -856,8 +896,8 @@ function getCellChrome<TRow extends object>(
 		cellClassNameOption === undefined
 			? undefined
 			: resolveCellClassName(cellClassNameOption, {
-					row: cell.row.original,
-					value: cell.getValue<unknown>(),
+					row: projection ? projection.row : cell.row.original,
+					value: projection ? projection.value : cell.getValue<unknown>(),
 					rowIndex: cell.row.index,
 				})
 	return {
@@ -881,6 +921,7 @@ function renderCellContent<TRow extends object>(
 	cell: Cell<GridFeatures, TRow>,
 	row: Row<GridFeatures, TRow>,
 	content: ReactNode,
+	projection?: Projection,
 ): ReactNode {
 	/**
 	 * `value` behind a getter so the default path keeps not calling the accessor, and every
@@ -892,7 +933,7 @@ function renderCellContent<TRow extends object>(
 		cell,
 		row,
 		get value() {
-			return cell.getValue<unknown>()
+			return projection ? projection.value : cell.getValue<unknown>()
 		},
 		content,
 	}
@@ -913,9 +954,10 @@ function renderView<TRow extends object>(
 	meta: ColumnMeta<GridFeatures, TRow> | undefined,
 	columnId: string,
 	cell: Cell<GridFeatures, TRow>,
+	projection?: Projection,
 ): ReactNode {
-	const value = cell.getValue<unknown>()
-	const row = cell.row.original as unknown
+	const value = projection ? projection.value : cell.getValue<unknown>()
+	const row = projection ? projection.row : (cell.row.original as unknown)
 	const itemsMeta = meta ?? {}
 	if (!isItemsColumn(itemsMeta)) return flexRender(view, plainCellViewProps(itemsMeta, value, row, cell.row.index))
 	if (isStaticItemsColumn(itemsMeta)) return renderStaticItemsCell(view, itemsMeta, value, row, cell.row.index)

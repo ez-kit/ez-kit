@@ -13,7 +13,7 @@ import { DataGrid } from './data-grid'
 
 import type { DataTable, GridFeatures, ResizerProps } from '../types'
 import type { ControlledTableState } from '../use-data-grid'
-import type { DeletingConfig } from '@ez-kit/data-grid-core'
+import type { BulkDeletingConfig } from '@ez-kit/data-grid-core'
 
 type User = {
 	id: number
@@ -522,7 +522,7 @@ describe('<DataGrid>', () => {
 })
 
 describe('<DataGrid> bulk delete confirmation', () => {
-	function makeBulkTable(bulk: NonNullable<DeletingConfig<User>['bulk']>, onDelete = vi.fn()) {
+	function makeBulkTable(bulk: BulkDeletingConfig<User>, onDelete = vi.fn()) {
 		const table = makeTable({ selection: true, deleting: { onDelete: () => {}, bulk } })
 		table.grid.selection.bar = { variant: ActionBarVariant.Floating }
 		return { table, onDelete }

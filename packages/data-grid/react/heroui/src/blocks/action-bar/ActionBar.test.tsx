@@ -7,7 +7,12 @@ import { FilterChip } from '../filtering/FilterChip'
 
 import { ActionBar } from './ActionBar'
 
-import type { ActionBarProps, ActionBarSelectionSection, TooltipProps } from '@ez-kit/data-grid-react'
+import type {
+	ActionBarBatchSection,
+	ActionBarProps,
+	ActionBarSelectionSection,
+	TooltipProps,
+} from '@ez-kit/data-grid-react'
 
 function makeDraft(overrides: Partial<NonNullable<ActionBarProps['draft']>> = {}) {
 	return {
@@ -23,6 +28,20 @@ function makeSelection(overrides: Partial<ActionBarSelectionSection> = {}): Acti
 		count: 3,
 		selectedRows: [],
 		onClear: vi.fn(),
+		...overrides,
+	}
+}
+
+function makeBatch(overrides: Partial<ActionBarBatchSection> = {}): ActionBarBatchSection {
+	return {
+		pending: 2,
+		isApplying: false,
+		canApply: true,
+		reviewOpen: false,
+		onReview: vi.fn(),
+		onCloseReview: vi.fn(),
+		onApply: vi.fn(),
+		onReset: vi.fn(),
 		...overrides,
 	}
 }
@@ -50,6 +69,21 @@ function makeProps(overrides: Partial<ActionBarProps> = {}): ActionBarProps {
 }
 
 describe('ActionBar (heroui)', () => {
+	it('renders a batch-only section with Review and Apply', () => {
+		const batch = makeBatch()
+		render(
+			<ActionBar
+				open
+				variant='floating'
+				batch={batch}
+			/>,
+		)
+		const section = screen.getByRole('group', { name: '2 pending changes' })
+		expect(section.querySelector('[data-slot="action-bar-review"]')).toBeInTheDocument()
+		fireEvent.click(screen.getByText('Apply changes'))
+		expect(batch.onApply).toHaveBeenCalledOnce()
+	})
+
 	it('renders the pending counts and both draft actions', () => {
 		render(<ActionBar {...makeProps()} />)
 

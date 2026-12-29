@@ -118,7 +118,11 @@ describe('<ActionsCell> — row actions column', () => {
 		await userEvent.dblClick(screen.getByText('Alice'))
 
 		expect(screen.getByDisplayValue('Alice')).toBeTruthy()
-		expect(actionLabels()).not.toContain('Save')
+		expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+		expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+		expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+		await userEvent.keyboard('{Escape}')
+		expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy()
 	})
 })
 

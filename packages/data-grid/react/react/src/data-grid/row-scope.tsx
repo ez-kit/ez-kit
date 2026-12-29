@@ -68,7 +68,10 @@ export function RowScope<TRow extends object>({
 	// `rowSelectionFeature` is registered — so a grid with selection off could not render a row.
 	// The system-column read in `cell.tsx` is genuinely conditional and needs no guard; this one
 	// is not, which is why a sweep that looked at the selection path missed it.
-	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional feature slice; see the FEATURE GUARDS note in types.ts
+
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- optional batch feature
+	const batchStatus = useDataGridState(() => table.options.batch && table.batch?.getRowStatus(row.id))
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime-optional selection feature
 	const isSelected = useDataGridState(() => row.getIsSelected?.() ?? false)
 
 	/**
@@ -266,6 +269,7 @@ export function RowScope<TRow extends object>({
 		ref,
 		'data-slot': 'tr',
 		'data-row-id': row.id,
+		'data-batch': batchStatus === 'clean' ? undefined : batchStatus,
 		'data-row-selected': isSelected ? 'true' : undefined,
 		'data-group-row': isGroupRow ? 'true' : undefined,
 		...(canSelect ? { 'aria-selected': isSelected } : {}),

@@ -62,7 +62,7 @@ export function AutoFormField({ mode, columnId }: AutoFormProps & { columnId: st
  */
 export function formFieldIds(table: DataTable<GridFeatures, ErasedRow>, mode: ColumnFormMode): readonly string[] {
 	return table
-		.getAllColumns()
+		.getAllLeafColumns()
 		.filter((col) => isFormColumn(col.columnDef.meta as FormColumnMeta | undefined, mode))
 		.map((col) => col.id)
 }
@@ -113,7 +113,7 @@ export function useFormFields(mode: ColumnFormMode, onlyColumnId?: string): read
 		}
 	}
 
-	const allColumns = table.getAllColumns()
+	const allColumns = table.getAllLeafColumns()
 	const formColumns = onlyColumnId === undefined ? allColumns : allColumns.filter((col) => col.id === onlyColumnId)
 	const slot = mode === ColumnFormMode.Creating ? ItemsSourceSlot.Creating : ItemsSourceSlot.Editing
 	// One hook for every field's list — the fields are rendered in a loop. A column that renders no
@@ -232,7 +232,8 @@ export function useFormFields(mode: ColumnFormMode, onlyColumnId?: string): read
 export function editedRowOf(table: DataTable<GridFeatures, ErasedRow>, rowId: string | null | undefined): unknown {
 	if (rowId === null || rowId === undefined) return undefined
 	const row = table.getCoreRowModel().rowsById[rowId] as { original: unknown } | undefined
-	return row?.original
+	const batch = table.batch as { getRowValues: (id: string) => unknown } | undefined
+	return table.options.batch ? (batch?.getRowValues(rowId) ?? row?.original) : row?.original
 }
 
 /**

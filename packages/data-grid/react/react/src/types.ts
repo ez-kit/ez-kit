@@ -1092,6 +1092,8 @@ export type ActionBarProps = {
 	selection?: ActionBarSelectionSection
 	/** Absent when `draft` is off or the draft is clean. */
 	draft?: ActionBarDraftSection
+	/** Absent when batch is disabled or there are no pending writes. */
+	batch?: ActionBarBatchSection
 }
 
 /**
@@ -1102,6 +1104,8 @@ export type ActionBarProps = {
  * `table.draft.apply()` already handles by clearing the selection in the same state change.
  */
 export type ActionBarSelectionSection = {
+	/** Executable targets, when fewer than the selected records. */
+	deleteCount?: number
 	/** Number of currently selected rows. */
 	count: number
 	selectedRows: Row<GridFeatures, ErasedRow>[]
@@ -1151,6 +1155,21 @@ export type ActionBarDraftSection = {
 	/** Apply the pending draft — emits one state change for the whole query. */
 	onApply: () => void
 	/** Discard the pending draft and restore the applied query. */
+	onReset: () => void
+}
+
+/** Pending CRUD writes and their batch actions. */
+export type ActionBarBatchSection = {
+	pending: number
+	isApplying: boolean
+	canApply: boolean
+	reviewOpen: boolean
+	/** Built-in review content, mounted only while expanded. */
+	review?: ReactNode
+	onReview: () => void
+	onCloseReview: () => void
+	error?: string
+	onApply: () => void
 	onReset: () => void
 }
 

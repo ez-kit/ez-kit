@@ -27,6 +27,7 @@ export type DataGridCreateTriggerProps = {
 export function CreateTrigger({ children }: DataGridCreateTriggerProps = {}) {
 	const table = useDataGridTable()
 	const { Button } = useGridComponents().core
+	const revising = useDataGridState((s) => s.creating.tempId !== undefined)
 	const isOpen = useDataGridState((s) => s.creating.isOpen)
 	const commitStatus = useDataGridState((s) => s.creating.commitStatus)
 
@@ -63,6 +64,7 @@ export function CreateTrigger({ children }: DataGridCreateTriggerProps = {}) {
 	return (
 		<Button
 			data-slot='create-trigger'
+			disabled={revising}
 			onClick={() => {
 				table.creating.start()
 			}}

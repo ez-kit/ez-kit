@@ -13,7 +13,7 @@ type VirtualContextValue = {
 	virtualItems?: readonly VirtualItem[]
 }
 
-type FlowSection = 'header' | 'creating'
+type FlowSection = 'header' | 'creating' | `draft-${string}`
 type ReportFlowHeight = (section: FlowSection, height: number) => void
 
 const VirtualContext = createContext<VirtualContextValue>({
@@ -28,11 +28,16 @@ const RowWindowContext = createContext<{ enabled: boolean; reportFlow: ReportFlo
 
 /** In-flow content above the virtual body remains in scrollport coordinates. */
 export function useVirtualFlowHeights() {
-	const [heights, setHeights] = useState({ header: 0, creating: 0 })
+	const [heights, setHeights] = useState<Record<string, number>>({})
 	const report = useCallback<ReportFlowHeight>((section, height) => {
-		setHeights((previous) => (previous[section] === height ? previous : { ...previous, [section]: height }))
+		setHeights((previous) => {
+			if ((previous[section] ?? 0) === height) return previous
+			const next = { ...previous, [section]: height }
+			if (height === 0) Reflect.deleteProperty(next, section)
+			return next
+		})
 	}, [])
-	return { scrollMargin: heights.header + heights.creating, report }
+	return { scrollMargin: Object.values(heights).reduce((sum, h) => sum + h, 0), report }
 }
 
 /** Sticky bands and in-flow content share one height observer per mounted section. */

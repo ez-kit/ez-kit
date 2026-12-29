@@ -7,6 +7,9 @@ The grid ships a "creating" flow: `<DataGrid.CreateTrigger>` renders the button,
 opens a draft row or a modal whose inputs come from the columns themselves — each field renders
 the input its column's `cell.type` implies.
 
+Set `creating.batch: true` to [stage new rows](/docs/data-grid/editing/batch) until Apply.
+The grid shows a local preview with Edit and Remove, outside selection and pagination.
+
 ## Usage
 
 The creating flow supports three modes. The default `mode: 'row'` opens an inline draft row at the
@@ -321,15 +324,16 @@ configured to.
 
 ## Options
 
-| `creating` key  | Type                                            | Description                                                                         |
-| --------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `onSave`        | `({ values, signal }) => void \| Promise<void>` | Required. Persist the new row. See [What `onSave` receives](#what-onsave-receives). |
-| `mode`          | `'row' \| 'modal' \| 'pin-row'`                 | Where the draft appears. Default `'row'`.                                           |
-| `defaultValues` | `Partial<TRow> \| ((ctx) => Partial<TRow>)`     | Seeds that span columns. Merged over the per-column `defaultValue`s.                |
-| `validate`      | `ValidateConfig`                                | The form's validator.                                                               |
-| `validateOn`    | `'submit' \| 'blur' \| 'change'`                | When a field validates. Default `'submit'`.                                         |
-| `debounce`      | `number`                                        | Debounce for `'change'`. Default `200`.                                             |
-| `enabled`       | `boolean`                                       | Explicit off-switch for a config that came from a defaults layer.                   |
+| `creating` key  | Type                                            | Description                                                                                                |
+| --------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `batch`         | `boolean`                                       | Stage the validated form until Apply. Mutually exclusive with `onSave`.                                    |
+| `onSave`        | `({ values, signal }) => void \| Promise<void>` | Required for immediate creation. Persist the new row. See [What `onSave` receives](#what-onsave-receives). |
+| `mode`          | `'row' \| 'modal' \| 'pin-row'`                 | Where the draft appears. Default `'row'`.                                                                  |
+| `defaultValues` | `Partial<TRow> \| ((ctx) => Partial<TRow>)`     | Seeds that span columns. Merged over the per-column `defaultValue`s.                                       |
+| `validate`      | `ValidateConfig`                                | The form's validator.                                                                                      |
+| `validateOn`    | `'submit' \| 'blur' \| 'change'`                | When a field validates. Default `'submit'`.                                                                |
+| `debounce`      | `number`                                        | Debounce for `'change'`. Default `200`.                                                                    |
+| `enabled`       | `boolean`                                       | Explicit off-switch for a config that came from a defaults layer.                                          |
 
 ## See also
 

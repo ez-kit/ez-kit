@@ -520,6 +520,26 @@ export type GridMessages = {
 		 */
 		summary: (ctx: DraftSummaryContext) => string
 	}
+	/** Staged create, update and delete operations. */
+	batch: {
+		incompatible: string
+		failed: string
+		label: string
+		review: string
+		closeReview: string
+		apply: string
+		reset: string
+		restore: string
+		created: (ctx: CountContext) => string
+		updated: (ctx: CountContext) => string
+		deleted: (ctx: CountContext) => string
+		summary: (ctx: CountContext) => string
+		offPage: string
+		baseline: string
+		pending: string
+		editCreated: string
+		removeCreated: string
+	}
 	/** Values and pickers a cell type renders, in any of its slots. */
 	cells: {
 		/** The "no value chosen" entry of a select filter. */

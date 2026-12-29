@@ -1,0 +1,110 @@
+---
+title: Batch changes
+description: Stage creates, edits and deletes across pages and submit them from the ActionBar.
+---
+
+Set `batch: true` on each operation that should wait for **Apply changes**. Saving a form validates
+it and adds its values to the local changes. Other operations keep their usual handlers.
+
+## Stage creates, edits and deletes together
+
+Add a user, edit another and select two rows to delete. Open **Review changes** to check all
+four records. **Discard changes** undoes the entire set, including deletions. **Apply changes**
+updates the list once and displays a count for each operation.
+
+<DataGridDocsExample exampleId='batch-crud-all' />
+
+## Delete immediately while staging other changes
+
+In this example, edit a record on one page, then switch pages and delete a different record.
+The delete runs immediately. Open **Review changes** to see the pending edit even when the record
+has moved off the current page. **Discard changes** leaves the completed delete in place.
+
+<DataGridDocsExample exampleId='batch-crud-mixed' />
+
+## One submission across pages
+
+Edit User 1, go to the next page and edit User 7. The mock server sends only the current
+page to the grid. The first **Apply changes** fails on purpose. Open **Review changes**
+to check that both edits survived, then apply again. Return to page one to verify the save.
+Select **Simulate failure on next Apply** to repeat the error.
+
+<DataGridDocsExample exampleId='batch-crud-server' />
+
+With server pagination, keep the same grid mounted while replacing `data`. Give each record a
+stable string ID and keep identity fields read-only. The built-in kits register `batchFeature`.
+For a custom feature set, add it alongside the CRUD features you use. Include
+`<DataGrid.ActionBar />` in a custom layout and place `<DataGrid.CreateTrigger />` where users
+can open the creation form.
+
+```tsx
+<DataGrid
+	data={page.users}
+	columns={[
+		{ accessorKey: 'id', editing: false, creating: false },
+		{ accessorKey: 'name', header: 'Name' },
+	]}
+	getRowId={(user) => String(user.id)}
+	selection
+	creating={{ batch: true, mode: 'modal' }}
+	editing={{ batch: true, mode: 'cell' }}
+	deleting={{ batch: true, bulk: { confirmation: true } }}
+	batch={{
+		onApply: async ({ created, updated, deleted, signal }) => {
+			await api.saveUsers(
+				{
+					create: created.map(({ values }) => values),
+					update: updated.map(({ rowId, values }) => ({ id: rowId, changes: values })),
+					remove: deleted.map(({ rowId }) => rowId),
+				},
+				signal,
+			)
+		},
+	}}
+/>
+```
+
+The grid calls `onApply` once with all staged records. The application maps them to its API,
+handles conflicts and retries, and supplies updated data. Automatic tag invalidation on a
+successful mutation works without a grid refresh callback. Resolve the handler when the write
+succeeds. Reject it to retain changes. Old server values may briefly appear between a successful
+write and a new read. A failed read cannot undo a successful write.
+
+## What changes on screen
+
+- **Create** adds a preview above the current page. Its `tempId` identifies the draft locally.
+  Edit reopens the creation form. Remove discards it locally. Previews never enter selection,
+  bulk delete, filtering, sorting or pagination. They use built-in formatting and skip renderers
+  that expect a complete record. The grid renders them above the model rows, including in custom layouts.
+- **Edit** overlays changed fields on the latest matching row. The `value` passed to a Cell render
+  function includes the edit. The underlying row model, `row.original`, `row.getValue()` and
+  `cell.getValue()` retain committed data. Sorting and grouping use those committed values.
+  Use unique top-level accessor keys for writable fields. Disable creating and editing on
+  computed or nested columns. Each update includes the first source record as `row`.
+- **Delete** stages a removal and keeps the row marked. Undo delete restores any earlier patch.
+  Discarding the entire row change drops that patch too. With staged deleting, `bulk: true`
+  stages the actionable selection. With immediate deleting, provide a separate
+  [bulk handler](./deleting) that receives all target IDs once.
+
+## Changing columns and rows
+
+Row IDs must be unique within a page. An ID can move between pages after a refresh.
+Give each writable leaf column a unique, top-level accessor key. For a column with
+`id: 'alias'` and `accessorKey: 'name'`, supply `creating.defaultValues` using `name`.
+The form maps that value to `alias` and submits it as `name`. Defaults without a matching
+column are carried through the create form.
+
+If writable fields change while a form is open, reopen the form before saving. If a staged
+field becomes unavailable, Review keeps the pending values and Apply is disabled. Restore the
+column or discard the affected entry. Sorting, paging and hiding a column keep its mapping.
+
+## Custom controls
+
+Read `table.batch.get()` for the three collections or `table.batch.getRowValues(id)` for the
+effective values of one record. Subscribe to the batch state when building reactive controls.
+Use `table.batch.canApply()` before calling `await table.batch.apply()`. Finish open forms first.
+The filter draft and pending writes have independent Apply actions.
+
+Use `table.batch.resetRow(id)` to discard one change, `table.batch.restoreRow(id)` to undo a
+deletion, or `table.batch.reset()` to discard all changes. The grid owns this transient state.
+When switching to another dataset, reset it or mount the grid with a new React key.

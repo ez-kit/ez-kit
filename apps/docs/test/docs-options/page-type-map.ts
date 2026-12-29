@@ -106,6 +106,7 @@ export const DocPage = {
 	StateDefaults: 'content/docs/data-grid/state/defaults.mdx',
 	StateContext: 'content/docs/data-grid/state/context.mdx',
 	StateRendering: 'content/docs/data-grid/state/rendering.mdx',
+	EditingBatch: 'content/docs/data-grid/editing/batch.mdx',
 	EditingCreating: 'content/docs/data-grid/editing/creating.mdx',
 	EditingCrudClient: 'content/docs/data-grid/editing/crud-client.mdx',
 	EditingCrudServer: 'content/docs/data-grid/editing/crud-server.mdx',
@@ -666,6 +667,11 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 		],
 	},
 	{
+		page: DocPage.EditingBatch,
+		optionTables: [],
+		nonOptionTables: [],
+	},
+	{
 		page: DocPage.EditingCrudClient,
 		optionTables: [],
 		nonOptionTables: [],
@@ -678,7 +684,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	{
 		page: DocPage.EditingDeleting,
 		optionTables: [
-			{ heading: '`deleting`', roots: [GRID_TYPE.DeletingConfig], expectedCount: 4 },
+			{ heading: '`deleting`', roots: [GRID_TYPE.DeletingConfig], expectedCount: 5 },
 			{ heading: '`deleting.bulk`', roots: [GRID_TYPE.BulkDeletingConfig], expectedCount: 3 },
 		],
 		nonOptionTables: [],
@@ -828,12 +834,12 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
 	},
 	{
 		page: DocPage.EditingCreating,
-		optionTables: [{ heading: 'Options', roots: [GRID_TYPE.CreatingConfig], expectedCount: 7 }],
+		optionTables: [{ heading: 'Options', roots: [GRID_TYPE.CreatingConfig], expectedCount: 8 }],
 		nonOptionTables: [],
 	},
 	{
 		page: DocPage.EditingIndex,
-		optionTables: [{ heading: 'Options', roots: [GRID_TYPE.EditingConfig], expectedCount: 6 }],
+		optionTables: [{ heading: 'Options', roots: [GRID_TYPE.EditingConfig], expectedCount: 7 }],
 		nonOptionTables: [{ heading: 'Modes', reason: "First column holds `mode` *values* ('row', 'modal', 'cell')." }],
 	},
 	{

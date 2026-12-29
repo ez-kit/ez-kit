@@ -15,6 +15,7 @@ import { renderActionIcon } from '../icons'
 
 import type {
 	ActionBarDraftSection,
+	ActionBarBatchSection,
 	ActionBarProps,
 	ActionBarSelectionSection,
 	GridMenuItem,
@@ -191,6 +192,7 @@ function SelectionSection({ selection, inline }: { selection: ActionBarSelection
 			>
 				<Trash2 size={16} />
 				{messages.selection.delete}
+				{selection.deleteCount !== undefined && ' (' + String(selection.deleteCount) + ')'}
 			</Button>
 		) : (
 			<ActionBarItem
@@ -201,6 +203,7 @@ function SelectionSection({ selection, inline }: { selection: ActionBarSelection
 			>
 				<Trash2 size={16} />
 				{messages.selection.delete}
+				{selection.deleteCount !== undefined && ' (' + String(selection.deleteCount) + ')'}
 			</ActionBarItem>
 		)
 
@@ -384,7 +387,72 @@ function DraftSection({ draft, inline }: { draft: ActionBarDraftSection; inline:
  * Both variants are kept: `inline` is an in-flow strip, `floating` the sticky overlay the
  * `ActionBar` primitive positions out of a zero-height anchor.
  */
-export function ActionBar({ open, variant, selection, draft }: ActionBarProps) {
+function BatchSection({ batch }: { batch: ActionBarBatchSection }) {
+	const messages = useGridMessages().batch
+	return (
+		<div
+			role='group'
+			data-slot='action-bar-batch'
+			onKeyDownCapture={(event) => {
+				if (event.key !== 'Escape' || !batch.reviewOpen) return
+				event.preventDefault()
+				event.stopPropagation()
+				batch.onCloseReview()
+				event.currentTarget.querySelector<HTMLElement>('[data-slot="action-bar-review"]')?.focus()
+			}}
+			aria-label={messages.summary({ count: batch.pending })}
+			className='flex items-center gap-2'
+		>
+			<span data-slot='action-bar-batch-count'>{messages.summary({ count: batch.pending })}</span>
+			<Button
+				size='sm'
+				variant='secondary'
+				data-slot='action-bar-review'
+				aria-expanded={batch.reviewOpen}
+				onPress={batch.reviewOpen ? batch.onCloseReview : batch.onReview}
+			>
+				{batch.reviewOpen ? messages.closeReview : messages.review}
+			</Button>
+			{batch.reviewOpen && (
+				<div
+					className='absolute z-50 max-h-80 w-80 max-w-full overflow-auto rounded-lg border bg-background p-3 shadow-lg'
+					data-slot='batch-popover'
+				>
+					{batch.review}
+				</div>
+			)}
+			<Button
+				size='sm'
+				variant='ghost'
+				data-slot='action-bar-batch-reset'
+				isDisabled={batch.isApplying}
+				onPress={batch.onReset}
+			>
+				{messages.reset}
+			</Button>
+			<Button
+				size='sm'
+				variant='primary'
+				data-slot='action-bar-batch-apply'
+				isDisabled={!batch.canApply || batch.isApplying}
+				isPending={batch.isApplying}
+				onPress={batch.onApply}
+			>
+				{messages.apply}
+			</Button>
+			{batch.error && (
+				<span
+					role='alert'
+					data-slot='action-bar-batch-error'
+				>
+					{batch.error}
+				</span>
+			)}
+		</div>
+	)
+}
+
+export function ActionBar({ open, variant, selection, draft, batch }: ActionBarProps) {
 	const isInline = variant === ActionBarVariant.Inline
 	const pending = draft?.pending
 
@@ -398,6 +466,10 @@ export function ActionBar({ open, variant, selection, draft }: ActionBarProps) {
 	// the presence test, Escape over an empty selection beside a dirty draft ran
 	// `resetRowSelection()` on nothing and left the draft standing.
 	const onClose = () => {
+		if (batch?.reviewOpen) {
+			batch.onCloseReview()
+			return
+		}
 		if (selection !== undefined && selection.count > 0) {
 			selection.onClear()
 			return
@@ -420,7 +492,7 @@ export function ActionBar({ open, variant, selection, draft }: ActionBarProps) {
 	// While the bar closes there is, by definition, nothing to act on — but the chrome stays so
 	// the floating variant can animate out with its last count. Beside a pending draft a zero
 	// count is not that case: it would put an empty chip and a Delete button next to the draft.
-	const showSelection = selection !== undefined && (selection.count > 0 || draft === undefined)
+	const showSelection = selection !== undefined && (selection.count > 0 || (draft === undefined && batch === undefined))
 
 	const sections = (
 		<>
@@ -441,6 +513,8 @@ export function ActionBar({ open, variant, selection, draft }: ActionBarProps) {
 					inline={isInline}
 				/>
 			)}
+			{batch && !isInline && (showSelection || draft) && <BarSeparator inline={false} />}
+			{batch && <BatchSection batch={batch} />}
 		</>
 	)
 

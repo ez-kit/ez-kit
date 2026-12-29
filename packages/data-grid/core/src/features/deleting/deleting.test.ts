@@ -595,9 +595,9 @@ describe('explicit bulk execution', () => {
 	})
 	it('rejects missing executors before running any single deletion', () => {
 		const onDelete = vi.fn()
+		// @ts-expect-error Immediate bulk requires a handler.
 		const invalid: DeletingConfig<Row> = {
 			onDelete,
-			// @ts-expect-error Bare bulk enablement cannot supply an executor in the base grid.
 			bulk: true,
 		}
 		expect(() => createTable({ features: DELETING_SEL, data: DATA, columns: COLUMNS, deleting: invalid })).toThrow(
@@ -615,9 +615,9 @@ describe('explicit bulk execution', () => {
 			deleting: { onDelete, bulk: { onDelete: vi.fn() } },
 		})
 		table.setRowSelection({ '1': true })
+		// @ts-expect-error Immediate bulk requires a handler.
 		const invalid: DeletingConfig<Row> = {
 			onDelete,
-			// @ts-expect-error A confirmation is not an executor.
 			bulk: { confirmation: true },
 		}
 		table.setOptions((prev) => ({ ...prev, deleting: invalid }))

@@ -1,7 +1,7 @@
 import { useGridComponents } from '../components-context'
 import { shallow } from '../utils/shallow-equal'
 
-import { CreatingRow } from './creating-row'
+import { BatchCreatedRows, CreatingRow } from './creating-row'
 import { EmptyStateRow } from './empty-state-row'
 import { LoadMoreFooter } from './load-more-footer'
 import { LoadingBody } from './loading-body'
@@ -54,20 +54,49 @@ export function Body<TRow extends object = ErasedRow>({ children }: DataGridBody
 	const showCreatingRow =
 		table.options.creating !== undefined && (creatingMode === 'pin-row' || (creatingMode === 'row' && isCreatingOpen))
 	const fallbacks = table.grid.fallbacks
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- optional batch feature
+	const drafts = useDataGridState((s) => Boolean(table.options.batch && s.batch && Object.keys(s.batch.created).length))
+	const creating = (
+		<>
+			{showCreatingRow && <CreatingRow />}
+			{drafts && <BatchCreatedRows />}
+		</>
+	)
 
-	if (isPending && fallbacks.loading.enabled) return <LoadingBody />
+	const { Tbody } = useGridComponents().core
+	const previewBand = drafts ? <Tbody data-slot='tbody'>{creating}</Tbody> : null
+	if (isPending && fallbacks.loading.enabled)
+		return (
+			<>
+				{previewBand}
+				<LoadingBody />
+			</>
+		)
 	if (!showCreatingRow && rowCount === 0) {
 		const rawDataLength = table.options.data.length
-		if (rawDataLength === 0 && fallbacks.empty.enabled) return <EmptyStateRow />
-		if (rawDataLength > 0 && fallbacks.noResults.enabled) return <NoResultsRow />
+		if (rawDataLength === 0 && fallbacks.empty.enabled)
+			return (
+				<>
+					{previewBand}
+					<EmptyStateRow />
+				</>
+			)
+		if (rawDataLength > 0 && fallbacks.noResults.enabled)
+			return (
+				<>
+					{previewBand}
+					<NoResultsRow />
+				</>
+			)
 	}
-
-	const creating = showCreatingRow ? <CreatingRow /> : null
 	return rowWindowEnabled ? (
-		<VirtualBody<TRow>
-			renderRow={children}
-			creating={creating}
-		/>
+		<>
+			{previewBand}
+			<VirtualBody<TRow>
+				renderRow={children}
+				creating={drafts ? null : creating}
+			/>
+		</>
 	) : (
 		<OrdinaryBody<TRow>
 			renderRow={children}

@@ -397,6 +397,7 @@ export type {
 	ActionBarProps,
 	ActionBarSelectionSection,
 	ActionBarDraftSection,
+	ActionBarBatchSection,
 	EmptyStateProps,
 	FilterChipProps,
 	FilterPanelChipProps,

@@ -104,6 +104,30 @@
 		"exportName": "BaseFullExample"
 	},
 	{
+		"id": "batch-crud-all",
+		"label": "Stage all changes",
+		"group": "editing",
+		"groupLabel": "Editing",
+		"sourceFile": "components/batch-crud/all.tsx",
+		"exportName": "BatchCrudAllExample"
+	},
+	{
+		"id": "batch-crud-server",
+		"label": "Retry changes across server pages",
+		"group": "editing",
+		"groupLabel": "Editing",
+		"sourceFile": "components/batch-crud/server.tsx",
+		"exportName": "BatchCrudServerExample"
+	},
+	{
+		"id": "batch-crud-mixed",
+		"label": "Mixed batch changes",
+		"group": "editing",
+		"groupLabel": "Editing",
+		"sourceFile": "components/batch-crud/mixed.tsx",
+		"exportName": "BatchCrudMixedExample"
+	},
+	{
 		"id": "sorting",
 		"label": "Initial + Multi + Custom Fn",
 		"group": "sorting",

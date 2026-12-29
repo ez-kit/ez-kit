@@ -4,6 +4,7 @@ import { ColumnFormMode, resolveColumnFormConfig } from '../../column/resolve-fo
 import { DEFAULT_VALIDATE_DEBOUNCE_MS } from '../../defaults'
 import { assignTableInstanceData, readOwnSlice, writeOwnSlice } from '../../feature-state'
 import { gridActionRows, gridWriteContext, hasPendingGridOptions } from '../../write-context'
+import { batchInternalsOf } from '../batch/internal'
 import { abortChecks, checkValues, commitClosed, commitInFlight, runCommit, trackCommit } from '../form'
 import {
 	abortFormWork,
@@ -14,6 +15,7 @@ import {
 	runFieldValidation,
 	scheduleFieldValidation,
 } from '../form/form-work'
+import { assertFieldMappingCurrent, captureWritableFieldMapping } from '../form-fields'
 import { CommitStatus, runValidator, ValidateOn } from '../validation'
 
 import type { ColumnEditingConfig } from '../../column/types'
@@ -51,6 +53,8 @@ const DEFAULT_VALIDATE_ON: ValidateOn = ValidateOn.Submit
 
 export type EditingState = {
 	rowId: string | null
+	/** Source captured when the edit opened, retained across async validation and page changes. */
+	row?: RowData | undefined
 	/** Populated only in cell mode (`<rowId>_<columnId>`). */
 	cellId: string | null
 	values: Record<string, unknown>
@@ -84,7 +88,7 @@ export const EditingMode = {
 
 export type EditingMode = (typeof EditingMode)[keyof typeof EditingMode]
 
-export type EditingConfig<TData> = FeatureToggle & {
+type EditingConfigBase<TData> = FeatureToggle & {
 	/** How the edit flow behaves. Default: {@link EditingMode.Row}. */
 	mode?: EditingMode
 	validate?: ValidateConfig<TData>
@@ -100,14 +104,21 @@ export type EditingConfig<TData> = FeatureToggle & {
 	 * it stays out of the name.
 	 */
 	debounce?: number
-	/**
-	 * Called when the user commits the edit form (or cell). Return nothing for
-	 * synchronous handlers, a `Promise` for async work. Throw
-	 * {@link ValidationError} from inside to surface server-side validation
-	 * errors back into the form state.
-	 */
-	onSave: (ctx: EditingSaveContext<TData>) => void | Promise<void>
 }
+export type EditingConfig<TData> = EditingConfigBase<TData> &
+	(
+		| { batch: true; onSave?: never }
+		| {
+				batch?: false
+				/**
+				 * Called when the user commits the edit form (or cell). Return nothing for
+				 * synchronous handlers, a `Promise` for async work. Throw
+				 * {@link ValidationError} from inside to surface server-side validation
+				 * errors back into the form state.
+				 */
+				onSave: (ctx: EditingSaveContext<TData>) => void | Promise<void>
+		  }
+	)
 
 export type EditingApi<TData = unknown> = {
 	start: (rowId: string) => void
@@ -222,6 +233,7 @@ declare module '@tanstack/table-core' {
  */
 const INITIAL_STATE: EditingState = Object.freeze({
 	rowId: null,
+	row: undefined,
 	cellId: null,
 	values: Object.freeze({}),
 	initialValues: Object.freeze({}),
@@ -243,7 +255,10 @@ const INITIAL_STATE: EditingState = Object.freeze({
  */
 type EditingColumn = {
 	id: string
-	columnDef: { meta?: { editing?: false | ColumnEditingConfig; isSystemColumn?: boolean } | undefined }
+	columnDef: {
+		accessorKey?: string | undefined
+		meta?: { editing?: false | ColumnEditingConfig; isSystemColumn?: boolean } | undefined
+	}
 }
 
 /** The row shape `snapshotRow` and `startCell` read. Structural for the same reason. */
@@ -258,7 +273,7 @@ type EditingRow = { id: string; original: RowData; index: number; getValue: (col
  * `row.table`. Hoisting is what lets both halves call the same code.
  */
 type EditingTable = AnyTable & {
-	getAllColumns: () => EditingColumn[]
+	getAllLeafColumns: () => EditingColumn[]
 	getColumn: (columnId: string) => EditingColumn | undefined
 	getRowModel: () => { rows: EditingRow[] }
 	getCoreRowModel: () => { rowsById: Record<string, { original: unknown } | undefined> }
@@ -313,7 +328,7 @@ function writeEditing(table: AnyTable, patch: Partial<EditingState>): void {
 
 /** The column's own editing config, or `undefined` when it disabled editing entirely. */
 function resolveColumnEditing(table: EditingTable, columnId: string): ColumnEditingConfig | undefined {
-	const fromColumn = (gridWriteContext(table)?.columns ?? table.getAllColumns()).find((c) => c.id === columnId)
+	const fromColumn = (gridWriteContext(table)?.columns ?? table.getAllLeafColumns()).find((c) => c.id === columnId)
 		?.columnDef.meta?.editing
 	return fromColumn === false ? undefined : fromColumn
 }
@@ -360,6 +375,14 @@ function scheduleChangeValidation(table: EditingTable, columnId: string): void {
 	)
 }
 
+function batchOf(table: EditingTable) {
+	return (
+		table as unknown as {
+			batch?: { getRowStatus: (id: string) => string; getCellValue: (id: string, columnId: string) => unknown }
+		}
+	).batch
+}
+
 /**
  * The row's values for the fields of the edit form — what `start()` seeds the form with.
  *
@@ -371,11 +394,13 @@ function snapshotRow(table: EditingTable, rowId: string): Record<string, unknown
 	const row = gridActionRows(table).find((r) => r.id === rowId)
 	const initial: Record<string, unknown> = {}
 	if (!row) return initial
-	for (const col of gridWriteContext(table)?.columns ?? table.getAllColumns()) {
+	const batch = batchOf(table)
+	const pending = batch?.getRowStatus(rowId) === 'updated'
+	for (const col of table.getAllLeafColumns()) {
 		const meta = col.columnDef.meta
 		if (!col.id || meta?.isSystemColumn === true) continue
 		if (resolveColumnFormConfig(meta, ColumnFormMode.Editing) === false) continue
-		initial[col.id] = editValue(table, row, col.id)
+		initial[col.id] = pending ? batch.getCellValue(rowId, col.id) : editValue(table, row, col.id)
 	}
 	return initial
 }
@@ -395,6 +420,42 @@ function editValue(table: EditingTable, row: EditingRow, columnId: string): unkn
 	return row.getValue(columnId)
 }
 
+/** Batch patches are keyed by writable domain fields, not display column aliases. */
+function batchEditPatch(
+	values: Record<string, unknown>,
+	seed: Record<string, unknown>,
+	fields: ReadonlyMap<string, string>,
+): Partial<RowData> {
+	const out: Record<string, unknown> = {}
+	for (const [columnId, value] of Object.entries(values)) {
+		if (Object.is(value, seed[columnId])) continue
+		const field = fields.get(columnId)
+		if (field) out[field] = value
+	}
+	return out
+}
+
+function stageBatchEdit(
+	table: EditingTable,
+	rowId: string,
+	row: RowData | undefined,
+	values: Record<string, unknown>,
+	seed: Record<string, unknown>,
+	captured: ReturnType<typeof captureWritableFieldMapping> | undefined,
+): void {
+	const batch = batchInternalsOf(table)
+	if (!batch || !row) throw new Error('Batch edit requires batchFeature and a source row')
+	const mapping =
+		captured ??
+		captureWritableFieldMapping(gridWriteContext(table)?.columns ?? table.getAllLeafColumns(), ColumnFormMode.Editing)
+	assertFieldMappingCurrent(
+		mapping,
+		captureWritableFieldMapping(gridWriteContext(table)?.columns ?? table.getAllLeafColumns(), ColumnFormMode.Editing),
+		ColumnFormMode.Editing,
+	)
+	batch.stageUpdated(rowId, row, batchEditPatch(values, seed, mapping.writable))
+}
+
 /** The edited row's original, looked up in the core row model so filtering and paging never hide it. */
 function originalOf(table: EditingTable, rowId: string): RowData | undefined {
 	return (gridWriteContext(table)?.rowsById ?? table.getCoreRowModel().rowsById)[rowId]?.original as RowData | undefined
@@ -408,12 +469,46 @@ function closeForm(table: AnyTable): void {
 
 /** The one table member this feature installs — a namespace object, not a method. */
 function createEditingApi(table: EditingTable): EditingApi<RowData> {
+	let batchMapping: ReturnType<typeof captureWritableFieldMapping> | undefined
+	let immediateSave: EditingConfig<RowData>['onSave']
+	function beginEdit(rowId: string) {
+		const config = editingOption(table)
+		immediateSave = config?.onSave
+		batchMapping =
+			config?.batch || batchOf(table)?.getRowStatus(rowId) === 'updated'
+				? captureWritableFieldMapping(
+						gridWriteContext(table)?.columns ?? table.getAllLeafColumns(),
+						ColumnFormMode.Editing,
+					)
+				: undefined
+	}
+	// Row and cell commits share the strategy chosen at open. A replacement
+	// immediate handler can still serve a form that started in immediate mode.
+	function saveEdit(
+		config: EditingConfig<RowData>,
+		state: EditingState,
+		rowId: string,
+		values: Record<string, unknown>,
+		signal: AbortSignal,
+	) {
+		const row = state.row ?? originalOf(table, rowId)
+		const save = config.onSave ?? immediateSave
+		if (batchMapping || !save) {
+			stageBatchEdit(table, rowId, row, values, state.initialValues, batchMapping)
+			return
+		}
+		return save({ rowId, row, values, signal })
+	}
 	return {
 		start: (rowId) => {
+			if (batchInternalsOf(table)?.isLocked(rowId)) return
 			abortFormWork(abortBox(table))
+			beginEdit(rowId)
 			const seed = snapshotRow(table, rowId)
+			const source = originalOf(table, rowId)
 			writeEditing(table, {
 				rowId,
+				row: source,
 				cellId: null,
 				values: seed,
 				initialValues: seed,
@@ -424,16 +519,26 @@ function createEditingApi(table: EditingTable): EditingApi<RowData> {
 		},
 
 		startCell: (rowId, columnId) => {
+			if (batchInternalsOf(table)?.isLocked(rowId)) return
 			// A column that opted out with `editing: false` is not editable in any mode.
 			// The React layer already renders no double-click affordance for it; this
 			// makes the programmatic path agree rather than quietly opening an input.
 			const column = editingColumn(table, columnId)
 			if (column?.columnDef.meta?.editing === false) return
 			abortFormWork(abortBox(table))
+			beginEdit(rowId)
 			const row = gridActionRows(table).find((r) => r.id === rowId)
-			const seed = { [columnId]: row && editValue(table, row, columnId) }
+			const batch = batchOf(table)
+			const seed = {
+				[columnId]:
+					batch?.getRowStatus(rowId) === 'updated'
+						? batch.getCellValue(rowId, columnId)
+						: row && editValue(table, row, columnId),
+			}
+			const source = originalOf(table, rowId)
 			writeEditing(table, {
 				rowId,
+				row: source,
 				cellId: `${rowId}_${columnId}`,
 				values: seed,
 				initialValues: seed,
@@ -451,6 +556,8 @@ function createEditingApi(table: EditingTable): EditingApi<RowData> {
 
 		cancel: () => {
 			abortFormWork(abortBox(table))
+			immediateSave = undefined
+			batchMapping = undefined
 			writeEditing(table, { ...INITIAL_STATE })
 		},
 
@@ -480,11 +587,13 @@ function createEditingApi(table: EditingTable): EditingApi<RowData> {
 					values,
 					validate: config.validate,
 					validateContext: { signal: c.signal },
-					save: (signal) => config.onSave({ rowId, row: originalOf(table, rowId), values, signal }),
+					save: (signal) => saveEdit(config, state, rowId, values, signal),
 					write: (patch) => {
 						writeEditing(table, patch)
 					},
 					close: () => {
+						immediateSave = undefined
+						batchMapping = undefined
 						closeForm(table)
 					},
 				}),
@@ -526,11 +635,13 @@ function createEditingApi(table: EditingTable): EditingApi<RowData> {
 							formError: null,
 						}
 					},
-					save: (signal) => config.onSave({ rowId, row: originalOf(table, rowId), values: cellValues, signal }),
+					save: (signal) => saveEdit(config, state, rowId, cellValues, signal),
 					write: (patch) => {
 						writeEditing(table, patch)
 					},
 					close: () => {
+						immediateSave = undefined
+						batchMapping = undefined
 						closeForm(table)
 					},
 				}),
@@ -635,7 +746,7 @@ export const editingFeature: TableFeature = {
 		// Not a hand-written cast: `assignTableInstanceData` checks both member names against the
 		// `Table_FeatureMap` entry above, so a misspelled one cannot install silently.
 		assignTableInstanceData('editingFeature', table, {
-			editing: createEditingApi(table),
+			editing: createEditingApi(table as unknown as EditingTable),
 			_editingAbort: {},
 		})
 	},

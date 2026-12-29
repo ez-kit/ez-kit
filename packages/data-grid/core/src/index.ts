@@ -243,6 +243,7 @@ export {
 export type { RowMove, RowOrderState } from './features/ordering'
 
 export { CreatingMode } from './features/creating'
+export type { BatchApi, BatchChanges, BatchConfig, BatchState } from './features/batch'
 export type {
 	CreateDefaultValueContext,
 	CreateDefaultValuesContext,
