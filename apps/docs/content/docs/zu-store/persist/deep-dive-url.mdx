@@ -139,6 +139,22 @@ traversals through. Watch the current URL and the requested URL separately.
 
 ## Force-mounted tabs
 
+<LivePreview
+	path='zu-store/persist-grid-tabs'
+	title='Keep a separate Data Grid cache for every tab'
+/>
+
+Try sorting **Devices** by **Name**, select a row and change pages. Click **Add tab**
+to create a new grid with its own ID. Switch back to **Devices** to see its cached
+selection and page. Use **Back** and **Forward** inside the demo to revisit saved URLs
+without leaving this page.
+
+Every panel stays mounted with `shouldForceMount`. Only the selected tab enables
+`persist.url`. The grid sends its full state to `onStateChange={store.setState}`.
+`partialize` puts only sorting, column filters and pagination in the URL. Selection
+stays in the tab's cache. When a tab opens without query fields, `restoreBehavior: 'store'`
+writes the cached values back to the URL. A shared URL with grid fields takes precedence.
+
 For a React Router route at `/dashboard/:tabId`, keep the cache and
 `ReactRouterPersistProvider` above the tabs. Each tab uses its own cached store ID.
 The router opens the new path without carrying over the previous tab's query.

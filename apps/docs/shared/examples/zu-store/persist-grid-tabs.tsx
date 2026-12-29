@@ -1,13 +1,16 @@
 'use client'
 
-import { DataGrid, createColumns } from '@ez-kit/data-grid-heroui'
+import { DataGrid, createColumns } from '@ez-kit/data-grid-shadcn'
 import { createStoreCache } from '@ez-kit/zu-store'
 import { persist } from '@ez-kit/zu-store/persist'
 import { createSearchParamsStorage, ReactRouterPersistProvider } from '@ez-kit/zu-store/persist/url/react-router'
+import { useState } from 'react'
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components'
-import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams } from 'react-router'
+import { MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { createStore } from 'zustand/vanilla'
+
+import { Button } from '@/components/ui/button'
 
 import type { TableState, GridFeatures } from '@ez-kit/data-grid-react'
 
@@ -113,10 +116,18 @@ function Dashboard({ tabs }: { tabs: Section[] }) {
 			onSelectionChange={(key) => void navigate(path(String(key)))}
 		>
 			<TabList
+				className='mb-3 flex flex-wrap gap-1 border-b'
 				aria-label='Tables'
 				items={tabs}
 			>
-				{(tab) => <Tab id={tab.id}>{tab.title}</Tab>}
+				{(tab) => (
+					<Tab
+						id={tab.id}
+						className='cursor-pointer border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground data-[selected]:border-primary data-[selected]:text-foreground'
+					>
+						{tab.title}
+					</Tab>
+				)}
 			</TabList>
 			{tabs.map((tab) => (
 				<TabPanel
@@ -151,28 +162,81 @@ const demoTabs = [
 	{ id: 'switches', title: 'Switches', rows: rows('Switch') },
 ]
 
-export default function App({ tabs = demoTabs }: { tabs?: Section[] }) {
+export function GridRoutes({ tabs = demoTabs }: { tabs?: Section[] }) {
 	return (
-		<BrowserRouter>
-			<ReactRouterPersistProvider>
-				<cache.Provider>
-					<Routes>
-						<Route
-							path='/dashboard/:tabId?'
-							element={<Dashboard tabs={tabs} />}
-						/>
-						<Route
-							path='*'
-							element={
-								<Navigate
-									replace
-									to='/dashboard'
-								/>
-							}
-						/>
-					</Routes>
-				</cache.Provider>
-			</ReactRouterPersistProvider>
-		</BrowserRouter>
+		<ReactRouterPersistProvider>
+			<cache.Provider>
+				<Routes>
+					<Route
+						path='/dashboard/:tabId?'
+						element={<Dashboard tabs={tabs} />}
+					/>
+					<Route
+						path='*'
+						element={
+							<Navigate
+								replace
+								to='/dashboard'
+							/>
+						}
+					/>
+				</Routes>
+			</cache.Provider>
+		</ReactRouterPersistProvider>
+	)
+}
+
+function Demo() {
+	const [tabs, setTabs] = useState(demoTabs)
+	const location = useLocation()
+	const navigate = useNavigate()
+
+	function addTab() {
+		const number = String(tabs.length + 1)
+		const id = 'group-' + number
+		setTabs([...tabs, { id, title: 'Group ' + number, rows: rows('Group ' + number) }])
+		void navigate(path(id))
+	}
+
+	return (
+		<div className='min-w-0 space-y-3'>
+			<div className='flex flex-wrap gap-2'>
+				<Button
+					type='button'
+					onClick={addTab}
+				>
+					Add tab
+				</Button>
+				<Button
+					type='button'
+					variant='outline'
+					onClick={() => void navigate(-1)}
+				>
+					Back
+				</Button>
+				<Button
+					type='button'
+					variant='outline'
+					onClick={() => void navigate(1)}
+				>
+					Forward
+				</Button>
+			</div>
+			<code
+				aria-label='Demo URL'
+				className='block break-all rounded-md bg-muted p-2 text-xs'
+			>
+				{location.pathname + location.search}
+			</code>
+			<GridRoutes tabs={tabs} />
+		</div>
+	)
+}
+
+export default function Example() {
+	return (
+		<MemoryRouter initialEntries={['/dashboard/devices']}>
+			<Demo />
+		</MemoryRouter>
 	)
 }

@@ -1,7 +1,50 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { BrowserRouter } from 'react-router'
 import { expect, it } from 'vitest'
 
-import App from '../shared/examples/zu-store/persist-url/grid-tabs'
+import Example, { GridRoutes } from '../shared/examples/zu-store/persist-grid-tabs'
+
+function App(props: Parameters<typeof GridRoutes>[0]) {
+	return (
+		<BrowserRouter>
+			<GridRoutes {...props} />
+		</BrowserRouter>
+	)
+}
+
+it('adds a cached grid and traverses its isolated preview history', async () => {
+	const original = location.href
+	render(<Example />)
+	const url = () => screen.getByLabelText('Demo URL').textContent
+	fireEvent.click(screen.getByRole('button', { name: 'Add tab' }))
+	await waitFor(() => {
+		expect(url()).toBe('/dashboard/group-3')
+	})
+	const group = () => screen.getByRole('tab', { name: 'Group 3' })
+	expect(group()).toHaveAttribute('aria-selected', 'true')
+	fireEvent.click(within(screen.getByRole('columnheader', { name: /Name/ })).getByText('Name'))
+	await waitFor(() => {
+		expect(url()).toContain('sorting=')
+	})
+	const sorted = url()
+	fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+	await waitFor(() => {
+		expect(url()).toBe('/dashboard/group-3')
+	})
+	fireEvent.click(screen.getByRole('button', { name: 'Forward' }))
+	await waitFor(() => {
+		expect(url()).toBe(sorted)
+	})
+	fireEvent.click(screen.getByRole('tab', { name: 'Devices' }))
+	await waitFor(() => {
+		expect(url()).toBe('/dashboard/devices')
+	})
+	fireEvent.click(group())
+	await waitFor(() => {
+		expect(url()).toBe(sorted)
+	})
+	expect(location.href).toBe(original)
+})
 
 // The browser updates location before React commits the router transition.
 async function traverse(direction: 'back' | 'forward') {
@@ -71,7 +114,8 @@ it('keeps the valid grid filter when sibling query fields are malformed or have 
 it('keeps selection in the tab cache across a remount and out of the URL', async () => {
 	history.replaceState(null, '', '/dashboard/devices')
 	const { rerender } = render(<App />)
-	const checkbox = (name: string) => screen.getByRole('checkbox', { name: 'Select row ' + name })
+	const checkbox = (name: string) =>
+		within(screen.getByRole('row', { name: (label) => label.includes(' ' + name + ' ') })).getByRole('checkbox')
 	const selected = () => checkbox('Device-1')
 	fireEvent.click(selected())
 	expect(selected()).toBeChecked()
