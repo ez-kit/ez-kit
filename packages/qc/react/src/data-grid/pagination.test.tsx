@@ -400,3 +400,38 @@ it('resets paged reads when an applied filter reference changes and preserves na
 	h.unmount()
 	client.clear()
 })
+
+it.each([
+	{ autoResetPageIndex: true, destination: 3 },
+	{ autoResetPageIndex: false, destination: 2 },
+])(
+	'honors controlled navigation to page $destination with autoResetPageIndex=$autoResetPageIndex',
+	async ({ autoResetPageIndex, destination }) => {
+		const { client, wrapper } = harness()
+		const fetcher = vi.fn((_params: GridQueryParams) => Promise.resolve({ items: [], total: 100 }))
+		const source = makeSource({ key: ['controlled-navigation'], getAll: fetcher })
+		const onChange = vi.fn()
+		const h = renderHook(
+			({ search, page }) =>
+				kit.useDataGrid({
+					dataSource: fixtureSource(source),
+					columns,
+					pagination: { onChange, autoResetPageIndex },
+					globalFiltering: true,
+					state: { pagination: { pageIndex: page, pageSize: 10 }, globalFilter: search },
+				}),
+			{ wrapper, initialProps: { search: '', page: 2 } },
+		)
+		await waitFor(() => {
+			expect(fetcher).toHaveBeenCalledTimes(1)
+		})
+		h.rerender({ search: 'restored', page: destination })
+		await waitFor(() => {
+			expect(fetcher).toHaveBeenCalledTimes(2)
+		})
+		expect(fetcher.mock.calls.map(([args]) => args.pagination.pageIndex)).toEqual([2, destination])
+		expect(onChange).not.toHaveBeenCalled()
+		h.unmount()
+		client.clear()
+	},
+)

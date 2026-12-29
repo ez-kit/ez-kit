@@ -1,27 +1,36 @@
 'use client'
 
-import { createContext, useContext, useEffect, type ReactElement, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, type ReactElement, type ReactNode } from 'react'
 
 import { capabilitiesOf } from './capability'
 import { collectCapabilityCleanupErrors, setupCapabilities, throwCapabilityCleanupErrors } from './capability-lifecycle'
 import { createServiceRegistry, type ServiceRegistry } from './service'
 
-import type { PluginContext } from './plugin'
+import type { PluginContext, ProviderPersistOptions } from './plugin'
 import type { StoreId } from './store-id'
 
 /** Shared empty registry — used as the default when no `ServicesProvider` is mounted above a consumer. */
 const EMPTY_REGISTRY: ServiceRegistry = createServiceRegistry()
 
-const ServicesContext = createContext<ServiceRegistry>(EMPTY_REGISTRY)
+const ServicesContext = createContext<Pick<ServicesProviderProps, 'registry' | 'renderServices'>>({
+	registry: EMPTY_REGISTRY,
+})
 
 export type ServicesProviderProps = {
 	registry: ServiceRegistry
+	/** Request-scoped values for initial render only. Never used as subscription identity. */
+	renderServices?: ServiceRegistry
 	children: ReactNode
 }
 
 /** Publishes a {@link ServiceRegistry} to descendants so plugins can resolve app-level services. */
-export function ServicesProvider({ registry, children }: ServicesProviderProps): ReactElement {
-	return <ServicesContext.Provider value={registry}>{children}</ServicesContext.Provider>
+export function ServicesProvider(props: ServicesProviderProps): ReactElement {
+	return <ServicesContext.Provider value={props}>{props.children}</ServicesContext.Provider>
+}
+
+export function useRenderServices(services: ServiceRegistry): ServiceRegistry {
+	const { renderServices } = useContext(ServicesContext)
+	return renderServices ?? services
 }
 
 /**
@@ -29,7 +38,7 @@ export function ServicesProvider({ registry, children }: ServicesProviderProps):
  * cache used without services still works (plugins that need a service will get a "not mounted" error).
  */
 export function useServices(): ServiceRegistry {
-	return useContext(ServicesContext)
+	return useContext(ServicesContext).registry
 }
 
 /**
@@ -37,6 +46,13 @@ export function useServices(): ServiceRegistry {
  * which every capability's `setup` needs in order to skip client-only wiring (subscriptions, storage).
  */
 const IS_SERVER = typeof window === 'undefined'
+
+function connect(store: object, context: PluginContext, phase: 'setup' | 'observeUrl') {
+	const cleanups = setupCapabilities(store, capabilitiesOf(store), context, phase)
+	return () => {
+		throwCapabilityCleanupErrors(collectCapabilityCleanupErrors(cleanups))
+	}
+}
 
 /**
  * Run the `setup` of every capability attached to `store` — by a `with*` wrapper in the factory
@@ -50,17 +66,37 @@ const IS_SERVER = typeof window === 'undefined'
  * Lives here rather than in each binding package because the sequencing is the contract: `setup`
  * runs in an effect (never during render), in attachment order, with cleanup in reverse order.
  */
-export function useCapabilities(store: object, services: ServiceRegistry, id: StoreId): void {
-	for (const plugin of capabilitiesOf(store)) plugin.seedRender?.(store, { services, id, isServer: IS_SERVER })
-	useEffect(() => {
-		const plugins = capabilitiesOf(store)
-		if (plugins.length === 0) return
-		const context: PluginContext = { services, id, isServer: IS_SERVER }
-		const cleanups = setupCapabilities(store, plugins, context)
-		return () => {
-			throwCapabilityCleanupErrors(collectCapabilityCleanupErrors(cleanups))
-		}
-		// `id` is a per-factory constant, stable by construction.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [store, services])
+export function useCapabilities(
+	store: object,
+	services: ServiceRegistry,
+	id: StoreId,
+	persist?: ProviderPersistOptions,
+): void {
+	const context = { services, id, isServer: IS_SERVER }
+	const renderServices = useRenderServices(services)
+	for (const plugin of capabilitiesOf(store))
+		plugin.seedRender?.(store, {
+			...context,
+			services: persist?.url === false ? services : renderServices,
+		})
+	useUrlPersistence(store, context, persist)
+	// The Provider remounts on address changes, and its services own this connection.
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	useEffect(() => connect(store, context, 'setup'), [store, services])
+}
+
+const useProviderLayoutEffect = IS_SERVER ? useEffect : useLayoutEffect
+
+/** Connect Provider-scoped URL persistence for the committed lifetime of this Provider. */
+export function useUrlPersistence(
+	store: object,
+	context: PluginContext,
+	options: ProviderPersistOptions | undefined,
+): void {
+	const enabled = options?.url !== false
+	useProviderLayoutEffect(() => {
+		if (!enabled || context.isServer) return
+		return connect(store, context, 'observeUrl')
+		// Store addresses remount their Provider when the serialized identity changes.
+	}, [store, context.services, enabled])
 }

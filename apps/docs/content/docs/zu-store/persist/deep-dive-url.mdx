@@ -23,12 +23,192 @@ different keys independently.
 ## Key naming and missing values
 
 The parameter names are the keys returned by `partialize`. With no `partialize`, the
-adapter selects all data fields. Keep these keys stable. The adapter infers codecs from
-initial strings, numbers, booleans, bigints, dates and non-empty arrays of supported
-values. Use `partialize` to leave out fields with values the adapter cannot infer.
+adapter selects all data fields. Keep these keys stable. The adapter infers codecs from each field's initial value. Use `partialize` to leave out fields with values the adapter cannot infer.
+
+### JSON query fields
+
+The URL adapter chooses a field codec from its initial value. Strings, numbers, booleans, bigints and dates keep their readable codecs. Non-empty arrays of those supported values keep their typed array codec. Empty arrays, arrays of objects, and plain objects are encoded as JSON.
+
+For example, these common Data Grid fields use JSON because `sorting` and `columnFilters` start empty and `pagination` is an object:
+
+```ts
+persist(() => initialGridState, {
+	storage: createSearchParamsStorage(),
+	partialize: ({ sorting, columnFilters, pagination }) => ({
+		sorting,
+		columnFilters,
+		pagination,
+	}),
+})
+```
+
+A malformed JSON value or a parsed root of the wrong kind falls back to that field's initial value. JSON parsing does not check the shape inside an array or object. Use `validate` when those inner fields need schema validation. It receives the selected persisted fields as one object, for example `validate: (value) => gridStateSchema.parse(value)`.
 
 Unknown parameters stay in the query. A missing or invalid selected value falls back to
 the field's initial value. Default values are omitted from URLs written by persist.
+
+## Returning to a cached view
+
+```ts
+const storage = createSearchParamsStorage({ restoreBehavior: 'store' })
+```
+
+By default, `restoreBehavior: 'initial'` restores initial values for missing keys.
+With `'store'`, when the Provider reconnects and none of its selected keys are present,
+persist keeps the current store values and writes them with `replace`, even with
+`history: 'push'`. For example, a store selecting `page` and `sort` can restore both
+from cache at `/sales?lang=en`. At `/sales?page=2`, it reads page 2 and resets
+`sort` to its initial value.
+
+Back and Forward always restore from the URL, using initial values when an entry has none of the store's selected keys. A mounted, hidden Provider stays connected unless you disable its URL connection with `persist.url`.
+
+## First render
+
+With `ReactRouterPersistProvider`, a new store reads the current URL before its children render.
+A child can use the selected state directly in its query key. It needs no `useHydrated` check or
+`enabled` flag for URL restoration. Serve the same location on the server and client.
+
+When a retained store needs to read the URL again, the Provider waits until it reconnects before
+mounting new children. Existing children stay mounted through navigation. With
+`persist={{ url: false }}`, the Provider skips URL restoration and writes. This option does
+not pause queries in mounted children. Asynchronous storage can still update the store later.
+
+For tabs that stay mounted, use `enabled: isSelected` on the query to skip background requests.
+One `ReactRouterPersistProvider` coordinates nested stores. On navigation, outer Providers pass
+the new selection to mounted tabs first. A query reader and a nested URL Provider can be
+siblings directly under the same Provider. The reader receives route parameters, matches and
+loader data together after restoration, even if the sibling is disabled or removed.
+Selectors, native subscriptions and same-address `useFromCache` readers see the same store.
+A child layout effect can then edit the restored state.
+
+Keep the query reader and the nested Provider in separate children, as below. Fragments work
+too. If a single child component renders both internally, they share its route context and
+a query can see the new route with the previous page.
+
+```tsx
+<GridStore.Provider id='devices'>
+	<DevicesGrid />
+	<FiltersStore.Provider id='filters'>
+		<FiltersPanel />
+	</FiltersStore.Provider>
+</GridStore.Provider>
+```
+
+Build a query key that includes both route ID and page inside the Provider that owns the page.
+Read the ID there with `useParams`, `useMatches` or `useLoaderData`. An application context
+above the store can publish a new ID while the previous page is still active. If the ID needs
+to be shared through context, read it and provide it inside the store Provider.
+
+Keep validation and merge functions pure because React can repeat or abandon a render.
+
+## Pending navigation
+
+When several stores have pending URL edits, persist merges them into one navigation. If any
+edit requests `history: 'push'`, the merged navigation uses push, so Back returns to the
+previous URL. An edit remains pending while an application blocker holds the navigation.
+Persist reports success only after the router confirms the requested URL.
+
+Disconnecting a store discards its edits that have not yet been dispatched. A navigation that
+has already started belongs to React Router and may still commit after that store disconnects.
+Persist does not cancel its loader, roll back its URL, or reset or proceed an application blocker.
+For example, after a local tab switch, a slow loader from the previous tab can still publish
+its page in the URL. Returning to that tab before the loader finishes does not cancel it.
+If this matters, use route navigation for tab changes or wait for the pending navigation.
+A concurrent application navigation may supersede an edit. Persist does not replay it automatically.
+
+If an application blocker resets the navigation, or a redirect commits a different URL,
+an unconfirmed edit reports `write: 'error'` and `dirty: true` while it remains local.
+For example, a redirect to the original search can leave the grid showing a newer page than
+the address bar. An external restoration can instead replace local state and clear the error.
+Handle reset and redirect outcomes in the application if the UI needs to explain or retry an edit.
+
+### Try a blocked write
+
+<LivePreview
+	path='zu-store/persist-navigation'
+	title='Confirm a page change and inspect the write status'
+/>
+
+This demo uses an isolated memory router. The application blocks pushes and lets history
+traversals through. Watch the current URL and the requested URL separately.
+
+1. Click **Next page**. The store shows page 2 while the URL still shows page 1. The write is pending.
+2. Click **Allow**, then **Back** and **Forward**. Each visit restores the page from its URL.
+3. Click **Next page** again and choose **Cancel**. The local page stays at 3. The URL stays at
+   page 2 and the write reports an error. Click **Back** to load the previous saved page.
+
+## Force-mounted tabs
+
+<LivePreview
+	path='zu-store/persist-grid-tabs'
+	title='Keep a separate Data Grid cache for every tab'
+/>
+
+Try sorting **Devices** by **Name**, select a row and change pages. Click **Add tab**
+to create a new grid with its own ID. Switch back to **Devices** to see its cached
+selection and page. Use **Back** and **Forward** inside the demo to revisit saved URLs
+without leaving this page.
+
+Every panel stays mounted with `shouldForceMount`. Only the selected tab enables
+`persist.url`. The grid sends its full state to `onStateChange={store.setState}`.
+`partialize` puts only sorting, column filters and pagination in the URL. Selection
+stays in the tab's cache. When a tab opens without query fields, `restoreBehavior: 'store'`
+writes the cached values back to the URL. A shared URL with grid fields takes precedence.
+
+For a React Router route at `/dashboard/:tabId`, keep the cache and
+`ReactRouterPersistProvider` above the tabs. Each tab uses its own cached store ID.
+The router opens the new path without carrying over the previous tab's query.
+
+```tsx
+function Dashboard({ tabIds }: { tabIds: string[] }) {
+	const { tabId } = useParams()
+	const navigate = useNavigate()
+
+	return (
+		<Tabs
+			selectedKey={tabId}
+			onSelectionChange={(key) => void navigate(`/dashboard/${encodeURIComponent(String(key))}`)}
+		>
+			<TabList>
+				{tabIds.map((id) => (
+					<Tab
+						key={id}
+						id={id}
+					>
+						{id}
+					</Tab>
+				))}
+			</TabList>
+
+			{tabIds.map((id) => (
+				<TabPanel
+					key={id}
+					id={id}
+					shouldForceMount
+				>
+					<gridStore.Provider
+						id={id}
+						persist={{ url: tabId === id }}
+					>
+						<Grid />
+					</gridStore.Provider>
+				</TabPanel>
+			))}
+		</Tabs>
+	)
+}
+```
+
+URL sync is enabled by default. With `persist={{ url: false }}`, the Provider
+stops reading and writing the query. The store, cache and other persistence
+sources stay active. If several Providers share a cached instance, the last
+enabled Provider to disconnect discards URL writes still in the queue. A quick
+A → B → A switch cannot revive those edits. An already dispatched navigation
+can still finish as described under [Pending navigation](#pending-navigation).
+
+Reconnecting applies `restoreBehavior` again. Use `'store'` to publish cached
+values on a fresh visit without selected keys. The router owns query removal.
+Disabling sync leaves the current URL intact.
 
 ## Navigation acknowledgement
 

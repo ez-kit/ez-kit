@@ -3,13 +3,15 @@ import { startTransition, Suspense, useLayoutEffect } from 'react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
+import { SourceMutationCancelledError } from '../source-errors'
+
 import { useRouterQueryPort } from './use-router-query-port'
 
 import type { QueryPort } from './adapter'
 
 const pending = new Promise<never>(() => undefined)
 describe('committed URL ownership', () => {
-	it('React Router keeps active reads and writes on the committed route during Suspense', async () => {
+	it('React Router reads the committed route and protects external navigation during Suspense', async () => {
 		let port: QueryPort | undefined
 		let navigate: ReturnType<typeof useNavigate> | undefined
 		let attempted = false
@@ -46,9 +48,9 @@ describe('committed URL ownership', () => {
 		expect(attempted).toBe(true)
 		expect(port?.get().get('q')).toBe('old')
 		await act(async () => {
-			await port?.set(new Map([['page', '2']]))
+			await expect(port?.set(new Map([['page', '2']]))).rejects.toBeInstanceOf(SourceMutationCancelledError)
 		})
-		expect(committed).toBe('/old?q=old&page=2')
+		expect(committed).toBe('/old?q=old')
 		view.unmount()
 	})
 })

@@ -410,7 +410,9 @@ function createDraftApi(table: DraftTable): DraftApi {
 			// Both foreign, and both features are optional: a draft grid with neither pagination
 			// nor selection is legal, and `writeOwnSlice` would throw on it. `writeForeignSlice`
 			// no-ops instead, which is the whole own/foreign asymmetry.
-			writeForeignSlice(table, 'pagination', (prev: PaginationState) => ({ ...prev, pageIndex: 0 }))
+			if ((table.options as { gridAutoResetPageIndex?: boolean }).gridAutoResetPageIndex !== false) {
+				writeForeignSlice(table, 'pagination', (prev: PaginationState) => ({ ...prev, pageIndex: 0 }))
+			}
 			writeForeignSlice(table, 'rowSelection', {})
 		})
 		// The consumer's per-axis callbacks. Outside the batch: they are notifications, not

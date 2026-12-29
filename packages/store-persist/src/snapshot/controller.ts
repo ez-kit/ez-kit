@@ -80,6 +80,11 @@ export function createSnapshotController<Store extends object, State extends obj
 	let resetFence: number | undefined
 	let resetOperation: Promise<void> | undefined
 	let writeAllowed = false
+	type Seed = { data: unknown; projection: Value }
+	let renderSeed: Seed | undefined
+	// React repeats the same layout effect closure in StrictMode. Real reactivation
+	// has a different owner, even when it happens within the same event.
+	const connected = authoritative ? new WeakMap<object, Seed>() : undefined
 
 	const fixedFields = authoritative || multipleSources
 	const state = () => port.getState(store) as State
@@ -153,7 +158,7 @@ export function createSnapshotController<Store extends object, State extends obj
 		if (dirty.size > 0) schedule()
 	}
 
-	function enqueue(remove = resetFence !== undefined): Promise<void> {
+	function enqueue(remove = resetFence !== undefined, writeOnConnect?: PersistBinding<object>['write']): Promise<void> {
 		if (remove && resetOperation) return resetOperation
 		const target = binding
 		if (!target) return Promise.reject(new Error('Persistence is disconnected'))
@@ -180,7 +185,8 @@ export function createSnapshotController<Store extends object, State extends obj
 				if (authoritative && readGeneration !== readId) return
 				if (!remove && generation === connection && !writeAllowed)
 					throw status.error === null ? new Error('Persistence write is blocked') : asError(status.error)
-				if (value) await target.write({ state: value, version }, origin)
+				if (value && writeOnConnect) await writeOnConnect({ state: value, version }, origin)
+				else if (value) await target.write({ state: value, version }, origin)
 				else await target.remove(origin)
 				if (generation !== connection) return
 				if (remove) {
@@ -193,7 +199,9 @@ export function createSnapshotController<Store extends object, State extends obj
 				if (dirty.size && !remove) schedule()
 			})
 		writeTail = operation.catch((error: unknown) => {
-			if (generation === connection && scheduledRevision === fence)
+			// A route restore has already published the authoritative state. The old
+			// promise still rejects, but its failure no longer describes this snapshot.
+			if (generation === connection && scheduledRevision === fence && (!authoritative || readGeneration === readId))
 				update({ write: 'error', ...(readGeneration === readId ? { error } : {}) })
 			throw asError(error)
 		})
@@ -250,7 +258,14 @@ export function createSnapshotController<Store extends object, State extends obj
 		setValues(restored, new Map([...pendingEdits, ...dirty]), isCurrent)
 	}
 
-	function restore(supplied: RestoreCallOptions = {}): Promise<RestoreResult> {
+	function validated(data: unknown): Value {
+		const value: unknown = options.validate?.(data) ?? data
+		if (value === null || typeof value !== 'object' || Array.isArray(value))
+			throw new TypeError('Invalid persistence state')
+		return value as Value
+	}
+
+	function restore(supplied: RestoreCallOptions = {}, owner?: object): Promise<RestoreResult> {
 		const target = binding
 		if (!target) return Promise.resolve({ status: 'idle' })
 		const thisRead = ++readId
@@ -275,10 +290,17 @@ export function createSnapshotController<Store extends object, State extends obj
 		}
 		const finish = (data: unknown, migrated: boolean, missing = false): RestoreResult => {
 			if (!current()) return { status: 'idle' }
-			const value = missing ? null : (options.validate?.(data) ?? (data as Value))
-			if (!missing && (value === null || typeof value !== 'object' || Array.isArray(value)))
-				throw new TypeError('Invalid persistence state')
-			apply(value, pendingEdits, current)
+			const seed = owner ? (renderSeed ?? connected?.get(owner)) : undefined
+			renderSeed = undefined
+			if (seed && equalValue(seed.data, data)) {
+				// Child layout edits can precede the subscription. Compare only the URL slice,
+				// after clearing stale revisions from an earlier connection.
+				if (!equalValue(seed.projection, select())) dirty.set('', ++revision)
+				if (owner) connected?.set(owner, seed)
+			} else {
+				apply(missing ? null : validated(data), pendingEdits, current)
+				if (owner && current()) connected?.set(owner, { data, projection: select() })
+			}
 			if (!current()) return { status: 'idle' }
 			writeAllowed = true
 			if (migrated) dirty.set('', ++revision)
@@ -373,10 +395,20 @@ export function createSnapshotController<Store extends object, State extends obj
 	return {
 		handle,
 		initialSlice,
+		seed(data: object) {
+			const snapshot = copyState(data)
+			apply(validated(data), new Map(), () => true)
+			renderSeed = { data: snapshot, projection: select() }
+		},
 		failConnection: (error: unknown) => {
 			update({ restore: 'error', error })
 		},
-		prepare(key: string, routeBinding?: PersistBinding<object>) {
+		prepare(
+			key: string,
+			routeBinding?: PersistBinding<object>,
+			writeOnConnect?: PersistBinding<object>['write'],
+			owner?: object,
+		) {
 			if (binding) throw new Error('Persistence is already connected')
 			const storage = options.storage
 			const target =
@@ -399,7 +431,13 @@ export function createSnapshotController<Store extends object, State extends obj
 						unsubscribeSource = target.subscribe?.((sender) => {
 							if (sender !== origin && resetFence === undefined) void restore()
 						})
-						void restore()
+						if (writeOnConnect) {
+							renderSeed = undefined
+							writeAllowed = true
+							dirty.set('', ++revision)
+							update({ restore: 'ready', writeBlocked: null, error: null })
+							void enqueue(false, writeOnConnect).catch(() => undefined)
+						} else void restore({}, owner)
 					} catch (error) {
 						update({ restore: 'error', error })
 					}

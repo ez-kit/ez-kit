@@ -28,26 +28,19 @@ export function ProductionExample() {
 			sorting={{
 				manual: true,
 				multi: { max: 3, event: 'ctrl' },
-				onChange: (next) => {
-					orders.setSorting(next)
-					orders.resetToFirstPage()
-				},
+				onChange: orders.setSorting,
 			}}
 			filtering={{
 				manual: true,
 				faceted: true,
 				debounce: 300,
-				onChange: (next) => {
-					orders.setColumnFilters(next)
-					orders.resetToFirstPage()
-				},
+				onChange: orders.setColumnFilters,
 			}}
 			globalFiltering={{
 				placeholder: 'Search orders…',
 				debounce: 300,
 				onChange: (next) => {
 					orders.setGlobalFilter(String(next ?? ''))
-					orders.resetToFirstPage()
 				},
 			}}
 			layout={{ stickyHeader: true }}

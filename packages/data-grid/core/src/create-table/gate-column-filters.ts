@@ -4,14 +4,10 @@
  */
 type RowModelSlot = (table: GatedTable) => () => unknown
 
-/**
- * What the gate touches on a table: the option it follows, and the page rewind
- * `rowPaginationFeature` contributes when it is registered. Upstream's declarations name the rewind
- * `_autoResetPageIndex`; the instance carries it as `autoResetPageIndex`, which is what is called.
- */
+/** Pagination methods are only present when the feature is registered. */
 type GatedTable = {
-	options: { enableColumnFilters?: boolean }
-	autoResetPageIndex?: () => void
+	options: { enableColumnFilters?: boolean; gridAutoResetPageIndex?: boolean; manualPagination?: boolean }
+	setPageIndex?: (index: number) => void
 }
 
 const gatedSlots = new WeakMap<RowModelSlot, RowModelSlot>()
@@ -29,10 +25,8 @@ const gatedSets = new WeakMap<object, object>()
  * fresh inner model, and so a fresh memo, whenever `options.enableColumnFilters` changes, which the
  * core writes on every call. It costs one recompute per switch and nothing between them.
  *
- * A fresh memo skips its first `onAfterUpdate`, which is where upstream rewinds the page after a
- * filter result changes — so the switch rewinds it here instead, or a grid on page five would land
- * on an empty page once the filter came on. The rewind is upstream's own, gated the same way: it
- * does nothing unless the grid pages client-side.
+ * Switching on an existing filter can leave the current page empty. A config change bypasses
+ * the ordinary filter setter, so client paging handles that transition here.
  *
  * Cached per slot, so the same consumer slot always yields the same wrapper.
  */
@@ -51,7 +45,9 @@ function gateColumnFilters(slot: RowModelSlot): RowModelSlot {
 			} else if (next !== enabled) {
 				enabled = next
 				model = slot(table)
-				table.autoResetPageIndex?.()
+				if (table.options.gridAutoResetPageIndex !== false && table.options.manualPagination !== true) {
+					table.setPageIndex?.(0)
+				}
 			}
 			return model()
 		}

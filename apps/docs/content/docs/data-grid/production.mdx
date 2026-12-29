@@ -63,20 +63,11 @@ filtering={{ manual: true, onChange: (next) => { … } }}
 Global search has no `manual` flag of its own — `filtering.manual` already routes it server-side —
 so it only needs an `onChange`.
 
-### Reset the page on every query change
+### Resetting the page
 
-A new sort or filter invalidates the current page number: page 4 of the old result set is
-meaningless in the new one. Every non-paging `onChange` therefore resets `pageIndex` to `0`.
-
-```tsx
-sorting={{
-	manual: true,
-	onChange: (next) => {
-		setSorting(next)
-		setPageIndex(0)
-	},
-}}
-```
+The grid resets `pageIndex` to `0` when the user applies sorting, column filters or global search.
+The pagination handler receives the new page. To keep the current page, set
+`pagination.autoResetPageIndex` to `false`.
 
 ### Or: one handler for the whole state
 
@@ -112,8 +103,6 @@ Create, edit and delete are untouched: `creating.onSave`, `editing.onSave` and `
 are writes, not state, so they never travel through `onStateChange` — they still call the server and
 refetch, exactly as above.
 
-Two things move from the grid into your handler in exchange:
-
 **Not every update is a query.** `onStateChange` fires for column sizing, pinning and visibility too.
 Derive the query from the slices you actually send, and let the rest pass through untouched:
 
@@ -126,24 +115,7 @@ const query = useMemo(
 
 Key on the whole `tableState` object instead and every column drag refetches the page.
 
-**The page reset becomes a comparison.** With per-feature handlers you know a sort changed because
-`sorting.onChange` ran. With one handler you have to notice it:
-
-```tsx
-const onStateChange = useCallback((next: TableState) => {
-	setTableState((prev) => {
-		const invalidatesPage =
-			next.sorting !== prev.sorting ||
-			next.columnFilters !== prev.columnFilters ||
-			next.globalFilter !== prev.globalFilter
-
-		if (!invalidatesPage) return next
-		return { ...next, pagination: { pageIndex: 0, pageSize: next.pagination.pageSize } }
-	})
-}, [])
-```
-
-Reference comparison is enough — each slice keeps its identity until it actually changes.
+The same `onStateChange` call contains both the new criteria and the first page.
 
 Take this shape when the query is one object anyway (a URL, a `useQuery` key, a reducer); keep the
 per-feature `onChange` when only two or three slices are server-owned and each one maps to a

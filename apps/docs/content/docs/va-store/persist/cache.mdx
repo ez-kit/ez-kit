@@ -36,4 +36,5 @@ Eviction releases the cache entry. To reset a saved snapshot, use [the persist c
 For URL filters, declare `createSearchParamsStorage()` in the cached store’s `persist` options.
 Place the store's Provider on its route under the global [React Router provider](./quick-start-url.mdx).
 The query connection follows mounted store observers. Returning to the route reads its current
-query into the same cached instance.
+query into the same cached instance. To put cached filters back into the URL when the
+route opens without those parameters, use [`restoreBehavior: 'store'`](./deep-dive-url.mdx#returning-to-a-cached-view).

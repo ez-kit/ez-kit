@@ -32,6 +32,11 @@ export const DataRouterStateContext = (('UNSAFE_DataRouterStateContext' in expor
 	? exports.UNSAFE_DataRouterStateContext
 	: undefined) ?? fallback) as Context<unknown>
 
+// React Router 8 split loader data from matches. Older versions only use state.
+export const DataRouterDataContext = (('UNSAFE_DataRouterDataContext' in exports
+	? exports.UNSAFE_DataRouterDataContext
+	: undefined) ?? createContext<unknown>(null)) as Context<unknown>
+
 export const NavigationContext = (('UNSAFE_NavigationContext' in exports
 	? exports.UNSAFE_NavigationContext
 	: undefined) ?? fallback) as Context<unknown>
@@ -108,6 +113,7 @@ export function acknowledgeNavigation(
 	return new Promise((resolve, reject) => {
 		let finished = false
 		let completed = false
+		let accepted = false
 		let unsubscribe = (): void => undefined
 		let unsubscribeCommit = (): void => undefined
 		const keys = new Set<string>()
@@ -150,12 +156,15 @@ export function acknowledgeNavigation(
 					capture = undefined
 					break
 				}
-			if (!completed) return
 			const state = router.state
+			// React may coalesce two accepted history entries into one render. Remember
+			// the router's actual acceptance, never just a matching loading target.
+			if (keys.has(state.location.key) && matches(state.location)) accepted = true
+			if (!completed) return
 			// The router can finish a transition while React still displays the previous screen.
 			// Reconcile only after its operational snapshot commits, never from a suspended render.
 			if (state.location.key !== committed.get().key) return
-			if (keys.has(state.location.key) && matches(state.location)) {
+			if (accepted) {
 				finish()
 				return
 			}

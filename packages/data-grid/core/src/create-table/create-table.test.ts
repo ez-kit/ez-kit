@@ -721,6 +721,25 @@ const MANY: Row[] = Array.from({ length: 25 }, (_, i) => ({
 	age: i,
 }))
 
+describe('createTable — page reset policy', () => {
+	it.each([true, false])('respects autoResetPageIndex=%s after reading the client row model', (autoResetPageIndex) => {
+		const onChange = vi.fn()
+		const table = createTable({
+			features: allDataGridFeatures,
+			data: MANY,
+			columns: COLUMNS,
+			pagination: { pageSize: 5, autoResetPageIndex, onChange },
+			sorting: true,
+			initialState: { pagination: { pageIndex: 2 } },
+		})
+		table.getRowModel()
+		table.setSorting([{ id: 'age', desc: true }])
+		table.getRowModel()
+		expect(table.store.state.pagination.pageIndex).toBe(autoResetPageIndex ? 0 : 2)
+		expect(onChange).toHaveBeenCalledTimes(autoResetPageIndex ? 1 : 0)
+	})
+})
+
 describe('createTable — infinite pagination', () => {
 	// `allDataGridFeatures` registers `paginatedRowModel`. Infinite mode must not slice through it:
 	// regressed in #246, when the model became a slot of the feature set instead of something the

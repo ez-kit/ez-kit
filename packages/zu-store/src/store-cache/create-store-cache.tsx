@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { createStore } from 'zustand/vanilla'
 
 import { PACKAGE_TAG } from '../package-tag'
+import { withUrlBoundary } from '../url-boundary'
 
 import { useRead } from './use-read'
 
@@ -177,7 +178,7 @@ export function createStoreCache(options: StoreCacheOptions = {}): StoreCache {
 		}
 
 		return {
-			Provider: group.Provider,
+			Provider: withUrlBoundary(group.Provider, useStore),
 			useSelector,
 			useShallowSelector,
 			useStore,

@@ -7,7 +7,7 @@ import { useRouterQueryPort } from './use-router-query-port'
 import type { ReactNode } from 'react'
 
 describe('React Router navigation ownership', () => {
-	it('React Router preserves fragments, foreign params and application object state on own acknowledgements', () => {
+	it('React Router preserves fragments, foreign params and application object state on own acknowledgements', async () => {
 		function Wrapper({ children }: { children: ReactNode }) {
 			return (
 				<MemoryRouter
@@ -25,14 +25,14 @@ describe('React Router navigation ownership', () => {
 		const port = view.result.current.adapter.port
 		const onNavigate = vi.fn()
 		const unsubscribe = port.subscribe(onNavigate)
-		act(() => {
-			void port.set(new Map([['q', 'older']]))
+		await act(async () => {
+			await port.set(new Map([['q', 'older']]))
 		})
 		expect(view.result.current.location.hash).toBe('#details')
 		expect(view.result.current.location.state).toMatchObject({ selected: 'tab' })
 		expect(port.get().get('q')).toBe('older')
-		act(() => {
-			void port.set(new Map([['q', 'newer']]))
+		await act(async () => {
+			await port.set(new Map([['q', 'newer']]))
 		})
 		expect(port.get().get('q')).toBe('newer')
 		expect(port.get().get('foreign')).toBe('keep')
@@ -59,16 +59,18 @@ describe('React Router navigation ownership', () => {
 			const onNavigate = vi.fn()
 			const unsubscribe = port.subscribe(onNavigate)
 			await act(async () => {
-				void port.set(new Map([['q', 'older']]))
-				void port.set(new Map([['q', 'newer']]))
+				const older = port.set(new Map([['q', 'older']]))
+				const newer = port.set(new Map([['q', 'newer']]))
+				const cancelled = Promise.allSettled([older, newer])
 				await view.result.current.navigate(`${pathname}?foreign=keep&q=older#details`, { replace })
+				expect((await cancelled).map((r) => r.status)).toEqual(['rejected', 'rejected'])
 			})
 			expect(view.result.current.location.pathname).toBe(pathname)
 			expect(view.result.current.location.search).toBe('?foreign=keep&q=older')
 			expect(port.get().get('q')).toBe('older')
 			expect(onNavigate).toHaveBeenCalledTimes(1)
-			act(() => {
-				void port.set(new Map([['page', '2']]))
+			await act(async () => {
+				await port.set(new Map([['page', '2']]))
 			})
 			expect(view.result.current.location.search).toBe('?foreign=keep&q=older&page=2')
 			expect(view.result.current.location.hash).toBe('#details')

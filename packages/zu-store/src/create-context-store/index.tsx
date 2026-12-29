@@ -6,12 +6,13 @@ import {
 } from '@ez-kit/store-core'
 import { useCapabilities, useServices } from '@ez-kit/store-core/react'
 import { createContext, type PropsWithChildren, type ReactElement, useContext, useLayoutEffect, useRef } from 'react'
-import { useStore as useZustandStore } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 
 import { PACKAGE_TAG } from '../package-tag'
+import { useRead } from '../store-cache/use-read'
+import { withUrlBoundary } from '../url-boundary'
 
-import type { ControlledConfig, StoreId } from '@ez-kit/store-core'
+import type { ControlledConfig, ProviderPersistOptions, StoreId } from '@ez-kit/store-core'
 import type { ExtractState, StoreApi } from 'zustand/vanilla'
 
 const missingProviderError = (name: string): string => `${PACKAGE_TAG} Missing Provider for ${name}`
@@ -46,6 +47,7 @@ type ProviderProps<TDefaultValue, TState> = (undefined extends TDefaultValue
 	value?: Partial<TState>
 	onValueChange?: (value: Partial<TState>) => void
 	address?: StoreId
+	persist?: ProviderPersistOptions
 }
 
 type SelectedProps<TStore extends StoreApi<unknown>, TSelected> = {
@@ -183,7 +185,7 @@ export function createContextStore<TStore extends StoreApi<unknown>, TDefaultVal
 			}
 		}
 
-		useCapabilities(store, services, props.address ?? storeId)
+		useCapabilities(store, services, props.address ?? storeId, props.persist)
 
 		useLayoutEffect(() => {
 			const isInitialSync = !hasSyncedInitialRef.current
@@ -242,12 +244,12 @@ export function createContextStore<TStore extends StoreApi<unknown>, TDefaultVal
 
 	function useSelector<TSelected>(selector: (state: ExtractState<TStore>) => TSelected): TSelected {
 		const store = useStore()
-		return useZustandStore(store, selector)
+		return useRead(store, selector)
 	}
 
 	function useShallowSelector<TSelected>(selector: (state: ExtractState<TStore>) => TSelected): TSelected {
 		const store = useStore()
-		return useZustandStore(store, useShallow(selector))
+		return useRead(store, useShallow(selector))
 	}
 
 	function SubscribeByReference<TSelected>({ selector, children }: SelectedProps<TStore, TSelected>): ReactElement {
@@ -281,7 +283,7 @@ export function createContextStore<TStore extends StoreApi<unknown>, TDefaultVal
 	}
 
 	return {
-		Provider,
+		Provider: withUrlBoundary(Provider, useStore),
 		useStore,
 		useSelector,
 		useShallowSelector,

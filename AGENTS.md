@@ -39,6 +39,14 @@ Rationale: [ADR 0026](openspec/decisions/0026-composed-grid-reactivity.md).
 - The grid owns edit interactions and keeps session values through eviction. Give remounted editors controlled values and reserve focus for explicit editing actions. [ADR 0042](openspec/decisions/0042-grid-edit-session-ownership.md)
 - React table scroll commands resolve IDs in the visible model, preserve focus and use the registered scrollport. Keyboard navigation uses logical coordinates. [ADR 0043](openspec/decisions/0043-grid-scroll-by-identity.md)
 
+### Grid page resets
+
+Page-based grids reset the page in the same state update that applies sorting, column filters
+or global search. `pagination.autoResetPageIndex` defaults to true even for manual pagination.
+The base grid preserves the page on controlled state restoration and data refresh. The Query
+connector respects the opt-out and an explicitly changed controlled page while retaining its
+pending reset for criteria-only changes. [ADR 0048](openspec/decisions/0048-grid-page-reset.md)
+
 ### Column filters belong to columns
 
 Grid filter controls resolve against filterable columns, including hidden ones. Application query
@@ -141,7 +149,7 @@ Collection sources, API-convention factories and `useCollectionQuery` live in
 results. No second cache or parameter store, grid dependency or public execute method. New fetcher
 mutation preparation runs inside mutationFn: callbacks receive original input, and retry repeats
 preparation. Generated mutation keys use the base key plus operation; explicit/native keys retain
-TanStack semantics. Grid state mapping, resets/correction, form errors and prepared-variable
+TanStack semantics. Grid state mapping, controlled criteria resets, page correction, form errors and prepared-variable
 compatibility remain in qc-react. Rationale: [ADR 0031](openspec/decisions/0031-query-collections-and-ui-connectors.md).
 
 ### Query connectors, cache ownership and mutation sessions
@@ -391,6 +399,43 @@ of cached store lifetime. Navigation preserves application location state and di
 commits from external navigation using generated location keys.
 Rationale: [ADR 0032](openspec/decisions/0032-router-state-and-navigation-identity.md)
 and [ADR 0033](openspec/decisions/0033-snapshot-persistence.md).
+
+A store Provider's optional `persist.url` defaults to true. Only committed Providers with URL
+sync enabled own a query connection. When the last enabled observer leaves, discard
+URL edits still queued for dispatch.
+Reconnecting uses the configured restore behavior. Store lifetime, cache ownership and other
+persistence sources remain independent of URL participation.
+Rationale: [ADR 0046](openspec/decisions/0046-provider-url-observers.md).
+
+New managed stores read a synchronous React Router snapshot before rendering children.
+Retained instances reconcile in commit before new readers mount. Subscriptions and writes
+remain commit-only. [ADR 0049](openspec/decisions/0049-provider-url-first-render.md)
+
+On reactivation or navigation, publish the destination route and children after the shared store
+has reconciled the URL. Keep the mounted subtree and store identity. Same-address cache readers
+inside the Provider may read its private candidate before registration.
+[ADR 0050](openspec/decisions/0050-url-reader-ordering.md)
+
+ReactRouterPersistProvider coordinates one navigation per router subtree. Outer stores pass
+selection changes to nested owners before reconciliation. Innermost readers receive location,
+route matches and loader data together after reconciliation.
+[ADR 0051](openspec/decisions/0051-router-navigation-coordination.md)
+
+Coordinate reader publication per direct child branch, including children in fragments. URL
+edits still queued when an owner disconnects are discarded. Once navigation is dispatched,
+the provider does not roll it back or manipulate its loader or application blockers; it can
+still commit after the owner leaves. [ADR 0057](openspec/decisions/0057-router-disconnect-semantics.md)
+
+Pending URL edits merge, with `push` preserved if any edit requests it. Keep edits pending
+while an application blocker holds the navigation. A reset or redirect that does not confirm
+the requested URL leaves the store dirty unless the application restores it externally.
+[ADR 0057](openspec/decisions/0057-router-disconnect-semantics.md)
+
+Search parameter storage infers one codec per selected initial field. Plain objects, empty
+arrays and arrays of objects use JSON. Scalar fields and non-empty homogeneous arrays of
+supported scalar values use their typed codecs. Invalid JSON or a mismatched root restores
+the field default. Application schemas can validate the contents through `validate`.
+Rationale: [ADR 0047](openspec/decisions/0047-json-query-fields.md).
 
 Only committed cache observers own retained instances. A removal requested while mounted takes
 effect after the last observer leaves. Container disposal releases every entry.

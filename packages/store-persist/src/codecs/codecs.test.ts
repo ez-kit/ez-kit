@@ -125,12 +125,13 @@ describe('@ez-kit/store-persist param parsers', () => {
 
 		it('throws naming the field for unresolvable values', () => {
 			expect(() => resolveParser(null, 'data')).toThrow(/data/)
-			expect(() => resolveParser({ a: 1 }, 'data')).toThrow(/data/)
 			expect(() => resolveParser(new Set(), 'data')).toThrow(/data/)
 		})
 
-		it('throws for an empty array (no item brand to infer)', () => {
-			expect(() => resolveParser([], 'tags')).toThrow(/tags/)
+		it('resolves an empty array as JSON', () => {
+			const parser = resolveParser([], 'tags')
+			expect(parser.stringify([])).toBe('[]')
+			expect(parser.parse('[]')).toEqual([])
 		})
 	})
 
@@ -152,5 +153,53 @@ describe('@ez-kit/store-persist param parsers', () => {
 				expect(second).toBe(first)
 			}
 		})
+	})
+})
+
+describe('resolveParser (JSON values)', () => {
+	it('round-trips an empty array, arrays of objects, and a plain object', () => {
+		const emptyArray = resolveParser([], 'sorting')
+		expect(emptyArray.parse(emptyArray.stringify([]) ?? '')).toEqual([])
+
+		const filters = [
+			{ id: 'status', value: ['open', 'held'] },
+			{ id: 'owner', value: { team: 4 } },
+		]
+		const arrayCodec = resolveParser(filters, 'columnFilters')
+		const encodedFilters = arrayCodec.stringify(filters)
+		expect(encodedFilters).toBe(JSON.stringify(filters))
+		expect(arrayCodec.parse(encodedFilters ?? '')).toEqual(filters)
+
+		const pagination = { pageIndex: 2, pageSize: 50, cursor: { after: 'r-8', directions: ['next'] } }
+		const objectCodec = resolveParser({ pageIndex: 0 }, 'pagination')
+		const encodedPagination = objectCodec.stringify(pagination)
+		expect(encodedPagination).toBe(JSON.stringify(pagination))
+		expect(objectCodec.parse(encodedPagination ?? '')).toEqual(pagination)
+	})
+
+	it('rejects malformed JSON and values with the wrong root type', () => {
+		expect(() => resolveParser([], 'sorting').parse('{')).toThrow()
+		expect(() => resolveParser([], 'sorting').parse('{"id":"name"}')).toThrow()
+		expect(() => resolveParser({}, 'pagination').parse('[')).toThrow()
+		expect(() => resolveParser({}, 'pagination').parse('[1,2]')).toThrow()
+	})
+
+	it('rejects unsupported, cyclic, and non-finite JSON values when writing', () => {
+		const codec = resolveParser({}, 'filters')
+		expect(() => codec.stringify({ value: Number.NaN })).toThrow(/non-finite/)
+		expect(() => codec.stringify({ value: Number.POSITIVE_INFINITY })).toThrow(/non-finite/)
+		expect(() => codec.stringify({ value: 1n })).toThrow(/bigint/)
+		expect(() => codec.stringify({ value: () => undefined })).toThrow(/function/)
+		const circular: Record<string, unknown> = {}
+		circular.self = circular
+		expect(() => codec.stringify(circular)).toThrow(/circular/)
+	})
+
+	it('keeps the existing primitive-array encoding', () => {
+		const codec = resolveParser(['a', 'b'], 'tags')
+		expect(codec.stringify(['a', 'b'])).toBe('a,b')
+		expect(codec.parse('a,b')).toEqual(['a', 'b'])
+		expect(codec.stringify([])).toBe('')
+		expect(codec.parse('')).toEqual([])
 	})
 })

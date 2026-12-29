@@ -32,7 +32,7 @@ afterEach(() => {
 })
 
 describe('React Router application state and navigation identity', () => {
-	it.each(states)('preserves exact $label state in basic routers', ({ state }) => {
+	it.each(states)('preserves exact $label state in basic routers', async ({ state }) => {
 		function Wrapper({ children }: { children: ReactNode }) {
 			return <MemoryRouter initialEntries={[{ pathname: '/page', search: '?q=old', state }]}>{children}</MemoryRouter>
 		}
@@ -41,8 +41,8 @@ describe('React Router application state and navigation identity', () => {
 		})
 		const notify = vi.fn()
 		const unsubscribe = view.result.current.adapter.port.subscribe(notify)
-		act(() => {
-			void view.result.current.adapter.port.set(new Map([['q', 'new']]))
+		await act(async () => {
+			await view.result.current.adapter.port.set(new Map([['q', 'new']]))
 		})
 		expect(view.result.current.location.state).toBe(state)
 		expect(view.result.current.location.search).toBe('?q=new')
@@ -51,15 +51,15 @@ describe('React Router application state and navigation identity', () => {
 		view.unmount()
 	})
 
-	it.each(states)('preserves $label state in BrowserRouter', ({ state }) => {
+	it.each(states)('preserves $label state in BrowserRouter', async ({ state }) => {
 		window.history.replaceState({ usr: state, key: 'initial', idx: 0 }, '', '/page?q=old')
 		const view = renderHook(() => ({ adapter: useRouterQueryPort(), location: useLocation() }), {
 			wrapper: ({ children }) => <BrowserRouter>{children}</BrowserRouter>,
 		})
 		const notify = vi.fn()
 		const unsubscribe = view.result.current.adapter.port.subscribe(notify)
-		act(() => {
-			void view.result.current.adapter.port.set(new Map([['q', 'new']]))
+		await act(async () => {
+			await view.result.current.adapter.port.set(new Map([['q', 'new']]))
 		})
 		expect(view.result.current.location.state).toEqual(state)
 		expect(view.result.current.location.search).toBe('?q=new')
@@ -138,6 +138,7 @@ describe('React Router application state and navigation identity', () => {
 				() => null,
 				(error: unknown) => error,
 			)
+			await Promise.resolve()
 			void router.navigate('/page?q=same', { state: 'external' })
 			await Promise.resolve()
 		})
@@ -235,6 +236,35 @@ describe('React Router application state and navigation identity', () => {
 		expect(router.state.location.state).toBe(state)
 		view.unmount()
 		router.dispose()
+	})
+
+	it('remembers an accepted push when React renders only the following replace', async () => {
+		const initial = { key: 'initial', pathname: '/page', search: '?page=5', hash: '', state: null }
+		let committed = initial.key
+		let inspect = (): void => undefined
+		const router: ObservableRouter = {
+			basename: '/',
+			state: { location: initial, navigation: { state: 'idle' }, blockers: new Map() },
+			subscribe(listener) {
+				inspect = listener
+				return () => undefined
+			},
+			navigate(target, options) {
+				this.state.location = { ...target, key: 'push', state: options.state }
+				inspect()
+			},
+		}
+		const result = acknowledgeNavigation(
+			router,
+			{ pathname: '/page', search: '?page=6', hash: '' },
+			{ replace: false, state: null },
+			vi.fn(),
+			{ get: () => ({ key: committed }), subscribe: () => () => undefined },
+		)
+		router.state.location = { ...initial, key: 'replace', search: '?page=6&sort=new' }
+		committed = 'replace'
+		inspect()
+		await expect(result).resolves.toBeUndefined()
 	})
 
 	it('diagnoses delayed key publication as uncertain instead of signalling proven cancellation', async () => {

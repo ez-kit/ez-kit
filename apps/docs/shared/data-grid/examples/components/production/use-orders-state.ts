@@ -87,19 +87,6 @@ export function useOrdersState() {
 		void refetch()
 	}, [refetch, query])
 
-	const onStateChange = useCallback((next: Partial<TableState<GridFeatures>>) => {
-		setTableState((prev) => {
-			const invalidatesPage =
-				next.sorting !== prev.sorting ||
-				next.columnFilters !== prev.columnFilters ||
-				next.globalFilter !== prev.globalFilter
-
-			if (!invalidatesPage) return next
-
-			return { ...next, pagination: { pageIndex: 0, pageSize: next.pagination?.pageSize ?? DEFAULT_PAGE_SIZE } }
-		})
-	}, [])
-
 	const create = useCallback(
 		async (values: Partial<Order>) => {
 			await createOrder(values)
@@ -126,5 +113,5 @@ export function useOrdersState() {
 
 	const loading = useMemo(() => ({ isPending, isFetching, isError, error }), [isPending, isFetching, isError, error])
 
-	return { rows, rowCount, tableState, onStateChange, loading, create, update, remove }
+	return { rows, rowCount, tableState, onStateChange: setTableState, loading, create, update, remove }
 }

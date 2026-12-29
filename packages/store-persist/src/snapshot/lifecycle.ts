@@ -1,10 +1,10 @@
 import { attachCapability, isManagedStoreConstruction, serializeStoreId } from '@ez-kit/store-core'
 
 import { createSnapshotController } from './controller'
-import { isRouteSnapshotStorage, storageIdentities } from './storage'
+import { isRouteSnapshotStorage, routeBoundaries, storageIdentities } from './storage'
 
 import type { SnapshotHandle, SnapshotPersistOptions } from './controller'
-import type { PluginContext, StoreId, StorePort } from '@ez-kit/store-core'
+import type { PluginContext, StoreId, StorePlugin, StorePort } from '@ez-kit/store-core'
 
 export type PersistConfiguration<State extends object, Value extends object> =
 	| SnapshotPersistOptions<State, Value>
@@ -30,7 +30,7 @@ export function snapshotControls(store: object): SnapshotControls {
 
 export function attachSnapshotPersistence<Store extends object, State extends object, Value extends object>(
 	store: Store,
-	port: StorePort<Store>,
+	port: StorePort<Store> & { onSeed?(store: Store): void },
 	input: State,
 	config: PersistConfiguration<State, Value>,
 ): SnapshotControls {
@@ -77,8 +77,11 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 
 	let stop: (() => void) | undefined
 	let stopRoutes: (() => void) | undefined
+	let urlObservers = 0
 	let disposed = false
 	let hasManagedOwner = isManagedStoreConstruction()
+	let canSeed = hasManagedOwner
+	let seededFrom: PluginContext['services'] | undefined
 
 	function start(context?: PluginContext) {
 		if (disposed) return undefined
@@ -95,7 +98,8 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 				cleanups.push(binding.dispose)
 				starts.push(binding.start)
 			}
-			if (!context?.cached) cleanups.push(startRoutes(context))
+			if (!context && entries.some(({ options }) => isRouteSnapshotStorage(options.storage)))
+				throw new Error('URL persistence needs a store Provider under ReactRouterPersistProvider')
 			for (const begin of starts) begin()
 		} catch (error) {
 			for (const cleanup of cleanups.reverse()) cleanup()
@@ -110,32 +114,29 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 		return disconnect
 	}
 
-	function startRoutes(context?: PluginContext): () => void {
-		if (disposed || stopRoutes) return () => undefined
+	function startRoutes(context: PluginContext): () => void {
+		// Later route matches are navigations, independent of the mounting effect.
+		let mounting = true
 		const cleanups: (() => void)[] = []
 		try {
 			for (const { options, controller } of entries) {
 				if (!isRouteSnapshotStorage(options.storage)) continue
-				if (!context) throw new Error('URL persistence needs a store Provider under ReactRouterPersistProvider')
 				cleanups.push(
-					options.storage.connect(context.services, controller.initialSlice, (adapter) => {
-						const binding = controller.prepare('', adapter)
+					options.storage.connect(context.services, controller.initialSlice, (adapter, writeOnConnect) => {
+						const binding = controller.prepare('', adapter, writeOnConnect, mounting ? context : undefined)
 						binding.start()
 						return binding.dispose
 					}),
 				)
 			}
+			mounting = false
 		} catch (error) {
 			for (const cleanup of cleanups.reverse()) cleanup()
 			throw error
 		}
-		const disconnect = () => {
-			if (stopRoutes !== disconnect) return
-			stopRoutes = undefined
+		return () => {
 			for (const cleanup of cleanups.reverse()) cleanup()
 		}
-		stopRoutes = disconnect
-		return disconnect
 	}
 
 	const controls: SnapshotControls = {
@@ -147,20 +148,66 @@ export function attachSnapshotPersistence<Store extends object, State extends ob
 		dispose() {
 			disposed = true
 			stopRoutes?.()
+			stopRoutes = undefined
 			stop?.()
 		},
 	}
 	controlsByStore.set(store, controls)
-	attachCapability(store, {
+	const route = configurations.map(({ storage }) => storage).find(isRouteSnapshotStorage)
+	const plugin: StorePlugin<Store> & { UrlBoundary?: unknown } = {
+		UrlBoundary: route && routeBoundaries.get(route),
 		name: 'snapshotPersist',
+		seedRender(_store, context) {
+			if (!canSeed || disposed) return
+			canSeed = false
+			seededFrom = context.services
+			for (const {
+				options: { storage },
+				controller,
+			} of entries) {
+				if (!isRouteSnapshotStorage(storage)) continue
+				try {
+					const snapshot = storage.readRender?.(context.services, controller.initialSlice)
+					if (snapshot) {
+						controller.seed(snapshot.state)
+						port.onSeed?.(store)
+					}
+				} catch {
+					// The committed restore reports validation failures through its normal status channel.
+				}
+			}
+		},
+		waitForUrl(services) {
+			return (
+				!disposed &&
+				seededFrom !== services &&
+				urlObservers === 0 &&
+				entries.some(
+					({ options: { storage }, controller }) =>
+						isRouteSnapshotStorage(storage) && storage.readRender?.(services, controller.initialSlice) !== undefined,
+				)
+			)
+		},
 		setup(_store, context) {
 			hasManagedOwner = true
+			seededFrom = undefined
 			return context.isServer ? undefined : (stop ?? start(context))
 		},
-		observe(_store, context) {
-			return context.isServer ? undefined : startRoutes(context)
+		observeUrl(_store, context) {
+			if (context.isServer || disposed) return undefined
+			// Several Providers can share the same cached instance and query ownership.
+			stopRoutes ??= startRoutes(context)
+			urlObservers++
+			return () => {
+				if (--urlObservers === 0) {
+					const disconnect = stopRoutes
+					stopRoutes = undefined
+					disconnect?.()
+				}
+			}
 		},
-	})
+	}
+	attachCapability(store, plugin)
 	if (!hasManagedOwner)
 		queueMicrotask(() => {
 			if (hasManagedOwner || disposed) return

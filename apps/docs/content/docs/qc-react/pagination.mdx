@@ -45,7 +45,7 @@ For page index 2 and size 10, the offset is 20. For an API with one-based page n
 />
 ```
 
-The grid owns the current page and resets it to the first page when applied search, filters or sorting change. Map every server-side criterion you enable into `prepareArgs`. TanStack Query caches each distinct set of arguments, so returning to an earlier page can reuse its cached result.
+The grid owns the current page and resets it to the first page when applied search, filters or sorting change. Set `pagination.autoResetPageIndex` to `false` to keep the current page. When controlled criteria and the page index change together, the connector uses the supplied page. Map every server-side criterion you enable into `prepareArgs`. TanStack Query caches each distinct set of arguments, so returning to an earlier page can reuse its cached result.
 
 ### Try numbered pages
 

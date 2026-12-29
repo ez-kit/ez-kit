@@ -282,6 +282,77 @@ it('rehydrates the same cached route store on direct navigation, Back and a revi
 	expect(instances.size).toBe(1)
 })
 
+it('publishes cached values only on a fresh visit without selected parameters', async () => {
+	const cache = createStoreCache()
+	const sales = cache.createCachedStore(
+		() =>
+			createStore<{ status: string; page: number }>()(
+				persist(() => ({ status: 'open', page: 1 }), {
+					storage: createSearchParamsStorage({ restoreBehavior: 'store', history: 'push' }),
+				}),
+			),
+		{ name: 'sales' },
+	)
+	let navigate: ReturnType<typeof useNavigate>
+	function View() {
+		const status = sales.useSelector((state) => state.status)
+		const page = sales.useSelector((state) => state.page)
+		return (
+			<span>
+				{status}/{page}
+			</span>
+		)
+	}
+	function App() {
+		navigate = useNavigate()
+		const { pathname, search, hash } = useLocation()
+		return (
+			<>
+				<output>{pathname + search + hash}</output>
+				{pathname === '/sales' && (
+					<sales.Provider
+						id='dash'
+						gcTime={Infinity}
+					>
+						<View />
+					</sales.Provider>
+				)}
+			</>
+		)
+	}
+	render(
+		<MemoryRouter initialEntries={['/sales', '/other', '/sales?status=paid&page=3']}>
+			<ReactRouterPersistProvider>
+				<cache.Provider>
+					<App />
+				</cache.Provider>
+			</ReactRouterPersistProvider>
+		</MemoryRouter>,
+	)
+	async function go(to: string | number) {
+		await act(async () => {
+			if (typeof to === 'number') await navigate(to)
+			else await navigate(to)
+		})
+	}
+	expect(screen.getByText('paid/3')).toBeInTheDocument()
+	await go('/other')
+	await go('/sales?lang=en#details')
+	expect(screen.getByText('paid/3')).toBeInTheDocument()
+	expect(screen.getByText('/sales?lang=en&status=paid&page=3#details')).toBeInTheDocument()
+	await go(-1)
+	expect(screen.getByText('/other')).toBeInTheDocument()
+	await go('/sales?page=2')
+	expect(screen.getByText('open/2')).toBeInTheDocument()
+	await go(-3)
+	expect(screen.getByText('/other')).toBeInTheDocument()
+	await go(-1)
+	expect(screen.getByText('/sales')).toBeInTheDocument()
+	expect(screen.getByText('open/1')).toBeInTheDocument()
+	await go(2)
+	expect(screen.getByText('paid/3')).toBeInTheDocument()
+})
+
 it('rejects overlapping fields before connecting any storage', () => {
 	const read = vi.fn(() => ({ state: { width: 720 } }))
 	const storage = { read, write: vi.fn(), remove: vi.fn() }
@@ -548,4 +619,116 @@ it('merges writes from two stores and drops a queued write when leaving their ro
 		await Promise.resolve()
 	})
 	expect(screen.getByText('Search: boots')).toBeInTheDocument()
+})
+
+it('cancels a queued flush across URL disable and re-enable while keeping other sources connected', async () => {
+	type State = { page: number; width: number }
+	const storage = { read: vi.fn(() => null), write: vi.fn(), remove: vi.fn() }
+	const filters = createContextStore(() =>
+		createStore<State>()(
+			persist<State>(
+				() => ({ page: 1, width: 100 }),
+				[
+					{ storage: createSearchParamsStorage(), partialize: ({ page }) => ({ page }) },
+					{ storage, partialize: ({ width }) => ({ width }) },
+				],
+			),
+		),
+	)
+	let store!: ReturnType<typeof filters.useStore>
+	function View() {
+		store = filters.useStore()
+		return <output>{useLocation().search}</output>
+	}
+	function App({ enabled }: { enabled: boolean }) {
+		return (
+			<MemoryRouter initialEntries={['/?page=2']}>
+				<ReactRouterPersistProvider>
+					<filters.Provider persist={{ url: enabled }}>
+						<View />
+					</filters.Provider>
+				</ReactRouterPersistProvider>
+			</MemoryRouter>
+		)
+	}
+	const { rerender } = render(<App enabled />)
+	const original = store
+	original.setState({ page: 3 })
+	const pending = original.persist.flush()
+	// Commit both changes before the queued write can run in a microtask.
+	rerender(<App enabled={false} />)
+	original.setState({ page: 4, width: 200 })
+	const hidden = original.persist.flushAll()
+	rerender(<App enabled />)
+	await act(async () => {
+		await pending
+		await hidden
+	})
+	expect(store).toBe(original)
+	expect(storage.read).toHaveBeenCalledOnce()
+	expect(storage.write).toHaveBeenCalledOnce()
+	expect(storage.write.mock.calls[0]?.[0]).toMatchObject({ state: { width: 200 } })
+	expect(original.getState()).toEqual({ page: 2, width: 200 })
+	expect(screen.getByRole('status')).toHaveTextContent('?page=2')
+	await act(async () => {
+		original.setState({ page: 5 })
+		await original.persist.flush()
+	})
+	expect(screen.getByRole('status')).toHaveTextContent('?page=5')
+})
+
+it('restores nested grid URL values with JSON codecs and omits defaults on write', async () => {
+	type GridState = {
+		sorting: { id: string; desc: boolean }[]
+		columnFilters: { id: string; value: unknown }[]
+		pagination: { pageIndex: number; pageSize: number; cursor: { after: string | null } }
+	}
+	const defaults: GridState = {
+		sorting: [],
+		columnFilters: [],
+		pagination: { pageIndex: 0, pageSize: 25, cursor: { after: null } },
+	}
+	const linked: GridState = {
+		sorting: [{ id: 'name', desc: true }],
+		columnFilters: [{ id: 'status', value: ['open', 'held'] }],
+		pagination: { pageIndex: 3, pageSize: 50, cursor: { after: 'row-24' } },
+	}
+	const params = new URLSearchParams()
+	for (const [key, value] of Object.entries(linked)) params.set(key, JSON.stringify(value))
+	const grid = createContextStore(() =>
+		createStore<GridState>()(persist(() => defaults, { storage: createSearchParamsStorage() })),
+	)
+	let store!: ReturnType<typeof grid.useStore>
+	function Grid() {
+		store = grid.useStore()
+		const state = grid.useSelector((value) => value)
+		return <span>{JSON.stringify(state)}</span>
+	}
+	function App() {
+		const location = useLocation()
+		return (
+			<>
+				<output>{location.search}</output>
+				<grid.Provider>
+					<Grid />
+				</grid.Provider>
+			</>
+		)
+	}
+	render(
+		<MemoryRouter initialEntries={[`/grid?${params.toString()}`]}>
+			<ReactRouterPersistProvider>
+				<App />
+			</ReactRouterPersistProvider>
+		</MemoryRouter>,
+	)
+	expect(store.getState()).toEqual(linked)
+	expect(screen.getByText(JSON.stringify(linked))).toBeInTheDocument()
+
+	await act(async () => {
+		store.setState(defaults)
+		await store.persist.flush()
+	})
+	expect(screen.getByRole('status')).toBeEmptyDOMElement()
+	expect(store.getState()).toEqual(defaults)
 })
