@@ -1,4 +1,4 @@
-# ez-kit
+# <img src="apps/docs/public/brand/ez-kit-orange.svg" width="56" alt=""> ez-kit
 
 Monorepo for UI-focused npm helper libraries.
 
@@ -6,6 +6,10 @@ Monorepo for UI-focused npm helper libraries.
 
 - `@ez-kit/ui` - common UI utilities
 - `@ez-kit/styling` - class name and CSS variable helpers
+
+## Brand assets
+
+Download the ez-kit mark as an SVG in [orange](apps/docs/public/brand/ez-kit-orange.svg), [black](apps/docs/public/brand/ez-kit-black.svg) or [white](apps/docs/public/brand/ez-kit-white.svg).
 
 ## Stack
 
