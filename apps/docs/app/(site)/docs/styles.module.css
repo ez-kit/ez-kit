@@ -104,16 +104,65 @@
 	display: none;
 }
 
+.container :global(#nd-subnav) {
+	grid-column-end: -1;
+	margin-inline: var(--docs-inset-end);
+	padding-block-start: var(--docs-inset-top);
+	background: inherit;
+}
+
+.container :global([data-header-body]) {
+	@apply border border-fd-border shadow-sm md:px-3;
+	height: calc(var(--fd-header-height) - var(--docs-inset-top));
+	border-radius: var(--docs-inset-radius);
+	background: var(--docs-inset-surface);
+}
+
+.container :global([data-header-body] > div:first-child) {
+	@apply gap-2 whitespace-nowrap tracking-tight;
+}
+
+.container :global([data-header-body] > div:first-child > a) {
+	@apply flex items-center gap-3 after:h-4 after:w-px after:bg-border;
+}
+
+.container :global([data-header-body] [data-search-full]) {
+	@apply h-8 rounded-md border-border bg-surface pe-1.5 hover:bg-muted;
+}
+
+.container :global([data-header-body] [data-search-full] > div) {
+	@apply gap-0.5 rounded-sm border border-border bg-muted px-1.5 text-xs;
+}
+
+.container :global([data-header-body] kbd) {
+	@apply border-0 bg-transparent p-0;
+}
+
+.container :global([data-header-body] > div:last-child > div:last-child > button) {
+	@apply size-8 justify-center rounded-md border-transparent bg-transparent p-0 text-muted-foreground shadow-none hover:bg-foreground/5 hover:text-foreground;
+}
+
+.container :global([data-header-body] > div:last-child [data-slot='select-trigger'] > svg) {
+	@apply hidden;
+}
+
+@media (width < 24rem) {
+	.container :global([data-header-body]) {
+		@apply gap-1 px-2;
+	}
+
+	.container :global([data-header-body] > div:first-child) {
+		@apply gap-1;
+	}
+
+	.container :global([data-header-body] > div:first-child > a) {
+		@apply gap-1.5;
+	}
+}
+
 /* Notebook groups the package links and actions after search. On wide screens,
    make that group transparent to flex layout so search can follow the links. */
 @media (min-width: 1024px) {
-	/* Notebook caps its header at the layout width, while the inset surface
-	   extends to the viewport edge. Keep their right edges aligned. */
-	.container :global(#nd-subnav) {
-		grid-column: 2 / -1;
-		margin-inline-end: var(--docs-inset-end);
-	}
-
 	.container :global([data-header-body] > div:first-child) {
 		flex: none;
 	}
@@ -124,12 +173,25 @@
 
 	.container :global([data-header-body] > div:last-child > div:first-child) {
 		order: 1;
-		margin-inline-start: calc(var(--spacing) * 6);
+		@apply relative isolate gap-1 max-xl:hidden;
+	}
+
+	.container :global([data-navbar-highlight]) {
+		@apply rounded-md bg-foreground/5;
+	}
+
+	.container :global([data-header-body] > div:last-child > div:first-child > a) {
+		@apply inline-flex h-8 items-center rounded-md px-2.5 font-medium whitespace-nowrap text-muted-foreground transition-colors duration-150 ease-out;
+		@apply relative z-10 hover:text-foreground data-[active=true]:text-foreground;
+	}
+
+	.container :global([data-header-body] > div:last-child > a) {
+		@apply relative ms-3 before:absolute before:-start-2.5 before:h-4 before:w-px before:bg-border;
 	}
 
 	.container :global([data-header-body] > [data-site-search]) {
 		order: 2;
-		width: min(100%, calc(var(--spacing) * 80));
+		width: min(100%, calc(var(--spacing) * 84));
 		margin-inline-start: auto;
 	}
 
@@ -182,4 +244,15 @@
 	:global(:is(#nd-sidebar, #nd-sidebar-mobile):has(a[data-active='true'][href*='/releases/']) a[href$='/releases']) {
 	background-color: var(--color-fd-accent);
 	color: var(--color-fd-accent-foreground);
+}
+
+/* Keep the native background until the animated selection is mounted. */
+.container
+	:global(
+		:is(#nd-sidebar, #nd-sidebar-mobile)
+			[data-radix-scroll-area-viewport]:has([data-sidebar-selection])
+			a:is([data-active='true'], [href$='/releases'])
+	) {
+	background-color: transparent;
+	transition-property: color;
 }
