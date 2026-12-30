@@ -1,8 +1,6 @@
-import { generate as DefaultImage } from 'fumadocs-ui/og'
 import { notFound } from 'next/navigation'
-import { ImageResponse } from 'next/og'
 
-import { appName } from '@/lib/shared'
+import { pagePreview } from '@/lib/open-graph'
 import { getPageImage, source } from '@/lib/source'
 
 export const revalidate = false
@@ -12,17 +10,7 @@ export async function GET(_req: Request, { params }: RouteContext<'/og/docs/[...
 	const page = source.getPage(slug.slice(0, -1))
 	if (!page) notFound()
 
-	return new ImageResponse(
-		<DefaultImage
-			title={page.data.title}
-			description={page.data.description}
-			site={appName}
-		/>,
-		{
-			width: 1200,
-			height: 630,
-		},
-	)
+	return pagePreview(page.data.title, page.data.description)
 }
 
 export function generateStaticParams() {

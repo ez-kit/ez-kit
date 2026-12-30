@@ -123,7 +123,7 @@
 }
 
 .container :global([data-header-body] > div:first-child > a) {
-	@apply flex items-center gap-3 after:h-4 after:w-px after:bg-border;
+	@apply flex shrink-0 items-center gap-3 after:h-4 after:w-px after:bg-border;
 }
 
 .container :global([data-header-body] [data-search-full]) {
@@ -144,6 +144,12 @@
 
 .container :global([data-header-body] > div:last-child [data-slot='select-trigger'] > svg) {
 	@apply hidden;
+}
+
+@media (width < 30rem) {
+	.container :global([data-header-body] [data-wordmark]) {
+		@apply sr-only;
+	}
 }
 
 @media (width < 24rem) {

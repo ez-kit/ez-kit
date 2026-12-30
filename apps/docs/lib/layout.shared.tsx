@@ -1,3 +1,5 @@
+import Image from 'next/image'
+
 import { FullSearchWithReleases, SearchWithReleases } from '@/components/search-with-releases'
 
 import type { BaseLayoutProps, MainItemType } from 'fumadocs-ui/layouts/shared'
@@ -16,7 +18,19 @@ export const packageLinks: MainItemType[] = [
 export function baseOptions(): BaseLayoutProps {
 	return {
 		githubUrl: 'https://github.com/ez-kit/ez-kit',
-		nav: { title: 'ez-kit' },
+		nav: {
+			title: (
+				<span className='inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-heading text-xl font-black tracking-tight leading-none text-foreground'>
+					<Image
+						src='/icon.svg'
+						alt=''
+						width={36}
+						height={19}
+					/>
+					<span data-wordmark=''>ez-kit</span>
+				</span>
+			),
+		},
 		slots: { searchTrigger: { full: FullSearchWithReleases, sm: SearchWithReleases } },
 		links: packageLinks,
 	}
