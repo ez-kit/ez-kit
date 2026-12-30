@@ -132,7 +132,7 @@ describe('<SourcePanel />', () => {
 		})
 
 		expect(screen.queryByRole('button', { name: /show all|hide/i })).not.toBeInTheDocument()
-		expect(container.querySelector('[aria-hidden="true"]')).toBeNull()
+		expect(container.querySelector('div[aria-hidden="true"]')).toBeNull()
 	})
 
 	it('reveals the Show all toggle and gradient when the code overflows 100px', () => {
@@ -147,7 +147,7 @@ describe('<SourcePanel />', () => {
 
 		const toggle = screen.getByRole('button', { name: /show all/i })
 		expect(toggle).toHaveAttribute('aria-expanded', 'false')
-		expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull()
+		expect(container.querySelector('div[aria-hidden="true"]')).not.toBeNull()
 	})
 
 	it('expands and collapses when the toggle is clicked', () => {
@@ -164,12 +164,12 @@ describe('<SourcePanel />', () => {
 
 		const hide = screen.getByRole('button', { name: /hide/i })
 		expect(hide).toHaveAttribute('aria-expanded', 'true')
-		expect(container.querySelector('[aria-hidden="true"]')).toBeNull()
+		expect(container.querySelector('div[aria-hidden="true"]')).toBeNull()
 
 		fireEvent.click(hide)
 		const showAllAgain = screen.getByRole('button', { name: /show all/i })
 		expect(showAllAgain).toHaveAttribute('aria-expanded', 'false')
-		expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull()
+		expect(container.querySelector('div[aria-hidden="true"]')).not.toBeNull()
 	})
 
 	it('copies the raw code to the clipboard and shows transient Copied feedback', async () => {
@@ -278,13 +278,11 @@ describe('<SourcePanel /> file tabs', () => {
 		fireEvent.click(screen.getByRole('button', { name: /show all/i }))
 
 		const outer = () => {
-			const panel = screen.getByRole('tabpanel')
-			const div = panel.firstElementChild
-			if (!(div instanceof HTMLElement)) {
-				throw new Error('tabpanel has no wrapping div')
-			}
-			return div
+			const viewport = findMeasuredNode().parentElement
+			if (!viewport) throw new Error('Missing source viewport')
+			return viewport
 		}
+		expect(outer()).not.toContainElement(screen.getByRole('button', { name: /hide/i }))
 		expect(outer().style.maxHeight).toBe('643px')
 		expect(findViewportNode().style.maxHeight).toBe('none')
 		expect(findViewportNode().style.overflow).toBe('visible')
