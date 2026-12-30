@@ -8,10 +8,10 @@ export function DotGrid({ className }: DotGridProps) {
 			className={className}
 			aria-hidden='true'
 			style={{
-				backgroundImage: 'radial-gradient(circle, rgba(128,128,128,0.18) 1px, transparent 1px)',
-				backgroundSize: '28px 28px',
-				maskImage: 'radial-gradient(ellipse 85% 75% at 50% 0%, black 30%, transparent 100%)',
-				WebkitMaskImage: 'radial-gradient(ellipse 85% 75% at 50% 0%, black 30%, transparent 100%)',
+				backgroundImage: 'radial-gradient(circle, var(--pattern-dot) 1px, transparent 1px)',
+				backgroundSize: 'calc(7 * var(--spacing))',
+				maskImage: 'radial-gradient(ellipse 85% 75% at 50% 0%, currentColor 30%, transparent 100%)',
+				WebkitMaskImage: 'radial-gradient(ellipse 85% 75% at 50% 0%, currentColor 30%, transparent 100%)',
 			}}
 		/>
 	)

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import { PageHeader } from '@/components/layouts/page-header'
 import { formatReleaseDate, packageChangelogHref } from '@/lib/releases'
 
 import { ReleaseHistoryLink, ReleaseLayout, ReleaseNotes } from './release-layout'
@@ -19,8 +20,10 @@ export function PackageChangelogView({ release, history }: PackageChangelogViewP
 				current: version === release.version,
 			}))}
 		>
-			<h1 className='text-4xl font-semibold tracking-tight wrap-break-word'>{release.name}</h1>
-			<div className='mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-2 text-sm text-fd-muted-foreground'>
+			<PageHeader
+				title={release.name}
+				titleClassName='wrap-break-word'
+			>
 				<span className='rounded-md bg-fd-secondary px-2 py-0.5 font-mono text-fd-secondary-foreground'>
 					{release.version}
 				</span>
@@ -32,7 +35,7 @@ export function PackageChangelogView({ release, history }: PackageChangelogViewP
 					View release
 				</Link>
 				<ReleaseHistoryLink>Browse version history</ReleaseHistoryLink>
-			</div>
+			</PageHeader>
 			<div className='mt-8 border-t pt-2'>
 				{release.notes ? (
 					<ReleaseNotes notes={release.notes} />

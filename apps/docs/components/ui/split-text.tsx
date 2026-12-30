@@ -30,7 +30,7 @@ export function SplitText({ text, className, delay = 0, style }: SplitTextProps)
 						delay: delay + i * 0.08,
 						ease: [0.16, 1, 0.3, 1],
 					}}
-					style={{ display: 'inline-block', marginRight: '0.22em' }}
+					style={{ display: 'inline-block', marginRight: 'var(--split-word-gap)' }}
 				>
 					{word}
 				</motion.span>

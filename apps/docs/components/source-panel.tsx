@@ -1,6 +1,7 @@
 'use client'
 
 import { DynamicCodeBlock } from 'fumadocs-ui/components/dynamic-codeblock'
+import { CheckIcon, CopyIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -110,14 +111,14 @@ export function SourcePanel({ files }: SourcePanelProps) {
 		: `${String(COLLAPSED_HEIGHT_PX)}px`
 
 	const body = (
-		<>
+		<div className='relative'>
 			<div
-				className='relative overflow-hidden transition-[max-height] duration-200 ease-out'
+				className='overflow-hidden transition-[max-height] duration-200 ease-out'
 				style={{ maxHeight }}
 			>
 				<div ref={contentRef}>
 					<DynamicCodeBlock
-						codeblock={{ className: 'border-none shadow-none rounded-none' }}
+						codeblock={{ allowCopy: false, className: 'my-0 rounded-none border-none bg-transparent shadow-none' }}
 						lang={active.language}
 						code={code.trimEnd()}
 					/>
@@ -125,36 +126,45 @@ export function SourcePanel({ files }: SourcePanelProps) {
 				{collapsedNow ? (
 					<div
 						aria-hidden='true'
-						className='pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-fd-card to-transparent'
+						className='pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-muted to-transparent'
 					/>
 				) : null}
 			</div>
 			{showControls ? (
-				<div className='flex justify-center border-t border-fd-border/60 bg-fd-card py-2'>
-					<button
-						type='button'
-						onClick={handleToggle}
-						aria-expanded={expanded}
-						className='rounded-md border border-fd-border bg-fd-card px-3 py-1 text-xs font-medium text-fd-muted-foreground shadow-sm transition-colors hover:bg-fd-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring'
-					>
-						{expanded ? 'Hide' : 'Show all'}
-					</button>
-				</div>
+				<button
+					type='button'
+					onClick={handleToggle}
+					aria-expanded={expanded}
+					className='mx-auto block rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring aria-expanded:mt-2 aria-[expanded=false]:absolute aria-[expanded=false]:bottom-2 aria-[expanded=false]:inset-x-0 aria-[expanded=false]:w-fit'
+				>
+					{expanded ? 'Hide' : 'Show all'}
+				</button>
 			) : null}
-		</>
+		</div>
 	)
 
 	return (
-		<div className='not-prose relative overflow-hidden bg-fd-card text-sm'>
+		<div className='relative overflow-hidden text-sm'>
 			<button
 				type='button'
 				onClick={() => {
 					void handleCopy()
 				}}
 				aria-live='polite'
-				className='absolute right-2 top-2 z-20 rounded-md border border-fd-border bg-fd-card/90 px-2 py-1 text-xs font-medium text-fd-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-fd-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring'
+				className='absolute right-1 top-1 z-20 grid size-8 place-items-center rounded-lg bg-muted text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring'
 			>
-				{copied ? 'Copied' : 'Copy'}
+				{copied ? (
+					<CheckIcon
+						className='size-4'
+						aria-hidden='true'
+					/>
+				) : (
+					<CopyIcon
+						className='size-4'
+						aria-hidden='true'
+					/>
+				)}
+				<span className='sr-only'>{copied ? 'Copied' : 'Copy'}</span>
 			</button>
 			{files.length > 1 ? (
 				<Tabs
@@ -165,7 +175,7 @@ export function SourcePanel({ files }: SourcePanelProps) {
 					<TabsList
 						variant='line'
 						aria-label='Example files'
-						className='h-auto w-full justify-start overflow-x-auto rounded-none border-b border-fd-border bg-fd-card px-2 py-1'
+						className='h-auto w-auto justify-start overflow-x-auto rounded-none border-b border-border px-2 py-1 mr-10'
 					>
 						{files.map((file) => (
 							<TabsTrigger

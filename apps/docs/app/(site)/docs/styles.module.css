@@ -1,24 +1,37 @@
 @reference "../../globals.css";
 
 .container {
-	--color-fd-primary: var(--color-violet-700);
-	--color-fd-primary-foreground: var(--color-white);
-	--color-fd-ring: var(--color-fd-primary);
-	--docs-inset-surface: #fff;
-	--docs-inset-start: 0px;
-	--docs-inset-end: 12px;
-	--docs-inset-radius: 16px;
-	background: #f5f5f5;
+	--docs-inset-surface: var(--surface);
+	--docs-inset-start: 0;
+	--docs-inset-top: calc(2 * var(--spacing));
+	--docs-inset-end: calc(3 * var(--spacing));
+	--docs-inset-radius: var(--radius-xl);
+	background: var(--muted);
 }
 
 :global(.dark) .container {
-	--color-fd-primary: var(--color-violet-400);
-	--color-fd-primary-foreground: var(--color-violet-950);
-	--docs-inset-surface: #171717;
-	background: #101010;
+	background: var(--background);
+}
+
+.container :global(#nd-page > h1) {
+	@apply type-title;
+}
+
+.container :global(#nd-page > h1 + p) {
+	@apply type-lead;
+}
+
+.container :global(#nd-page > .prose > h2) {
+	@apply type-heading;
+}
+
+.container :global(#nd-page > .prose > h3) {
+	@apply type-subheading;
 }
 
 .container :global(#nd-page > .prose) {
+	@apply type-body;
+
 	--tw-prose-links: var(--color-fd-primary);
 }
 
@@ -33,17 +46,17 @@
 .container::before {
 	content: '';
 	grid-area: 2 / 3 / 4 / 6;
-	margin-block: 8px var(--docs-inset-end);
+	margin-block: var(--docs-inset-top) var(--docs-inset-end);
 	margin-inline: var(--docs-inset-start) var(--docs-inset-end);
 	border: 1px solid var(--color-fd-border);
 	border-radius: var(--docs-inset-radius);
 	background: var(--docs-inset-surface);
-	box-shadow: 0 1px 4px rgb(0 0 0 / 0.05);
+	box-shadow: var(--shadow-sm);
 	pointer-events: none;
 }
 
 .container:global([data-sidebar-collapsed='true']) {
-	--docs-inset-start: 12px;
+	--docs-inset-start: var(--docs-inset-end);
 }
 
 .container :global([data-layout-main]),
@@ -55,7 +68,7 @@
 .container :global([data-toc-popover]) {
 	--color-fd-background: var(--docs-inset-surface);
 	grid-column-end: -1;
-	margin-block-start: 8px;
+	margin-block-start: var(--docs-inset-top);
 	margin-inline: var(--docs-inset-start) var(--docs-inset-end);
 	padding: 1px 1px 0;
 	z-index: 2;
@@ -76,8 +89,8 @@
 @media (width < 48rem) {
 	.container,
 	.container:global([data-sidebar-collapsed='true']) {
-		--docs-inset-start: 8px;
-		--docs-inset-end: 8px;
+		--docs-inset-start: var(--docs-inset-top);
+		--docs-inset-end: var(--docs-inset-top);
 	}
 }
 
@@ -91,16 +104,65 @@
 	display: none;
 }
 
+.container :global(#nd-subnav) {
+	grid-column-end: -1;
+	margin-inline: var(--docs-inset-end);
+	padding-block-start: var(--docs-inset-top);
+	background: inherit;
+}
+
+.container :global([data-header-body]) {
+	@apply border border-fd-border shadow-sm md:px-3;
+	height: calc(var(--fd-header-height) - var(--docs-inset-top));
+	border-radius: var(--docs-inset-radius);
+	background: var(--docs-inset-surface);
+}
+
+.container :global([data-header-body] > div:first-child) {
+	@apply gap-2 whitespace-nowrap tracking-tight;
+}
+
+.container :global([data-header-body] > div:first-child > a) {
+	@apply flex items-center gap-3 after:h-4 after:w-px after:bg-border;
+}
+
+.container :global([data-header-body] [data-search-full]) {
+	@apply h-8 rounded-md border-border bg-surface pe-1.5 hover:bg-muted;
+}
+
+.container :global([data-header-body] [data-search-full] > div) {
+	@apply gap-0.5 rounded-sm border border-border bg-muted px-1.5 text-xs;
+}
+
+.container :global([data-header-body] kbd) {
+	@apply border-0 bg-transparent p-0;
+}
+
+.container :global([data-header-body] > div:last-child > div:last-child > button) {
+	@apply size-8 justify-center rounded-md border-transparent bg-transparent p-0 text-muted-foreground shadow-none hover:bg-foreground/5 hover:text-foreground;
+}
+
+.container :global([data-header-body] > div:last-child [data-slot='select-trigger'] > svg) {
+	@apply hidden;
+}
+
+@media (width < 24rem) {
+	.container :global([data-header-body]) {
+		@apply gap-1 px-2;
+	}
+
+	.container :global([data-header-body] > div:first-child) {
+		@apply gap-1;
+	}
+
+	.container :global([data-header-body] > div:first-child > a) {
+		@apply gap-1.5;
+	}
+}
+
 /* Notebook groups the package links and actions after search. On wide screens,
    make that group transparent to flex layout so search can follow the links. */
 @media (min-width: 1024px) {
-	/* Notebook caps its header at the layout width, while the inset surface
-	   extends to the viewport edge. Keep their right edges aligned. */
-	.container :global(#nd-subnav) {
-		grid-column: 2 / -1;
-		margin-inline-end: 12px;
-	}
-
 	.container :global([data-header-body] > div:first-child) {
 		flex: none;
 	}
@@ -111,12 +173,25 @@
 
 	.container :global([data-header-body] > div:last-child > div:first-child) {
 		order: 1;
-		margin-inline-start: 1.5rem;
+		@apply relative isolate gap-1 max-xl:hidden;
+	}
+
+	.container :global([data-navbar-highlight]) {
+		@apply rounded-md bg-foreground/5;
+	}
+
+	.container :global([data-header-body] > div:last-child > div:first-child > a) {
+		@apply inline-flex h-8 items-center rounded-md px-2.5 font-medium whitespace-nowrap text-muted-foreground transition-colors duration-150 ease-out;
+		@apply relative z-10 hover:text-foreground data-[active=true]:text-foreground;
+	}
+
+	.container :global([data-header-body] > div:last-child > a) {
+		@apply relative ms-3 before:absolute before:-start-2.5 before:h-4 before:w-px before:bg-border;
 	}
 
 	.container :global([data-header-body] > [data-site-search]) {
 		order: 2;
-		width: min(100%, 20rem);
+		width: min(100%, calc(var(--spacing) * 84));
 		margin-inline-start: auto;
 	}
 
@@ -156,8 +231,8 @@
 
 .container
 	:global(:is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] :is(a, button):focus-visible) {
-	outline: 2px solid var(--color-fd-ring);
-	outline-offset: -2px;
+	outline: calc(var(--spacing) * 0.5) solid var(--color-fd-ring);
+	outline-offset: calc(var(--spacing) * -0.5);
 }
 
 /* Version URLs scope the sidebar to the right section, but the menu shows a single Releases link. */
@@ -169,4 +244,15 @@
 	:global(:is(#nd-sidebar, #nd-sidebar-mobile):has(a[data-active='true'][href*='/releases/']) a[href$='/releases']) {
 	background-color: var(--color-fd-accent);
 	color: var(--color-fd-accent-foreground);
+}
+
+/* Keep the native background until the animated selection is mounted. */
+.container
+	:global(
+		:is(#nd-sidebar, #nd-sidebar-mobile)
+			[data-radix-scroll-area-viewport]:has([data-sidebar-selection])
+			a:is([data-active='true'], [href$='/releases'])
+	) {
+	background-color: transparent;
+	transition-property: color;
 }

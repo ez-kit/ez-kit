@@ -1,0 +1,51 @@
+/* Tailwind's 4px step also drives the notebook insets and responsive gutters. */
+:root {
+	--radius: 0.75rem;
+	--shadow-ink: 0 0 0 / 0.08;
+}
+
+.dark {
+	--shadow-ink: 0 0 0 / 0.32;
+}
+
+@theme static {
+	--spacing: 0.25rem;
+	--spacing-gutter: clamp(4 * var(--spacing), 4vw, 8 * var(--spacing));
+	--spacing-header-gutter: clamp(4 * var(--spacing), 5vw, 16 * var(--spacing));
+	--spacing-section: clamp(14 * var(--spacing), 8vw, 26 * var(--spacing));
+	--spacing-block: clamp(7 * var(--spacing), 4vw, 10 * var(--spacing));
+	--spacing-panel: clamp(4 * var(--spacing), 2vw, 6 * var(--spacing));
+	--container-site: 75rem;
+	--container-header: 72rem;
+
+	--radius-sm: calc(var(--radius) / 2);
+	--radius-md: calc(var(--radius) * 2 / 3);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 4 / 3);
+	--radius-2xl: calc(var(--radius) * 5 / 3);
+	--radius-3xl: calc(var(--radius) * 2);
+	--radius-4xl: calc(var(--radius) * 8 / 3);
+
+	--shadow-sm: 0 1px 3px rgb(var(--shadow-ink));
+	--shadow-md: 0 2px 6px -1px rgb(var(--shadow-ink)), var(--shadow-sm);
+	--shadow-lg: 0 8px 24px -4px rgb(var(--shadow-ink)), var(--shadow-sm);
+	--shadow-xl: 0 18px 48px -12px rgb(var(--shadow-ink)), var(--shadow-md);
+	--shadow-2xl: 0 28px 72px -16px rgb(var(--shadow-ink)), var(--shadow-lg);
+	--shadow-glow: 0 12px 32px -8px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+@utility site-content {
+	@apply mx-auto max-w-site;
+}
+
+@utility site-section {
+	@apply px-gutter py-section;
+}
+
+@utility article-padding {
+	@apply px-gutter py-10 sm:py-14;
+}
+
+@utility surface-panel {
+	@apply min-w-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg;
+}

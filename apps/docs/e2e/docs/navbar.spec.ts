@@ -3,12 +3,12 @@ import { expect, test } from '@playwright/test'
 const packages = [
 	{ name: 'Data Grid', href: '/docs/data-grid' },
 	{ name: 'Form', href: '/docs/form' },
-	{ name: 'Overlay React', href: '/docs/overlay-react' },
-	{ name: 'qc-react', href: '/docs/qc-react' },
+	{ name: 'Overlay', href: '/docs/overlay-react' },
+	{ name: 'QC', href: '/docs/qc-react' },
 	{ name: 'Query', href: '/docs/query-react' },
-	{ name: 'zu-store', href: '/docs/zu-store' },
-	{ name: 'va-store', href: '/docs/va-store' },
-	{ name: 'twc', href: '/docs/twc' },
+	{ name: 'Zu Store', href: '/docs/zu-store' },
+	{ name: 'Va Store', href: '/docs/va-store' },
+	{ name: 'TWC', href: '/docs/twc' },
 ] as const
 
 test('package navigation is present on the landing page and documentation', async ({ page }) => {
@@ -27,7 +27,7 @@ test('package navigation is present on the landing page and documentation', asyn
 			await expect(header.getByRole('link', { name: 'Data Grid', exact: true })).toHaveAttribute('data-active', 'true')
 			await expect(page.locator('#nd-sidebar')).toBeVisible()
 			await expect(page.locator('#nd-sidebar > div:first-child > button[aria-haspopup="dialog"]')).toBeHidden()
-			const lastPackage = await header.getByRole('link', { name: 'twc', exact: true }).boundingBox()
+			const lastPackage = await header.getByRole('link', { name: 'TWC', exact: true }).boundingBox()
 			if (!lastPackage) throw new Error('Package navigation is not visible')
 			expect(lastPackage.x + lastPackage.width).toBeLessThan(releases.x)
 		}
@@ -75,4 +75,60 @@ test('wide docs header reaches the inset content edge', async ({ page }) => {
 	await expect.poll(rightEdge).toBeCloseTo(1797, 0)
 	await header.getByRole('button', { name: 'Collapse Sidebar' }).click()
 	await expect.poll(rightEdge).toBeCloseTo(1797, 0)
+})
+
+test('compact docs header switches packages directly from nested pages', async ({ page }) => {
+	await page.goto('/docs/query-react/mutation-workflows')
+	const header = page.locator('#nd-subnav')
+	const switcher = header.getByRole('combobox', { name: 'Documentation package' })
+	for (const width of [320, 390, 768, 1024, 1279]) {
+		await page.setViewportSize({ width, height: 844 })
+		await expect(switcher).toHaveText('Query')
+		await expect(header.getByRole('link', { name: 'Query', exact: true })).toBeHidden()
+		expect(await header.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+	}
+	await switcher.click()
+	await page.getByRole('option', { name: 'Overlay', exact: true }).click()
+	await expect(page).toHaveURL(/\/docs\/overlay-react$/)
+	await expect(switcher).toHaveText('Overlay')
+	await page.setViewportSize({ width: 1280, height: 844 })
+	await expect(switcher).toBeHidden()
+	await expect(header.getByRole('link', { name: 'Overlay', exact: true })).toHaveAttribute('data-active', 'true')
+})
+
+test('one hover indicator follows package links and leaves the current package selected', async ({ page }) => {
+	await page.goto('/docs/query-react/mutation-workflows')
+	const header = page.locator('#nd-subnav')
+	const indicator = header.locator('[data-navbar-highlight]')
+	for (const name of ['Form', 'Overlay']) {
+		const link = header.getByRole('link', { name, exact: true })
+		await link.hover()
+		await expect(indicator).toHaveCSS('opacity', '1')
+		await expect
+			.poll(async () => {
+				const [item, surface] = await Promise.all([link.boundingBox(), indicator.boundingBox()])
+				return item && surface ? Math.max(Math.abs(item.x - surface.x), Math.abs(item.width - surface.width)) : Infinity
+			})
+			.toBeLessThan(1)
+	}
+	await expect(header.getByRole('link', { name: 'Query', exact: true })).toHaveAttribute('data-active', 'true')
+	await header.getByRole('link', { name: 'Releases', exact: true }).hover()
+	await expect(indicator).toHaveCSS('opacity', '0')
+})
+
+test('package selection follows navigation and browser history independently of hover', async ({ page }) => {
+	await page.goto('/docs/query-react/mutation-workflows')
+	const header = page.locator('#nd-subnav')
+	const selection = header.locator('[data-navbar-selection]')
+	const query = header.getByRole('link', { name: 'Query', exact: true })
+	const overlay = header.getByRole('link', { name: 'Overlay', exact: true })
+	await expect(query.locator('[data-navbar-selection]')).toBeVisible()
+	await overlay.hover()
+	await expect(query.locator('[data-navbar-selection]')).toBeVisible()
+	await overlay.click()
+	await expect(overlay.locator('[data-navbar-selection]')).toBeVisible()
+	await expect.poll(() => selection.boundingBox()).toEqual(await overlay.boundingBox())
+	await page.goBack()
+	await expect(query.locator('[data-navbar-selection]')).toBeVisible()
+	await expect.poll(() => selection.boundingBox()).toEqual(await query.boundingBox())
 })

@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { packageLinks } from '@/lib/layout.shared'
 
-export function DocsPackageMenu() {
+export function DocsPackageMenu({ compact = false }: { compact?: boolean }) {
 	const pathname = usePathname()
 	const router = useRouter()
 	const current = packageLinks.find((link) => isLinkItemActive(link, pathname))
@@ -21,14 +21,15 @@ export function DocsPackageMenu() {
 		>
 			<SelectTrigger
 				aria-label='Documentation package'
-				className='w-full'
+				size={compact ? 'sm' : 'default'}
+				className={compact ? 'rounded-md bg-transparent px-1.5 font-medium hover:bg-foreground/5 xl:hidden' : 'w-full'}
 			>
-				<SelectValue placeholder='Choose a package' />
+				<SelectValue placeholder={compact ? 'Packages' : 'Choose a package'} />
 			</SelectTrigger>
 			<SelectContent
 				position='popper'
 				align='start'
-				className='w-(--radix-select-trigger-width)'
+				className={compact ? 'min-w-40' : 'w-(--radix-select-trigger-width)'}
 			>
 				<SelectGroup>
 					{packageLinks.map((link) => (

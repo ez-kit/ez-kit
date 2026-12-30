@@ -108,9 +108,8 @@ function TrendCell({ value }: CellViewCtx<Quote, number[]>) {
 			<polyline
 				points={points}
 				fill='none'
-				stroke='currentColor'
+				stroke='var(--ez-brand)'
 				strokeWidth='2'
-				className='text-violet-500'
 			/>
 		</svg>
 	)

@@ -1,6 +1,7 @@
 import { HomeLayout } from 'fumadocs-ui/layouts/home'
 
 import { LandingHeader } from '@/components/landing/LandingHeader'
+import { SiteFooter } from '@/components/layouts/site-footer'
 
 import { baseOptions } from '../../../lib/layout.shared'
 
@@ -19,6 +20,7 @@ export default function HomeGroupLayout({ children }: HomeGroupLayoutProps) {
 			slots={{ ...options.slots, header: LandingHeader }}
 		>
 			{children}
+			<SiteFooter />
 		</HomeLayout>
 	)
 }

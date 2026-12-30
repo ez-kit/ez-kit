@@ -56,7 +56,7 @@ function DialogOverlay({
 		<ModalOverlayPrimitive
 			data-slot='dialog-overlay'
 			className={cn(
-				'data-entering:animate-in data-exiting:animate-out data-exiting:fade-out-0 data-entering:fade-in-0 bg-black/30 duration-100 supports-backdrop-filter:backdrop-blur-sm fixed inset-0 isolate z-50',
+				'data-entering:animate-in data-exiting:animate-out data-exiting:fade-out-0 data-entering:fade-in-0 bg-overlay duration-100 supports-backdrop-filter:backdrop-blur-sm fixed inset-0 isolate z-50',
 				className,
 			)}
 			{...props}

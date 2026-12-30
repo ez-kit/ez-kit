@@ -1,5 +1,7 @@
 import { FrameBridge } from '@/components/frame-bridge'
 
+import { sans } from '../fonts'
+
 import './examples/_styles/reset.css'
 
 import type { ReactNode } from 'react'
@@ -12,6 +14,7 @@ export default function EmbedLayout({ children }: { children: ReactNode }) {
 	return (
 		<html
 			lang='en'
+			className={sans.variable}
 			suppressHydrationWarning
 		>
 			<head>

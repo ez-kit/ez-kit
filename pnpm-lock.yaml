@@ -353,6 +353,9 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      postcss:
+        specifier: ^8.5.18
+        version: 8.5.28
       react-aria:
         specifier: ^3.53.1
         version: 3.53.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
