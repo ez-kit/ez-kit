@@ -1,6 +1,7 @@
 import { DocsLayout } from 'fumadocs-ui/layouts/notebook'
 
 import { DocsPackageMenu } from '@/components/docs-package-menu'
+import { DocsThemeSelect } from '@/components/docs-theme-select'
 import { SidebarHighlight } from '@/components/sidebar-highlight'
 import { getDocsReleaseParams } from '@/lib/releases'
 
@@ -40,6 +41,7 @@ export default async function DocsGroupLayout({ children }: DocsGroupLayoutProps
 		<DocsLayout
 			tree={tree}
 			{...options}
+			slots={{ ...options.slots, themeSwitch: DocsThemeSelect }}
 			links={[
 				...packageLinks.map((link) => ({ ...link, on: 'nav' as const })),
 				{ type: 'custom', on: 'menu', children: <DocsPackageMenu /> },
